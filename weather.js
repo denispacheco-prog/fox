@@ -21,7 +21,12 @@ const Clima = (() => {
 
   // ---------- Hora de São Paulo ----------
   const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  function minutos(t = Date.now()) { const [h, m] = relogio.format(t).split(':').map(Number); return h * 60 + m; }
+  const horaTeste = q.has('debug') && /^(\d\d):(\d\d)$/.exec(q.get('hora') || '');
+  const calendario = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dia = () => calendario.format(Date.now());
+  function minutos(t = Date.now()) {
+    if (horaTeste) return horaTeste[1] * 60 + +horaTeste[2];
+    const [h, m] = relogio.format(t).split(':').map(Number); return h * 60 + m; }
   const hora = t => relogio.format(t);
   const minDoIso = s => { const m = /T(\d\d):(\d\d)/.exec(s || ''); return m ? m[1] * 60 + +m[2] : null; };
 
@@ -165,5 +170,5 @@ const Clima = (() => {
     document.addEventListener('visibilitychange', verificar);
     window.addEventListener('online', () => { proxima = 0; verificar(); });
   }
-  return { iniciar, agora, toque, minutos, proximoAviso };
+  return { iniciar, agora, toque, minutos, dia, ler, gravar, proximoAviso };
 })();

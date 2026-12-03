@@ -11,6 +11,16 @@
 </head>
 <body>
 <div id="palco"><canvas id="tela" width="180" height="390" role="img" aria-label="Fox dentro de uma TV de tubo"></canvas></div>
+<form id="painel" hidden>
+  <h1>Fox</h1>
+  <label>Silêncio das <input type="time" name="ini" required></label>
+  <label>até <input type="time" name="fim" required></label>
+  <label><input type="checkbox" name="levantar"> Levantar (50 min)</label>
+  <label><input type="checkbox" name="agua"> Beber água (90 min)</label>
+  <label><input type="checkbox" name="olhos"> Descansar os olhos (20 min)</label>
+  <label><input type="checkbox" name="dormirOn"> Hora de dormir <input type="time" name="dormir" required></label>
+  <div><button type="button" id="fechar">Cancelar</button><button type="submit">Salvar</button></div>
+</form>
 <pre id="debug" hidden></pre>
 <script src="sprites.js"></script>
 <script src="weather.js"></script>

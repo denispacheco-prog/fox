@@ -144,10 +144,15 @@
       olhaEm = n + seg(entre(8, 20));
     } else if (n === olhaAte) pose.dx = pose.dy = 0;
     if (Bateria.fome() && pose.abertura === 1 && !alerta) pose.abertura = 0.5;
-    pose.susto = alerta ? 1 : 0;
-    if (alerta) { pose.abertura = 1; pose.dx = pose.dy = 0; }
-    pose.bracos = alerta || n < felizAte ? 1 + Math.floor(n / 4) % 2 : 0;
-    pose.boca = alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
+    const ac = acao();
+    pose.susto = ac === 'susto' ? 1 : 0;
+    if (alerta || n < resumoAte) { pose.dx = 0; pose.dy = n < resumoAte ? 3 : 0; }
+    if (ac === 'susto') pose.abertura = 1;
+    if (ac === 'olhos') pose.abertura = Math.floor(n / 30) % 2 ? 0.5 : 0;
+    if (ac === 'dormir') pose.abertura = Math.floor(n / 24) % 2 ? 0 : 0.5;
+    if (dormindo()) { pose.abertura = 0; pose.dx = pose.dy = 0; }
+    pose.bracos = ac === 'susto' || n < felizAte ? 1 + Math.floor(n / 4) % 2 : ac === 'levantar' ? 1 + Math.floor(n / 12) % 2 : 0;
+    pose.boca = ac === 'dormir' ? (n % 48 < 24 ? 3 : 0) : ac === 'agua' || ac === 'olhos' || dormindo() ? 0 : alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
     pose.antena = [0, 1, 0, -1][Math.floor(n / 7) % 4];
   }
 
@@ -312,7 +317,8 @@
   // ---------- Alertas ----------
   let alerta = null, felizAte = 0;
   const VINHETA = seg(1.5), PAGINA = seg(3);
-  function iniciarAlerta(texto) {
+  // titulo: linhas da vinheta (sem título, não há vinheta); acao: o que o Fox faz
+  function iniciarAlerta(texto, acao = 'susto', titulo = ['PLANTÃO', 'FOX']) {
     const linhas = [];
     for (const p of texto.split(' ')) {
       const u = linhas.length - 1;
@@ -320,24 +326,121 @@
     }
     const paginas = [];
     for (let i = 0; i < linhas.length; i += 2) paginas.push(linhas.slice(i, i + 2));
-    const voltas = Math.max(2, Math.ceil(seg(18) / (PAGINA * paginas.length)));
-    alerta = { paginas, ini: n, ate: n + VINHETA + voltas * PAGINA * paginas.length };
+    const voltas = Math.max(acao === 'susto' ? 2 : 1, Math.ceil(seg(acao === 'susto' ? 18 : 12) / (PAGINA * paginas.length)));
+    const vinheta = titulo ? VINHETA : 0;
+    alerta = { paginas, acao, titulo, vinheta, ini: n, ate: n + vinheta + voltas * PAGINA * paginas.length };
     cancelarPasseio();
     fala.linhas = [];
   }
+  const acao = () => alerta ? alerta.acao : '';
+
+  // ---------- Configuração (painel do toque longo) ----------
+  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30' };
+  let config = { ...PADRAO, ...Clima.ler('config') };
+  for (const k of ['ini', 'fim', 'dormir']) if (!/^\d\d:\d\d$/.test(config[k])) config[k] = PADRAO[k];
+  const emMin = h => { const [x, y] = h.split(':').map(Number); return x * 60 + y; };
+  function silencio() {
+    const m = Clima.minutos(), i = emMin(config.ini), f = emMin(config.fim);
+    return i < f ? m >= i && m < f : i > f ? m >= i || m < f : false;
+  }
+
+  // ---------- Madrugada: cochilo e tela escura da 0h às 6h ----------
+  let acordadoAte = 0;
+  const madrugada = () => Clima.minutos() < 360;
+  const dormindo = () => madrugada() && n >= acordadoAte && !alerta;
+
+  // ---------- Programação do dia: uma vez por dia, dentro da janela de horário ----------
+  const NOMES = { sol: 'sol', nublado: 'nublado', garoa: 'garoa', chuva: 'chuva', tempestade: 'tempestade' };
+  function resumoCurto() {
+    const c = Clima.agora();
+    if (!c.tipo) return '';
+    return ` ${Math.round(c.temp)}° e ${c.noite && c.tipo === 'sol' ? 'céu limpo' : NOMES[c.tipo]}.`;
+  }
+  const PROGRAMAS = {
+    abertura: { de: () => 420, dura: 180, acao: 'levantar', titulo: ['BOM DIA', 'FOX NO AR'], texto: () => 'Bom dia!' + resumoCurto() + ' Começa a programação!' },
+    almoco: { de: () => 720, dura: 120, acao: 'programa', titulo: ['PLANTÃO', 'DO ALMOÇO'], texto: () => 'Hora do almoço!' + resumoCurto() },
+    dormir: { de: () => config.dormirOn ? emMin(config.dormir) : -1, dura: 25, acao: 'dormir', titulo: ['HORA DE', 'DORMIR'], texto: () => 'Hora de sair das telas! Prepare-se para dormir.' },
+    encerra: { de: () => 1320, dura: 90, acao: 'dormir', titulo: ['BOA NOITE', 'FOX'], texto: () => 'Fim da programação. Boa noite! Até amanhã.' },
+  };
+  const exibidos = Clima.ler('programas') || {};
+  function proximoPrograma() {
+    const m = Clima.minutos(), hoje = Clima.dia();
+    for (const [id, p] of Object.entries(PROGRAMAS)) {
+      const de = p.de();
+      if (de < 0 || exibidos[id] === hoje || m < de || m >= de + p.dura) continue;
+      exibidos[id] = hoje;
+      Clima.gravar('programas', exibidos);
+      return p;
+    }
+    return null;
+  }
+
+  // ---------- Lembretes de mesa ----------
+  const LEMBRETES = {
+    levantar: [50, 'Hora de levantar! Estique as pernas.'],
+    agua: [90, 'Hora da água! Beba um copo.'],
+    olhos: [20, 'Descanse os olhos! Olhe para longe.'],
+  };
+  const ultimos = Clima.ler('lembretes') || {};
+  let folgaAte = 0;                                // dois lembretes nunca vêm grudados
+  function proximoLembrete() {
+    const t = Date.now(), quieto = silencio();
+    let mudou = false, vez = null;
+    for (const [id, [min]] of Object.entries(LEMBRETES)) {
+      const passou = t - ultimos[id];
+      // No silêncio, desligado, ou depois de muito tempo parado: recomeça a contagem.
+      if (quieto || !config[id] || !(passou >= 0) || passou > (min + 30) * 60000) {
+        if (!(passou >= 0 && passou < 60000)) { ultimos[id] = t; mudou = true; }
+      } else if (!vez && passou >= min * 60000 && t >= folgaAte) vez = id;
+    }
+    if (vez) { ultimos[vez] = t; folgaAte = t + 2 * 60000; mudou = true; }
+    if (mudou) Clima.gravar('lembretes', ultimos);
+    return vez;
+  }
+
+  let testeFeito = false;
   function cuidarDosAlertas() {
     if (alerta) {
       if (n < alerta.ate) return;
       alerta = null; falaEm = n + seg(3);
     }
     if (n % QPS || n < seg(2)) return;             // uma vez por segundo
-    const aviso = Clima.proximoAviso();
+    const aviso = madrugada() ? null : Clima.proximoAviso();
     if (aviso) return iniciarAlerta(aviso);
     const b = Bateria.verificar();
-    if (!b) return;
-    if (b.alerta) return iniciarAlerta(b.alerta);
-    if (b.feliz) { felizAte = n + seg(5); cancelarPasseio(); }
-    falar(b.fala || b.feliz); falaEm = n + seg(45);
+    if (b) {
+      if (b.alerta) return iniciarAlerta(b.alerta);
+      if (b.feliz) { felizAte = n + seg(5); cancelarPasseio(); }
+      falar(b.fala || b.feliz); falaEm = n + seg(45);
+      return;
+    }
+    if (comDebug) {                                // no modo de teste, só o que for pedido
+      if (testeFeito) return;
+      testeFeito = true;
+      const p = PROGRAMAS[qs.get('programa')], l = LEMBRETES[qs.get('lembrete')];
+      if (p) iniciarAlerta(p.texto(), p.acao, p.titulo);
+      else if (l) iniciarAlerta(l[1], qs.get('lembrete'), null);
+      return;
+    }
+    const p = proximoPrograma();
+    if (p) return iniciarAlerta(p.texto(), p.acao, p.titulo);
+    const l = proximoLembrete();
+    if (l) iniciarAlerta(LEMBRETES[l][1], l, null);
+  }
+
+  // ---------- Toque no Fox: resumo do momento ----------
+  let resumoAte = 0;
+  function mostrarResumo() {
+    const c = Clima.agora(), b = Bateria.estado(), linhas = [];
+    if (c.tipo) {
+      linhas.push(resumoCurto().trim());
+      linhas.push(c.velho ? `Clima das ${c.hora}.` : `Sensação ${Math.round(c.sens)}°.`);
+      if (Number.isFinite(c.umid)) linhas.push(`Umidade ${Math.round(c.umid)}%.`);
+    } else linhas.push('Ainda sem clima.');
+    if (b) linhas.push(`Bateria ${b.nivel}%.`);
+    fala = { linhas, ini: n, total: linhas.join('').length };
+    falaEm = n + seg(45); resumoAte = n + seg(6);
+    cancelarPasseio();
   }
 
   let marcaLetreiro = '';
@@ -356,12 +459,12 @@
   }
   function desenharLetreiro(c) {
     if (!alerta) {
-      if (n >= falaEm) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
+      if (n >= falaEm && !dormindo()) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
       if (n - fala.ini > seg(30)) fala.linhas = [];   // descansa a tela
     }
     const temp = c.tipo ? Math.round(c.temp) + '°' : '--°', b = Bateria.estado();
     const visiveis = Math.min(fala.total, Math.floor((n - fala.ini) * 1.5));
-    const pagina = alerta ? (n - alerta.ini < VINHETA ? -1 : Math.floor((n - alerta.ini - VINHETA) / PAGINA) % alerta.paginas.length) : 0;
+    const pagina = alerta ? (n - alerta.ini < alerta.vinheta ? -1 : Math.floor((n - alerta.ini - alerta.vinheta) / PAGINA) % alerta.paginas.length) : 0;
     const marca = [alerta ? 'A' + alerta.ini + '/' + pagina : '', fala.ini, fala.linhas.length, visiveis, temp, b ? b.nivel + '' + b.carregando : ''].join('|');
     if (marca === marcaLetreiro) return;
     marcaLetreiro = marca;
@@ -441,8 +544,9 @@
     passeioEm = n + seg(entre(20, 45));
   }
   function passear() {
+    if (dormindo() && passeio) cancelarPasseio();
     if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
-    if (alerta || n < felizAte || n < passeioEm) return;
+    if (alerta || n < felizAte || n < passeioEm || dormindo()) return;
     const teste = comDebug && qs.get('passeio');
     const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio);
     ultimoPasseio = PASSEIOS[teste] ? teste : nomes[Math.random() * nomes.length | 0];
@@ -458,7 +562,7 @@
   let corMoicano = 'rosa';
   function pintarMoicano(c) {
     let cor = ['garoa', 'chuva', 'tempestade'].includes(c.tipo) ? 'azul' : c.sens >= 32 ? 'laranja' : c.noite ? 'roxo' : 'rosa';
-    if (alerta && Math.floor(n / 6) % 2) cor = cor === 'laranja' ? 'rosa' : 'laranja';   // pisca devagar
+    if (acao() === 'susto' && Math.floor(n / 6) % 2) cor = cor === 'laranja' ? 'rosa' : 'laranja';   // pisca devagar
     if (n < felizAte) cor = Object.keys(MOICANOS)[Math.floor(n / 5) % 4];
     if (cor === corMoicano) return;
     corMoicano = cor;
@@ -469,7 +573,7 @@
   let glitch = null, glitchEm = seg(comDebug ? 3 : 10);
   function sortearGlitch() {
     if (glitch && n >= glitch.ate) { glitch = null; glitchEm = n + seg(comDebug ? 3 : entre(15, 60)); }
-    if (!glitch && n >= glitchEm)
+    if (!glitch && n >= glitchEm && !dormindo())
       glitch = { tipo: ['corte', 'cor', 'trava', 'rola'][Math.random() * 4 | 0], ate: n + seg(entre(0.2, 0.6)) + 1, ini: n };
   }
 
@@ -491,19 +595,28 @@
       for (let y = 0; y < TV.a; y += 4) tc.fillRect(i * 12 + y / 4 + n * 2 % 36, y, 8, 4);
     }
     tc.fillStyle = '#000'; tc.fillRect(0, 44, TV.l, 58);
-    Sprites.texto(tc, 'PLANTÃO', TV.l / 2 - 42, 50, '#f0b040', 2);
-    Sprites.texto(tc, 'FOX', TV.l / 2 - 18, 74, '#ff7fca', 2);
+    alerta.titulo.forEach((t, i) => Sprites.texto(tc, t, TV.l / 2 - t.length * 6, 50 + i * 24, i ? '#ff7fca' : '#f0b040', 2));
   }
   function desenharTV() {
-    if (alerta && n - alerta.ini < VINHETA) { desenharVinheta(); return; }
-    desenharNeon(n);
-    tc.drawImage(neon, 0, 0);
+    if (alerta && n - alerta.ini < alerta.vinheta) { desenharVinheta(); return; }
+    if (dormindo()) { tc.fillStyle = '#000'; tc.fillRect(0, 0, TV.l, TV.a); }
+    else { desenharNeon(n); tc.drawImage(neon, 0, 0); }
     const respiro = Math.floor(n / 20) % 2;
     if (glitch && glitch.tipo === 'cor') {
       pintarFox(fox(pose, '#a0186e'), FOX.x - 4, FOX.y, respiro);
       pintarFox(fox(pose, '#147a8c'), FOX.x + 4, FOX.y, respiro);
     }
     pintarFox(fox(pose), FOX.x, FOX.y, respiro);
+    if (acao() === 'agua') {                          // copo que vai à boca e volta
+      const y = FOX.y + 84 + Math.round(Math.abs(Math.sin(n / 14)) * 24), x = FOX.x + 41;
+      tc.fillStyle = '#b9c0cc'; tc.fillRect(x, y, 14, 18);
+      tc.fillStyle = '#2f7de0'; tc.fillRect(x + 2, y + 4, 10, 12);
+      tc.fillStyle = '#4fae6a'; tc.fillRect(x - 3, y + 8, 4, 8); tc.fillRect(x + 13, y + 8, 4, 8);
+    }
+    if (dormindo() || acao() === 'dormir') for (let k = 0; k < 3; k++) {     // Z Z Z
+      const f = (n / 60 + k / 3) % 1;
+      Sprites.texto(tc, 'Z', 112 + Math.round(f * 24), 62 - Math.round(f * 48), '#7c84a8', k === 1 ? 2 : 1);
+    }
     tc.fillStyle = 'rgba(0,0,0,.28)';                        // scanlines
     for (let y = 1; y < TV.a; y += 2) tc.fillRect(0, y, TV.l, 1);
     tc.fillStyle = 'rgba(120,160,255,.06)';                  // faixa de varredura
@@ -551,7 +664,7 @@
     ctx.beginPath(); ctx.rect(TV.x, TV.y, TV.l, TV.a); ctx.clip();
     mostrarTV();
     ctx.restore();
-    if (alerta) {                                    // moldura do alerta, trocando de cor devagar
+    if (acao() === 'susto') {                        // moldura do alerta, trocando de cor devagar
       ctx.fillStyle = Math.floor(n / 6) % 2 ? '#8f1c6b' : '#a8641a';
       for (const r of [[10, 138, 160, 2], [10, 288, 160, 2], [10, 138, 2, 152], [168, 138, 2, 152]]) ctx.fillRect(...r);
     }
@@ -560,6 +673,10 @@
       ctx.beginPath(); ctx.rect(0, 108, LARG, 24); ctx.clip();   // some atrás da TV
       Sprites.mini(ctx, mini.x, mini.y, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta);
       ctx.restore();
+    }
+    if (madrugada()) {                               // tela bem escura; um pouco menos se algo acontece
+      ctx.fillStyle = dormindo() ? 'rgba(0,0,0,.72)' : 'rgba(0,0,0,.35)';
+      ctx.fillRect(-4, -4, LARG + 8, ALT + 8);
     }
     if (comDebug) {
       custo = custo * 0.95 + (performance.now() - t0) * 0.05;
@@ -578,7 +695,41 @@
     try { trava = await navigator.wakeLock.request('screen'); } catch { /* tenta de novo no próximo toque */ }
   }
   document.addEventListener('visibilitychange', () => { ligar(); manterAcesa(); });
-  palco.addEventListener('click', () => {
+  const painel = document.getElementById('painel');
+  let segurando = 0, foiLongo = false, inicioToque = null;
+  function abrirPainel() {
+    foiLongo = true;
+    for (const [k, v] of Object.entries(config)) {
+      const campo = painel.elements[k];
+      if (campo) campo[campo.type === 'checkbox' ? 'checked' : 'value'] = v;
+    }
+    painel.hidden = false;
+  }
+  palco.addEventListener('pointerdown', e => {
+    foiLongo = false; inicioToque = [e.clientX, e.clientY];
+    clearTimeout(segurando); segurando = setTimeout(abrirPainel, 900);
+  });
+  palco.addEventListener('pointermove', e => {
+    if (inicioToque && Math.hypot(e.clientX - inicioToque[0], e.clientY - inicioToque[1]) > 15) clearTimeout(segurando);
+  });
+  for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => clearTimeout(segurando));
+  document.getElementById('fechar').addEventListener('click', () => { painel.hidden = true; });
+  painel.addEventListener('submit', e => {
+    e.preventDefault();
+    for (const k of Object.keys(PADRAO)) {
+      const campo = painel.elements[k];
+      config[k] = campo.type === 'checkbox' ? campo.checked : campo.value;
+    }
+    Clima.gravar('config', config);
+    painel.hidden = true;
+  });
+  palco.addEventListener('click', e => {
+    if (foiLongo) { foiLongo = false; return; }
+    if (!painel.hidden) return;
+    const r = tela.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * ALT, x = (e.clientX - r.left) / r.width * LARG;
+    acordadoAte = n + seg(30);
+    if (alerta) { alerta = null; falaEm = n + seg(3); }      // tocar fecha o aviso
+    else if (x >= TV.x && x < TV.x + TV.l && y >= TV.y && y < TV.y + TV.a) mostrarResumo();
     manterAcesa();
     Clima.toque();
     if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches && palco.requestFullscreen)
