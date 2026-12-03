@@ -116,7 +116,7 @@ const Sprites = (() => {
   }
 
   // abertura: 1 = aberto, 0.5 = meio fechado, 0 = fechado
-  function olhos(m, abertura, dx, dy) {
+  function olhos(m, abertura, dx, dy, susto) {
     for (const s of [0, 1]) {
       const cx = s ? 60 : 35, dir = s ? -1 : 1;
       for (let y = -8; y <= 8; y++) for (let x = -10; x <= 10; x++) {
@@ -128,7 +128,7 @@ const Sprites = (() => {
         if (yi < tampa) { ponto(m, X, Y, yi > tampa - 1.5 ? 'contorno' : 'peleSombra'); continue; }
         ponto(m, X, Y, r > 0.8 ? 'contorno' : 'olho');
         const d = (x - dx) ** 2 + (y - dy) ** 2;
-        if (r <= 0.8 && d <= 25) ponto(m, X, Y, d <= 7 ? 'pupila' : 'iris');
+        if (r <= 0.8 && d <= (susto ? 12 : 25)) ponto(m, X, Y, d <= (susto ? 3 : 7) ? 'pupila' : 'iris');
       }
       if (abertura === 1) { ponto(m, cx + dx - 2, 63 + dy, 'olho'); ponto(m, cx + dx - 1, 63 + dy, 'olho'); ponto(m, cx + dx - 2, 62 + dy, 'olho'); }
       if (abertura === 0) linha(m, cx - 8, 66 - dir * 2, cx + 8, 66 + dir * 2, 'contorno', 1);
@@ -146,14 +146,51 @@ const Sprites = (() => {
     return r;
   }
 
+  // Braços para cima (k = 1 ou 2, acenando)
+  function bracos(m, k) {
+    if (!k) return;
+    for (const s of [0, 1]) {
+      const X = x => s ? 95 - x : x, f = k === 1 ? 0 : 3;
+      poligono(m, [[X(7), 128], [X(20), 116], [X(10 + f), 92], [X(1 + f), 94]], 'jaquetaLuz');
+      elipse(m, X(5 + f), 88, 5, 5, 'pele');
+      for (const p of [-4, 0, 4]) linha(m, X(5 + f + p), 86, X(5 + f + p), 79, 'pele', 2);
+    }
+  }
+
+  function costas() {
+    const m = corpo();
+    poligono(m, [[33, 42], [63, 42], [71, 49], [74, 60], [71, 73], [63, 86], [54, 94], [42, 94], [33, 86], [25, 73], [22, 60], [25, 49]], 'peleSombra');
+    poligono(m, [[34, 43], [62, 43], [69, 50], [71, 60], [68, 72], [60, 84], [53, 91], [43, 91], [36, 84], [28, 72], [25, 60], [27, 50]], 'pele');
+    poligono(m, [[42, 38], [54, 38], [53, 70], [50, 90], [46, 90], [43, 70]], 'moicano');
+    poligono(m, [[46, 40], [50, 40], [49, 84], [47, 84]], 'moicanoSombra');
+    poligono(m, [[30, 103], [38, 97], [58, 97], [66, 103], [66, 132], [30, 132]], 'jaqueta');
+    poligono(m, [[34, 101], [39, 96], [57, 96], [62, 101], [58, 105], [38, 105]], 'jaquetaLuz');
+    [...'FOX'].forEach((l, i) => FONTE[l].forEach((b, y) => {
+      for (let x = 0; x < 5; x++) if (b >> (4 - x) & 1) for (const e of [0, 1]) for (const g of [0, 1]) ponto(m, 31 + i * 12 + x * 2 + e, 112 + y * 2 + g, 'moicanoLuz');
+    }));
+    return m;
+  }
+
   const base = corpo();
-  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0 } = {}) {
+  let baseCostas = null;
+  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0 } = {}) {
     const m = nova();
     antenas(m, antena);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (base[y][x]) m[y][x] = base[y][x];
-    olhos(m, abertura, dx, dy);
-    boca(m, b);
+    bracos(m, br);
+    const corpoAtual = c ? (baseCostas = baseCostas || costas()) : base;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (corpoAtual[y][x]) m[y][x] = corpoAtual[y][x];
+    if (!c) { olhos(m, abertura, dx, dy, susto); boca(m, b); }
     return contornar(m);
+  }
+
+  // Fox pequeno, de corpo inteiro, que passeia em cima da TV
+  const MINI_CORPO = ['......M.M.......', '.B...MMMMM...B..', '..A..MmMmM..A...', '...A.MMMMM.A....', '....PPPPPPP.....', '...PPPPPPPPP....', '.PPPOOPPPOOPPP..', '..PPOKPPPOKPP...', '...PPPPPPPPP....', '....PPbbbPP.....', '.....PPPPP......', '......PPP.......', '....JJCCCJJ.....', '...JJsCCCsJJ....', '...JJJCCCJJJ....', '...JsJJCJJsJ....', '...PJJJJJJJP....', '....JJJJJJJ.....'];
+  const MINI_PERNAS = [['.....JJ.JJ......', '.....JJ.JJ......', '.....JJ.JJ......', '....JJJ.JJJ.....'], ['.....JJJJJ......', '....JJ...JJ.....', '....JJ...JJ.....', '...JJJ...JJJ....']];
+  const MINI_CORES = { M: 'moicano', m: 'moicanoLuz', B: 'bola', A: 'peleSombra', P: 'pele', O: 'olho', K: 'pupila', b: 'boca', J: 'jaquetaLuz', C: 'camiseta', s: 'metal' };
+  function mini(ctx, x, y, passo, paleta) {
+    [...MINI_CORPO, ...MINI_PERNAS[passo]].forEach((l, j) => {
+      for (let i = 0; i < l.length; i++) if (l[i] !== '.') { ctx.fillStyle = paleta[MINI_CORES[l[i]]]; ctx.fillRect(x + i, y + j, 1, 1); }
+    });
   }
 
   // Fonte 5 × 7, só maiúsculas. Cada letra ocupa 6 × 10: 2 linhas de acento em
@@ -185,5 +222,5 @@ const Sprites = (() => {
       }
     }
   }
-  return { W, H, PALETA, quadro, texto, desenhar };
+  return { W, H, PALETA, quadro, texto, mini, desenhar };
 })();

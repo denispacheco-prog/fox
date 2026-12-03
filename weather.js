@@ -16,6 +16,7 @@ const Clima = (() => {
   if (!local || !isFinite(local.lat) || !isFinite(local.lon)) local = null;
   let dados = ler('clima');
   if (!dados || !isFinite(dados.temp)) dados = null;
+  let ar = null;                                  // qualidade do ar: { t, aqi }
   let proxima = 0, buscando = false, falhou = false, pedindo = false;
 
   // ---------- Hora de São Paulo ----------
@@ -68,8 +69,8 @@ const Clima = (() => {
     const l = local || SP;
     try {
       const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + l.lat + '&longitude=' + l.lon +
-        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover' +
-        '&daily=sunrise,sunset&forecast_days=1&timezone=America%2FSao_Paulo';
+        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,uv_index' +
+        '&minutely_15=precipitation&forecast_minutely_15=4&hourly=temperature_2m&forecast_hours=7&daily=sunrise,sunset&forecast_days=1&timezone=America%2FSao_Paulo';
       const r = await fetch(u, { signal: AbortSignal.timeout(15000), cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);
       const j = await r.json(), c = j.current;
@@ -77,17 +78,67 @@ const Clima = (() => {
       dados = {
         t: Date.now(), temp: c.temperature_2m,
         sens: Number.isFinite(c.apparent_temperature) ? c.apparent_temperature : c.temperature_2m,
-        umid: c.relative_humidity_2m, tipo: tipoDe(c.weather_code, c.cloud_cover),
+        umid: c.relative_humidity_2m, uv: c.uv_index,
+        chuva: j.minutely_15 ? j.minutely_15.time.map((h, i) => [minDoIso(h), j.minutely_15.precipitation[i]]) : [],
+        horas: j.hourly ? j.hourly.temperature_2m.filter(Number.isFinite) : [],
+        tipo: tipoDe(c.weather_code, c.cloud_cover),
         nasce: minDoIso(j.daily && j.daily.sunrise && j.daily.sunrise[0]), poe: minDoIso(j.daily && j.daily.sunset && j.daily.sunset[0]),
       };
       gravar('clima', dados);
       falhou = false;
+      buscarAr(l);
       const agora = local || SP;                   // a localização mudou durante a busca?
       proxima = agora.lat === l.lat && agora.lon === l.lon ? Date.now() + CLIMA_A_CADA : 0;
     } catch { falhou = true; proxima = Date.now() + TENTAR_DE_NOVO; }
     buscando = false;
     if (proxima === 0) verificar();
   }
+  async function buscarAr(l) {
+    try {
+      const r = await fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + l.lat + '&longitude=' + l.lon +
+        '&current=us_aqi&timezone=America%2FSao_Paulo', { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+      const v = r.ok && (await r.json()).current.us_aqi;
+      if (Number.isFinite(v)) ar = { t: Date.now(), aqi: v };
+    } catch { /* tenta na próxima */ }
+  }
+
+  // ---------- Alertas: texto e quantas horas esperar para repetir ----------
+  const AVISOS = {
+    chuva: ['Pode chover em 30 minutos! Pegue o guarda-chuva.', 3],
+    queda: ['Vai esfriar! Queda de 6 graus ou mais.', 12],
+    calor: ['Calor forte! Beba água.', 4],
+    uv: ['Sol muito forte! Use protetor.', 4],
+    umidade: ['Ar muito seco! Beba água.', 4],
+    ar: ['Ar poluído lá fora! Feche a janela.', 6],
+    sol: ['O sol vai se pôr em instantes!', 12],
+  };
+  const jaFoi = ler('avisos') || {};
+  function ativos() {
+    const m = minutos(), l = [];
+    if (dados && Date.now() - dados.t < 30 * MIN) {
+      const chovendo = ['garoa', 'chuva', 'tempestade'].includes(dados.tipo);
+      if (!chovendo && (dados.chuva || []).some(([h, mm]) => { const f = (h - m + 1440) % 1440; return f > 0 && f <= 30 && mm >= 0.1; })) l.push('chuva');
+      if ((dados.horas || []).length && dados.temp - Math.min(...dados.horas) >= 6) l.push('queda');
+      if (dados.sens >= 32) l.push('calor');
+      if (dados.uv >= 8) l.push('uv');
+      if (Number.isFinite(dados.umid) && dados.umid <= 30) l.push('umidade');
+    }
+    if (ar && Date.now() - ar.t < 120 * MIN && ar.aqi > 100) l.push('ar');
+    if (dados && dados.poe != null && Date.now() - dados.t < 1440 * MIN && dados.poe - m > 0 && dados.poe - m <= 15) l.push('sol');
+    return l;
+  }
+  let testou = false;
+  function proximoAviso() {
+    const teste = q.has('debug') && q.get('alerta');
+    if (teste) { if (testou || !AVISOS[teste]) return null; testou = true; return AVISOS[teste][0]; }
+    if (simulado) return null;
+    const id = ativos().find(k => !(Date.now() - jaFoi[k] < AVISOS[k][1] * 60 * MIN));
+    if (!id) return null;
+    jaFoi[id] = Date.now();
+    gravar('avisos', jaFoi);
+    return AVISOS[id][0];
+  }
+
   function verificar() {
     if (document.hidden) return;
     if (Date.now() >= proxima) buscar();
@@ -114,5 +165,5 @@ const Clima = (() => {
     document.addEventListener('visibilitychange', verificar);
     window.addEventListener('online', () => { proxima = 0; verificar(); });
   }
-  return { iniciar, agora, toque, minutos };
+  return { iniciar, agora, toque, minutos, proximoAviso };
 })();

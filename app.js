@@ -9,7 +9,8 @@
   const tela = document.getElementById('tela');
   const ctx = tela.getContext('2d', { alpha: false });
   const debug = document.getElementById('debug');
-  const comDebug = new URLSearchParams(location.search).has('debug');
+  const qs = new URLSearchParams(location.search);
+  const comDebug = qs.has('debug');
 
   let medidas = '';
 
@@ -76,7 +77,7 @@
   // Cada combinação de olhos e antenas é desenhada na primeira vez e guardada.
   const guardados = new Map();
   function fox(p, tinta) {
-    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, tinta || ''].join();
+    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, tinta || ''].join();
     let c = guardados.get(chave);
     if (!c) {
       let g; [c, g] = novaTela(Sprites.W, Sprites.H);
@@ -126,7 +127,7 @@
   const entre = (a, b) => a + Math.random() * (b - a);
   const PISCADA = [0.5, 0, 0.5];
   const OLHARES = [[-3, 0], [3, 0], [0, -2], [-2, -2], [2, -2]];
-  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0 };
+  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0 };
   let n = 0;
   let piscaEm = seg(3), piscaPasso = -1;
   let olhaEm = seg(6), olhaAte = 0;
@@ -142,7 +143,11 @@
       olhaAte = n + seg(entre(1, 2.5));
       olhaEm = n + seg(entre(8, 20));
     } else if (n === olhaAte) pose.dx = pose.dy = 0;
-    pose.boca = falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
+    if (Bateria.fome() && pose.abertura === 1 && !alerta) pose.abertura = 0.5;
+    pose.susto = alerta ? 1 : 0;
+    if (alerta) { pose.abertura = 1; pose.dx = pose.dy = 0; }
+    pose.bracos = alerta || n < felizAte ? 1 + Math.floor(n / 4) % 2 : 0;
+    pose.boca = alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
     pose.antena = [0, 1, 0, -1][Math.floor(n / 7) % 4];
   }
 
@@ -268,23 +273,180 @@
     fala = { linhas, ini: n, total: linhas.join('').length };
   }
   const falando = () => (n - fala.ini) * 1.5 < fala.total;
+  // ---------- Bateria ----------
+  // Só avisa do cabo depois de a carga cair 3 pontos: com a proteção de bateria
+  // da Samsung, o celular na tomada também pode dizer "não está carregando".
+  const Bateria = (() => {
+    let b = null, partida = null, avisou = false, fomeEm = 0, cabo = 0;
+    const simulada = comDebug && qs.has('bateria') ? { level: +qs.get('bateria') / 100, charging: !qs.has('fora') } : null;
+    if (simulada) { b = simulada; if (!b.charging) avisou = true; }
+    else if (navigator.getBattery) navigator.getBattery().then(x => { b = x; }).catch(() => {});
+    const nivel = () => Math.round(b.level * 100);
+    return {
+      estado: () => b && { nivel: nivel(), carregando: b.charging },
+      fome: () => !!b && !b.charging && nivel() <= 20,
+      // Devolve { alerta }, { fala } ou { feliz } quando há algo a dizer
+      verificar() {
+        if (!b) return null;
+        if (b.charging) {
+          const volta = avisou;
+          partida = null; avisou = false; fomeEm = 0; cabo = 0;
+          return volta ? { feliz: 'Oba, energia! Voltei a comer.' } : null;
+        }
+        if (partida === null) partida = nivel();
+        if (nivel() <= 20) {
+          avisou = true;
+          if (Date.now() < fomeEm) return null;
+          fomeEm = Date.now() + 10 * 60000;
+          return { alerta: `Tô com fome! Ligue o cabo: ${nivel()}%` };
+        }
+        if ((partida - nivel() >= 3 || avisou) && Date.now() >= cabo) {
+          avisou = true; cabo = Date.now() + 30 * 60000;
+          return { fala: `Ei! Meu cabo está fora. Bateria: ${nivel()}%.` };
+        }
+        return null;
+      },
+    };
+  })();
+
+  // ---------- Alertas ----------
+  let alerta = null, felizAte = 0;
+  const VINHETA = seg(1.5), PAGINA = seg(3);
+  function iniciarAlerta(texto) {
+    const linhas = [];
+    for (const p of texto.split(' ')) {
+      const u = linhas.length - 1;
+      if (u >= 0 && linhas[u].length + 1 + p.length <= 13) linhas[u] += ' ' + p; else linhas.push(p);
+    }
+    const paginas = [];
+    for (let i = 0; i < linhas.length; i += 2) paginas.push(linhas.slice(i, i + 2));
+    const voltas = Math.max(2, Math.ceil(seg(18) / (PAGINA * paginas.length)));
+    alerta = { paginas, ini: n, ate: n + VINHETA + voltas * PAGINA * paginas.length };
+    cancelarPasseio();
+    fala.linhas = [];
+  }
+  function cuidarDosAlertas() {
+    if (alerta) {
+      if (n < alerta.ate) return;
+      alerta = null; falaEm = n + seg(3);
+    }
+    if (n % QPS || n < seg(2)) return;             // uma vez por segundo
+    const aviso = Clima.proximoAviso();
+    if (aviso) return iniciarAlerta(aviso);
+    const b = Bateria.verificar();
+    if (!b) return;
+    if (b.alerta) return iniciarAlerta(b.alerta);
+    if (b.feliz) { felizAte = n + seg(5); cancelarPasseio(); }
+    falar(b.fala || b.feliz); falaEm = n + seg(45);
+  }
+
   let marcaLetreiro = '';
+  function desenharBateria(b) {
+    const cor = b.nivel <= 20 ? '#c03a3a' : b.nivel <= 50 ? '#b98a2a' : '#3f8f5a';
+    const x = 124, y = 29;
+    lc.fillStyle = '#56606e';
+    lc.fillRect(x, y, 12, 1); lc.fillRect(x, y + 8, 12, 1); lc.fillRect(x, y, 1, 9); lc.fillRect(x + 11, y, 1, 9); lc.fillRect(x + 12, y + 3, 1, 3);
+    lc.fillStyle = cor;
+    lc.fillRect(x + 2, y + 2, Math.max(1, Math.round(b.nivel / 100 * 8)), 5);
+    if (b.carregando) {                            // raio
+      lc.fillStyle = '#e8e4c8';
+      for (const [i, j, l] of [[6, 1, 2], [5, 2, 2], [4, 3, 2], [4, 4, 4], [6, 5, 2], [5, 6, 2], [4, 7, 2]]) lc.fillRect(x + i, y + j, l, 1);
+    }
+    Sprites.texto(lc, b.nivel + '%', x + 15, 28, cor, 1);
+  }
   function desenharLetreiro(c) {
-    if (n >= falaEm) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
-    if (n - fala.ini > seg(30)) fala.linhas = [];   // descansa a tela
-    const temp = c.tipo ? Math.round(c.temp) + '°' : '--°';
+    if (!alerta) {
+      if (n >= falaEm) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
+      if (n - fala.ini > seg(30)) fala.linhas = [];   // descansa a tela
+    }
+    const temp = c.tipo ? Math.round(c.temp) + '°' : '--°', b = Bateria.estado();
     const visiveis = Math.min(fala.total, Math.floor((n - fala.ini) * 1.5));
-    const marca = fala.ini + '|' + fala.linhas.length + '|' + visiveis + '|' + temp;
+    const pagina = alerta ? (n - alerta.ini < VINHETA ? -1 : Math.floor((n - alerta.ini - VINHETA) / PAGINA) % alerta.paginas.length) : 0;
+    const marca = [alerta ? 'A' + alerta.ini + '/' + pagina : '', fala.ini, fala.linhas.length, visiveis, temp, b ? b.nivel + '' + b.carregando : ''].join('|');
     if (marca === marcaLetreiro) return;
     marcaLetreiro = marca;
     lc.clearRect(0, 0, LET.l, LET.a);
+    if (alerta) {
+      if (pagina >= 0) alerta.paginas[pagina].forEach((l, i) =>
+        Sprites.texto(lc, l, (LET.l - l.length * 12) >> 1, i * 20, '#f0b040', 2));
+      return;
+    }
     let resta = visiveis;
     fala.linhas.forEach((l, i) => {
       if (resta <= 0) return;
       Sprites.texto(lc, l.slice(0, resta), 0, i * 10, COR_FALA, 1);
       resta -= l.length;
     });
-    Sprites.texto(lc, temp, 124 + Math.max(0, (40 - temp.length * 12) >> 1), 10, COR_TEMP, 2);
+    Sprites.texto(lc, temp, 124 + Math.max(0, (40 - temp.length * 12) >> 1), b ? 2 : 10, COR_TEMP, 2);
+    if (b) desenharBateria(b);
+  }
+
+  // ---------- Passeios: cada um é uma sequência, um passo por quadro ----------
+  const vista = { x: 0, y: 0, zoom: 1, larg: 1 };
+  let mini = null, passeio = null, passeioEm = seg(comDebug ? 5 : 20), ultimoPasseio = '';
+  function* espera(s) { for (let i = seg(s); i > 0; i--) yield; }
+  function* ir(x, y, v = 3) {
+    while (vista.x !== x || vista.y !== y) {
+      vista.x += Math.max(-v, Math.min(v, x - vista.x));
+      vista.y += Math.max(-v, Math.min(v, y - vista.y));
+      yield;
+    }
+  }
+  function* virar(deCostas) {
+    vista.larg = 0.6; yield; vista.larg = 0.25; yield;
+    pose.costas = deCostas; yield;
+    vista.larg = 0.6; yield; vista.larg = 1;
+  }
+  const PASSEIOS = {
+    *lados() {
+      const lado = Math.random() < 0.5 ? -1 : 1;
+      yield* ir(lado * 34, 0, 2); yield* espera(entre(1, 3));
+      yield* ir(-lado * 34, 0, 2); yield* espera(entre(1, 3));
+      yield* ir(0, 0, 2);
+    },
+    *costas() {
+      yield* virar(1); yield* espera(entre(3, 6));
+      if (Math.random() < 0.5) { yield* ir(Math.random() < 0.5 ? -30 : 30, 0, 2); yield* espera(1.5); yield* ir(0, 0, 2); }
+      yield* virar(0);
+    },
+    *espiar() {
+      yield* ir(0, 130, 6); yield* espera(1.5);
+      yield* ir(0, 66, 3); yield* espera(entre(2, 4));
+      yield* ir(0, 0, 8);
+    },
+    *perto() {
+      vista.zoom = 2; yield* espera(entre(3, 5)); vista.zoom = 1;
+    },
+    *fora() {
+      const lado = Math.random() < 0.5 ? -1 : 1;
+      yield* ir(lado * 130, 0, 4); yield* espera(1);
+      const de = lado > 0 ? 148 : 16, ate = 164 - de;
+      mini = { x: de, y: 132, anda: false };
+      while (mini.y > 110) { mini.y -= 2; yield; }   // sobe por trás da TV
+      const meio = 40 + Math.random() * 80 | 0;
+      for (const alvo of [meio, ate]) {
+        mini.anda = true;
+        while (mini.x !== alvo) { mini.x += Math.sign(alvo - mini.x); yield; }
+        mini.anda = false; yield* espera(entre(1, 2.5));
+      }
+      while (mini.y < 132) { mini.y += 2; yield; }
+      mini = null;
+      vista.x = -lado * 130;                         // volta pelo outro lado
+      yield* ir(0, 0, 4);
+    },
+  };
+  function cancelarPasseio() {
+    passeio = null; mini = null; pose.costas = 0;
+    Object.assign(vista, { x: 0, y: 0, zoom: 1, larg: 1 });
+    passeioEm = n + seg(entre(20, 45));
+  }
+  function passear() {
+    if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
+    if (alerta || n < felizAte || n < passeioEm) return;
+    const teste = comDebug && qs.get('passeio');
+    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio);
+    ultimoPasseio = PASSEIOS[teste] ? teste : nomes[Math.random() * nomes.length | 0];
+    passeio = PASSEIOS[ultimoPasseio]();
   }
 
   // ---------- Moicano conforme o clima: chuva, calor, noite, normal ----------
@@ -295,11 +457,12 @@
   const paleta = { ...Sprites.PALETA };
   let corMoicano = 'rosa';
   function pintarMoicano(c) {
-    const cor = ['garoa', 'chuva', 'tempestade'].includes(c.tipo) ? 'azul' : c.sens >= 32 ? 'laranja' : c.noite ? 'roxo' : 'rosa';
+    let cor = ['garoa', 'chuva', 'tempestade'].includes(c.tipo) ? 'azul' : c.sens >= 32 ? 'laranja' : c.noite ? 'roxo' : 'rosa';
+    if (alerta && Math.floor(n / 6) % 2) cor = cor === 'laranja' ? 'rosa' : 'laranja';   // pisca devagar
+    if (n < felizAte) cor = Object.keys(MOICANOS)[Math.floor(n / 5) % 4];
     if (cor === corMoicano) return;
     corMoicano = cor;
     [paleta.moicano, paleta.moicanoSombra, paleta.moicanoLuz] = MOICANOS[cor];
-    guardados.clear();
   }
 
   // ---------- Glitch ----------
@@ -312,11 +475,27 @@
 
   // ---------- Tela da TV ----------
   const [tv, tc] = novaTela(TV.l, TV.a);
+  tc.imageSmoothingEnabled = false;
   function pintarFox(img, x, y, respiro) {
-    tc.drawImage(img, 0, CORTE, Sprites.W, Sprites.H - CORTE, x, y + CORTE, Sprites.W, Sprites.H - CORTE);
-    tc.drawImage(img, 0, 0, Sprites.W, CORTE, x, y + respiro, Sprites.W, CORTE);
+    const z = vista.zoom, W = Sprites.W, H = Sprites.H;
+    if (z > 1) { tc.drawImage(img, TV.l / 2 - W * z / 2 + x - FOX.x, -54 + respiro, W * z, H * z); return; }
+    const l = Math.round(W * vista.larg), pulo = n < felizAte ? -Math.abs(6 - n % 12) : 0;
+    const X = x + vista.x + ((W - l) >> 1), Y = y + vista.y + pulo;
+    tc.drawImage(img, 0, CORTE, W, H - CORTE, X, Y + CORTE, l, H - CORTE);
+    tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, l, CORTE);
+  }
+  function desenharVinheta() {
+    tc.fillStyle = '#000'; tc.fillRect(0, 0, TV.l, TV.a);
+    for (let i = -10; i < 22; i++) {
+      tc.fillStyle = ['#4a1040', '#0c3c4a', '#2a1650'][((i % 3) + 3) % 3];
+      for (let y = 0; y < TV.a; y += 4) tc.fillRect(i * 12 + y / 4 + n * 2 % 36, y, 8, 4);
+    }
+    tc.fillStyle = '#000'; tc.fillRect(0, 44, TV.l, 58);
+    Sprites.texto(tc, 'PLANTÃO', TV.l / 2 - 42, 50, '#f0b040', 2);
+    Sprites.texto(tc, 'FOX', TV.l / 2 - 18, 74, '#ff7fca', 2);
   }
   function desenharTV() {
+    if (alerta && n - alerta.ini < VINHETA) { desenharVinheta(); return; }
     desenharNeon(n);
     tc.drawImage(neon, 0, 0);
     const respiro = Math.floor(n / 20) % 2;
@@ -355,10 +534,10 @@
     const t0 = performance.now();
     n++;
     const c = Clima.agora();
-    pintarMoicano(c); desenharLetreiro(c); desenharJanela(c);
-    atuar(); sortearGlitch();
+    cuidarDosAlertas(); pintarMoicano(c); desenharLetreiro(c); desenharJanela(c);
+    passear(); atuar(); sortearGlitch();
     // "trava": congela a imagem da TV e depois solta
-    if (!(glitch && glitch.tipo === 'trava')) desenharTV();
+    if (!(glitch && glitch.tipo === 'trava' && !alerta)) desenharTV();
     const [dx, dy] = passoCena();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, LARG, ALT);
@@ -366,14 +545,25 @@
     ctx.drawImage(cenario, 0, 0);
     ctx.drawImage(janela, JAN.x, JAN.y);
     ctx.fillStyle = '#141a28'; ctx.fillRect(89, 17, 1, 90);      // divisão da janela
+    if (alerta) { ctx.fillStyle = '#000'; ctx.fillRect(129, 330, 1, 44); }   // o alerta usa a largura toda
     ctx.drawImage(letreiro, LET.x, LET.y);
     ctx.save();
     ctx.beginPath(); ctx.rect(TV.x, TV.y, TV.l, TV.a); ctx.clip();
     mostrarTV();
     ctx.restore();
+    if (alerta) {                                    // moldura do alerta, trocando de cor devagar
+      ctx.fillStyle = Math.floor(n / 6) % 2 ? '#8f1c6b' : '#a8641a';
+      for (const r of [[10, 138, 160, 2], [10, 288, 160, 2], [10, 138, 2, 152], [168, 138, 2, 152]]) ctx.fillRect(...r);
+    }
+    if (mini) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 108, LARG, 24); ctx.clip();   // some atrás da TV
+      Sprites.mini(ctx, mini.x, mini.y, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta);
+      ctx.restore();
+    }
     if (comDebug) {
       custo = custo * 0.95 + (performance.now() - t0) * 0.05;
-      if (n % 6 === 0) debug.textContent = `${medidas}\nquadro ${custo.toFixed(2)} ms\nglitch ${glitch ? glitch.tipo : '-'}\ncena ${dx}, ${dy}`;
+      if (n % 6 === 0) debug.textContent = `${medidas}\nquadro ${custo.toFixed(2)} ms\nglitch ${glitch ? glitch.tipo : '-'}\npasseio ${passeio ? ultimoPasseio : '-'}\ncena ${dx}, ${dy}`;
     }
   }
   function ligar() {
