@@ -1,0 +1,12 @@
+# Fox
+
+Um ETzinho punk dos anos 80, em pixel art, que transmite de dentro de uma TV de
+tubo. Companheiro de mesa para um celular em pé, ligado na tomada.
+
+Feito em HTML, CSS e JavaScript puros, sem build.
+
+## Instalar no celular (Android)
+
+1. Abra https://denispacheco-prog.github.io/fox/ no Chrome.
+2. Menu ⋮ → **Adicionar à tela inicial** → **Instalar**.
+3. Abra o Fox pelo ícone e toque na tela uma vez.
