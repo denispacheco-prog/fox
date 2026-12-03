@@ -159,11 +159,12 @@
   const ESTRELAS = Array.from({ length: 26 }, () => ({ x: fixo() * JAN.l | 0, y: fixo() * 50 | 0, fase: fixo() * 60 | 0 }));
   const GOTAS = Array.from({ length: 70 }, () => ({ x: fixo() * JAN.l, y: fixo() * JAN.a, v: 0.8 + fixo() * 0.4 }));
   const NUVENS = Array.from({ length: 5 }, (_, i) => ({ x: i * 46, y: 6 + (fixo() * 22 | 0), v: 0.03 + fixo() * 0.05, l: 30 + (fixo() * 16 | 0) }));
-  const CEUS = {                                   // faixas de cima para baixo, sempre escuras
-    sol: ['#071a33', '#0a2544', '#0e3257', '#154269'], nublado: ['#0c1016', '#11161e', '#171d27', '#1d2530'],
-    garoa: ['#0a0f16', '#0e151e', '#131c27', '#182330'], chuva: ['#070b12', '#0a1019', '#0e1621', '#121c29'],
-    tempestade: ['#08060f', '#0c0917', '#110d1f', '#161128'], noite: ['#000', '#02030a', '#050614', '#0a0a1e'],
+  const CEUS = {                                   // faixas de cima para baixo
+    sol: ['#0f3a6b', '#174d86', '#22619f', '#3277b3'], nublado: ['#3a444f', '#465260', '#536170', '#617080'],
+    garoa: ['#323d49', '#3c4956', '#475664', '#526372'], chuva: ['#25303c', '#2e3b49', '#374656', '#405163'],
+    tempestade: ['#1c1a2a', '#252338', '#2e2c45', '#383652'], noite: ['#000', '#02030a', '#050614', '#0a0a1e'],
   };
+  const COR_NUVEM = { sol: '#7d9bb8', nublado: '#8994a0', garoa: '#6c7986', chuva: '#56626f', tempestade: '#3d394f' };
   let raioAte = 0, raioEm = 0, raioX = 80;
   function desenharJanela(c) {
     const tipo = c.tipo || 'nublado', chove = ['garoa', 'chuva', 'tempestade'].includes(tipo);
@@ -181,14 +182,14 @@
       for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
         if (i * i + j * j > 50) continue;
         if (c.noite) { if ((i - 3) ** 2 + (j + 2) ** 2 > 40) R(x + i, y + j, 1, 1, '#a9aec4'); }
-        else R(x + i, y + j, 1, 1, tipo === 'nublado' ? '#4a4a3a' : i * i + j * j > 34 ? '#b8801c' : '#e0aa30');
+        else R(x + i, y + j, 1, 1, tipo === 'nublado' ? '#a39a78' : i * i + j * j > 34 ? '#b8801c' : '#e0aa30');
       }
       if (!c.noite && tipo === 'sol') for (let k = 0; k < 8; k++) {
         const t = k * Math.PI / 4 + n / 120, d = 10 + (n / 8 + k | 0) % 2;
         R(x + Math.round(Math.cos(t) * d), y + Math.round(Math.sin(t) * d), 2, 1, '#b8801c');
       }
     }
-    const nuvens = tipo === 'sol' ? 1 : 5, corN = c.noite ? '#12141f' : tipo === 'sol' ? '#33506b' : tipo === 'tempestade' ? '#1f1a2e' : '#2a323e';
+    const nuvens = tipo === 'sol' ? 1 : 5, corN = c.noite ? '#12141f' : COR_NUVEM[tipo];
     for (let i = 0; i < nuvens; i++) {
       const v = NUVENS[i], x = (v.x + n * v.v) % (JAN.l + 60) - 50;
       R(x + 6, v.y, v.l - 18, 4, corN); R(x + 2, v.y + 4, v.l - 6, 4, corN); R(x, v.y + 8, v.l, 3, corN);
@@ -197,19 +198,20 @@
       if (n >= raioEm) { raioAte = n + 3; raioEm = n + seg(entre(6, 18)); raioX = 20 + Math.random() * 130 | 0; }
       if (n < raioAte) for (let y = 12, x = raioX; y < 62; y += 5) { const z = x + (Math.sin(y * 7 + raioX) * 6 | 0); R(Math.min(x, z), y, Math.abs(z - x) + 1, 1, '#c9b8ff'); R(z, y, 1, 5, '#c9b8ff'); x = z; }
     }
+    const [pred, topo, lado] = c.noite ? ['#06070b', '#141823', '#10131c'] : ['#151b24', '#2b3542', '#222b36'];
     for (const p of PREDIOS) {
       const y = JAN.a - p.a;
-      R(p.x, y, p.l, p.a, '#06070b'); R(p.x, y, p.l, 1, '#141823'); R(p.x, y, 1, p.a, '#10131c');
-      if (p.antena) { R(p.x + (p.l >> 1), y - 8, 1, 8, '#141823'); if (n % 24 < 12) R(p.x + (p.l >> 1), y - 9, 1, 1, '#a02030'); }
+      R(p.x, y, p.l, p.a, pred); R(p.x, y, p.l, 1, topo); R(p.x, y, 1, p.a, lado);
+      if (p.antena) { R(p.x + (p.l >> 1), y - 8, 1, 8, topo); if (n % 24 < 12) R(p.x + (p.l >> 1), y - 9, 1, 1, '#a02030'); }
     }
     // Janelas acesas: trocam aos poucos, para não marcar a tela
-    const acesas = c.noite ? 0.55 : chove || tipo === 'nublado' ? 0.2 : 0.06;
+    const acesas = c.noite ? 0.55 : tipo === 'tempestade' ? 0.25 : chove ? 0.1 : 0;
     for (const l of LUZES) if ((l.fase + n / 9000) % 1 < acesas) R(l.x, l.y, 2, 2, c.noite ? '#8a6a24' : '#4a3c1c');
     if (chove) {
       const garoa = tipo === 'garoa', qtd = garoa ? 26 : tipo === 'chuva' ? 48 : 70, v = garoa ? 2.5 : 7;
       for (let i = 0; i < qtd; i++) {
         const g = GOTAS[i], y = (g.y + n * v * g.v) % (JAN.a + 8) - 8;
-        R((g.x + (garoa ? 0 : -y * 0.2) + JAN.l) % JAN.l, y, 1, garoa ? 2 : 5, garoa ? '#34506a' : '#3f6f96');
+        R((g.x + (garoa ? 0 : -y * 0.2) + JAN.l) % JAN.l, y, 1, garoa ? 2 : 5, c.noite ? (garoa ? '#34506a' : '#3f6f96') : garoa ? '#8fa6ba' : '#7fa9cc');
       }
     }
   }
