@@ -627,7 +627,7 @@
     { nome: 'AUTOMÁTICO' },
     { nome: 'COURO', roupa: '' },
     { nome: 'HAVAIANA', roupa: 'h' },
-    { nome: 'GORRO', roupa: 'g' },
+    { nome: 'PISCA-PISCA', roupa: 'n' },
     { nome: 'CACHECOL', roupa: 'c' },
     { nome: 'VINIL', roupa: '', cores: ['#4a1238', '#7a2060', '#2a0a20', '#0f4a52'] },
     { nome: 'JEANS', roupa: '', cores: ['#1c3350', '#2f527a', '#11213a', '#8a8f98'] },
@@ -644,7 +644,8 @@
     if (visual.canal && visual.dia !== hoje) visual = { canal: 0, dia: hoje };
     const canal = CANAIS[visual.canal];
     pose.roupa = canal.roupa !== undefined ? canal.roupa
-      : (new Date(hoje + 'T12:00:00Z').getUTCDay() === 5 ? 'h' : '') + (hoje.slice(5, 7) === '12' ? 'g' : '') + (c.tipo && c.temp <= 15 ? 'c' : '');
+      : (new Date(hoje + 'T12:00:00Z').getUTCDay() === 5 ? 'h' : '') + (hoje.slice(5, 7) === '12' ? 'n' : '') + (c.tipo && c.temp <= 15 ? 'c' : '');
+    if (Math.floor(n / QPS) % 2) pose.roupa = pose.roupa.replace('n', 'N');   // as luzes alternam a cada segundo
     corRoupa = canal.cores ? canal.nome : '';
     CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
   }

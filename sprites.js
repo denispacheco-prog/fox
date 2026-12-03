@@ -14,7 +14,7 @@ const Sprites = (() => {
     olho: '#e8e4c8', iris: '#e0a21a', pupila: '#120a18',
     boca: '#3a1226', bola: '#f0d040',
     havaiana: '#b5472f', havaianaLuz: '#d9683a', havaianaSombra: '#7a2c22', flor: '#f0d890', folha: '#2f8f6a',
-    gorro: '#a82a34', gorroSombra: '#74181f', la: '#d8d4c8',
+    fio: '#1f5a3c', luz0: '#ffd84a', luz1: '#ff4a4a', luz2: '#5ad0ff', apagada: '#4a3a2a',
     cachecol: '#c79a2c', cachecolSombra: '#2a6a86',
   };
 
@@ -174,7 +174,7 @@ const Sprites = (() => {
     return m;
   }
 
-  // Roupas: h = havaiana, g = gorro, c = cachecol (podem se somar)
+  // Roupas: h = havaiana, n/N = pisca-pisca (duas fases), c = cachecol (podem se somar)
   const TROCA = { jaqueta: 'havaiana', jaquetaLuz: 'havaianaLuz', jaquetaSombra: 'havaianaSombra' };
   const FLORES = [[14, 121], [24, 114], [27, 127], [38, 123], [57, 123], [68, 127], [71, 114], [81, 121]];
   function vestirHavaiana(m) {
@@ -197,11 +197,20 @@ const Sprites = (() => {
       if (m[y][x] === 'cachecol' && (y < 103 ? x % 8 < 3 : y % 8 < 3)) m[y][x] = 'cachecolSombra';
     if (!deCostas) for (let x = 54; x < 64; x += 2) linha(m, x, 128, x, 131, 'cachecol');
   }
-  function vestirGorro(m) {
-    poligono(m, [[25, 47], [28, 37], [36, 30], [60, 30], [68, 37], [71, 47]], 'gorro');
-    for (let x = 30; x < 70; x += 6) linha(m, x, 46, 48 + (x - 48) * 0.6, 31, 'gorroSombra');
-    poligono(m, [[23, 45], [73, 45], [74, 52], [22, 52]], 'la');
-    for (let x = 24; x < 73; x += 4) linha(m, x, 46, x, 50, 'metal');
+  function vestirLuzes(m, fase) {
+    const cabelo = (x, y) => m[y] && /^moicano/.test(m[y][x] || '');
+    const lampadas = [];
+    for (const [y0, x0, x1] of [[20, 37, 59], [30, 33, 63], [40, 30, 66]])
+      for (let x = x0; x <= x1; x++) {
+        const y = y0 + Math.round(Math.sin((x - x0) / (x1 - x0) * Math.PI) * 4);
+        if (!cabelo(x, y)) continue;
+        m[y][x] = 'fio';
+        if ((x - x0) % 7 === 3) lampadas.push([x, y + 1]);
+      }
+    lampadas.forEach(([x, y], k) => {
+      const cor = (k + fase) % 2 ? 'apagada' : 'luz' + k % 3;
+      for (let j = 0; j < 4; j++) for (let i = -1; i <= 1; i++) ponto(m, x + i, y + j, cor);
+    });
   }
 
   const base = corpo();
@@ -214,7 +223,7 @@ const Sprites = (() => {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (corpoAtual[y][x]) m[y][x] = corpoAtual[y][x];
     if (roupa.includes('h')) vestirHavaiana(m);
     if (roupa.includes('c')) vestirCachecol(m, c);
-    if (roupa.includes('g')) vestirGorro(m);
+    if (/n/i.test(roupa)) vestirLuzes(m, roupa.includes('N') ? 1 : 0);
     if (!c) { olhos(m, abertura, dx, dy, susto); boca(m, b); }
     return contornar(m);
   }
@@ -228,7 +237,7 @@ const Sprites = (() => {
     [...MINI_CORPO, ...MINI_PERNAS[passo]].forEach((l, j) => {
       for (let i = 0; i < l.length; i++) if (l[i] !== '.') { ctx.fillStyle = paleta[MINI_CORES[l[i]]]; ctx.fillRect(x + i, y + j, 1, 1); }
     });
-    if (roupa.includes('g')) { ctx.fillStyle = cores.gorro; ctx.fillRect(x + 4, y + 2, 8, 2); ctx.fillStyle = cores.la; ctx.fillRect(x + 3, y + 4, 10, 1); }
+if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { if ((k + (roupa.includes('N') ? 1 : 0)) % 2) { ctx.fillStyle = cores['luz' + k % 3]; ctx.fillRect(x + i, y + j, 1, 1); } });
     if (roupa.includes('c')) { ctx.fillStyle = cores.cachecol; ctx.fillRect(x + 5, y + 11, 6, 2); }
   }
 
