@@ -152,6 +152,7 @@
     if (ac === 'susto') pose.abertura = 1;
     if (ac === 'olhos') pose.abertura = Math.floor(n / 30) % 2 ? 0.5 : 0;
     if (ac === 'dormir') pose.abertura = Math.floor(n / 24) % 2 ? 0 : 0.5;
+    if (briga && !alerta && !objeto) { pose.dx = 0; pose.dy = -3; }   // assiste à briga
     if (foco && !alerta) { pose.dx = [-2, -1, 0, 1, 2][Math.floor(n / 10) % 5]; pose.dy = 3; }   // lendo
     if (objeto && objeto.tipo === 'guitarra' && n % 24 < 12) pose.abertura = 0.5;
     if (dormindo()) { pose.abertura = 0; pose.dx = pose.dy = 0; }
@@ -166,10 +167,10 @@
   let semente = 7;
   const fixo = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
   const PREDIOS = [];
-  for (let x = 0; x < JAN.l;) { const l = 9 + (fixo() * 13 | 0); PREDIOS.push({ x, l, a: 14 + (fixo() * 30 | 0), antena: fixo() < 0.3 }); x += l; }
+  for (let x = 0; x < JAN.l;) { const l = 9 + (fixo() * 13 | 0); PREDIOS.push({ x, l, a: 14 + (fixo() * 30 | 0), antena: fixo() < 0.3, dano: 0 }); x += l; }
   const LUZES = [];
   for (const p of PREDIOS) for (let x = 2; x < p.l - 3; x += 4) for (let y = 3; y < p.a - 2; y += 5)
-    if (fixo() < 0.4) LUZES.push({ x: p.x + x, y: JAN.a - p.a + y, fase: fixo() });
+    if (fixo() < 0.4) LUZES.push({ p, x: p.x + x, y: JAN.a - p.a + y, fase: fixo() });
   const ESTRELAS = Array.from({ length: 26 }, () => ({ x: fixo() * JAN.l | 0, y: fixo() * 50 | 0, fase: fixo() * 60 | 0 }));
   const GOTAS = Array.from({ length: 70 }, () => ({ x: fixo() * JAN.l, y: fixo() * JAN.a, v: 0.8 + fixo() * 0.4 }));
   const NUVENS = Array.from({ length: 5 }, (_, i) => ({ x: i * 46, y: 6 + (fixo() * 22 | 0), v: 0.03 + fixo() * 0.05, l: 30 + (fixo() * 16 | 0) }));
@@ -228,6 +229,106 @@
     if (voador.x < -60 || voador.x > JAN.l + 60) { voador = null; voadorEm = n + seg(comDebug ? 4 : entre(60, 240)); }
   }
 
+  // Monstros: de vez em quando, dois gigantes brigam atrás dos prédios.
+  // Os prédios atingidos desabam e depois são reconstruídos aos poucos.
+  let briga = null, brigaEm = seg(comDebug ? (qs.has('kaiju') ? 4 : 1e7) : 300), poeira = [], tremor = 0;
+  function estourar(x, y, cores, qtd) {
+    for (let i = 0; i < qtd && poeira.length < 80; i++)
+      poeira.push({ x, y, vx: entre(-1.6, 1.6), vy: entre(-2.2, -0.2), vida: 10 + Math.random() * 14 | 0, cor: cores[i % cores.length] });
+  }
+  function demolir(x, quanto) {
+    const p = PREDIOS.find(q => x >= q.x && x < q.x + q.l);
+    if (!p || p.dano >= 0.8) return;
+    estourar(p.x + p.l / 2, JAN.a - p.a * (1 - p.dano), ['#6f7684', '#4a525e', '#b8641c'], 10);
+    p.dano = Math.min(0.8, p.dano + quanto);
+    tremor = n + 4;
+  }
+  function* roteiroDaBriga(b) {
+    const { a, o } = b;                            // a: besouro, à esquerda; o: polvo, à direita
+    const pausa = function* (q) { while (q-- > 0) yield; };
+    while (a.x < 58 || o.x > 112) {                // chegam pisando nos prédios
+      if (a.x < 58) a.x += 0.8;
+      if (o.x > 112) o.x -= 0.8;
+      a.anda = o.anda = true;
+      if (n % 14 === 0) { demolir(a.x + 6, 0.3); demolir(o.x - 6, 0.3); }
+      yield;
+    }
+    a.anda = o.anda = false;
+    yield* pausa(10);
+    for (let k = 0; k < 6; k++) {
+      const [bate, leva] = k % 2 ? [o, a] : [a, o];
+      if (k === 2 || k === 5) {                    // golpe à distância: raio ou jato
+        bate.braco = 1; b.raio = { de: bate, para: leva };
+        for (let i = 0; i < 16; i++) { if (i % 5 === 0) estourar(leva.x, 52, ['#f0d040', '#ff9a4a'], 6); if (i > 4) leva.x += bate.dir * 0.5; yield; }
+        b.raio = null; bate.braco = 0;
+        demolir(leva.x, 0.4);
+      } else {                                     // investida
+        const volta = bate.x;
+        for (let i = 0; i < 5; i++) { bate.x += bate.dir * 4; bate.braco = 1; yield; }
+        estourar((bate.x + leva.x) / 2, 50, ['#f0d040', '#fff0b0'], 12);
+        tremor = n + 4;
+        for (let i = 0; i < 6; i++) { leva.x += bate.dir * 1.5; yield; }
+        demolir(leva.x + bate.dir * 4, 0.5);
+        while ((volta - bate.x) * bate.dir < 0) { bate.x -= bate.dir; yield; }
+        bate.braco = 0;
+      }
+      yield* pausa(6 + Math.random() * 8 | 0);
+    }
+    const [vence, perde] = Math.random() < 0.5 ? [a, o] : [o, a];
+    tremor = n + 12;
+    demolir(perde.x, 0.8);
+    while (perde.y < 64) { perde.y += 2; if (n % 4 === 0) estourar(perde.x, 84, ['#6f7684', '#4a525e'], 4); yield; }
+    for (let i = 0; i < 30; i++) { vence.braco = Math.floor(i / 5) % 2; yield; }   // comemora
+    vence.braco = 0; vence.anda = true; vence.dir *= -1;
+    while (vence.x > -34 && vence.x < JAN.l + 34) { vence.x += vence.dir; if (n % 14 === 0) demolir(vence.x, 0.3); yield; }
+  }
+  function cuidarDaBriga() {
+    if (briga && (dormindo() || foco)) { briga = null; brigaEm = n + seg(600); }
+    if (!briga && n >= brigaEm && !dormindo() && !foco && !alerta) {
+      const b = { a: { x: -30, y: 0, dir: 1, braco: 0, anda: true }, o: { x: JAN.l + 30, y: 0, dir: -1, braco: 0, anda: true }, raio: null };
+      b.passos = roteiroDaBriga(b);
+      briga = b;
+      falar('Monstros na cidade! Que programa!'); falaEm = n + seg(45);
+    }
+    if (briga && briga.passos.next().done) { briga = null; brigaEm = n + seg(comDebug ? 15 : entre(900, 2400)); }
+    if (!briga) for (const p of PREDIOS) p.dano = Math.max(0, p.dano - 0.004);
+    poeira = poeira.filter(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.18; return --q.vida > 0; });
+  }
+  function desenharBesouro(R, m) {
+    const B = (x, y, l, a, cor) => R(Math.round(m.dir > 0 ? m.x + x : m.x - x - l), 90 + m.y + y, l, a, cor);
+    const p = m.anda ? Math.floor(n / 5) % 2 : 0;
+    B(-15, -38, 6, 24, '#1c4f50'); B(-17, -34, 3, 16, '#1c4f50');                          // asas
+    B(-9, -9 - p * 2, 7, 9, '#235f60'); B(3, -9 - (1 - p) * 2, 7, 9, '#235f60');           // pernas
+    B(-11, -34, 22, 26, '#2f7a78'); B(-8, -37, 16, 3, '#2f7a78');
+    for (let k = 0; k < 4; k++) B(0, -30 + k * 6, 10, 3, '#7ab8a4');                       // barriga
+    B(0, -47, 15, 12, '#2f7a78'); B(2, -49, 10, 2, '#2f7a78');                             // cabeça
+    B(12, -55, 3, 9, '#d8c48a'); B(14, -59, 3, 6, '#d8c48a'); B(17, -61, 3, 4, '#d8c48a'); // chifre
+    B(8, -44, 4, 3, '#f0d040'); B(10, -43, 2, 2, '#120a18'); B(3, -44, 3, 3, '#f0d040');
+    B(7, -38, 8, 2, '#120a18');
+    const y = m.braco ? -36 : -26;
+    B(8, y, 13, 4, '#235f60'); B(19, y - 4, 4, 5, '#d8c48a'); B(19, y + 3, 4, 5, '#d8c48a');
+  }
+  function desenharPolvo(R, m) {
+    const B = (x, y, l, a, cor) => R(Math.round(m.dir > 0 ? m.x + x : m.x - x - l), 90 + m.y + y, l, a, cor);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++)                                // tentáculos
+      B(-13 + i * 6 + Math.round(Math.sin(n / 6 + i + j / 2) * 2), -18 + j * 2.25, 4, 3, i % 2 ? '#a84e2e' : '#8a3c24');
+    B(-10, -28, 20, 14, '#b85a34');
+    B(-13, -48, 26, 22, '#c8643a'); B(-10, -52, 20, 4, '#c8643a'); B(-6, -54, 12, 2, '#c8643a');
+    B(-10, -46, 4, 4, '#e08a54'); B(-7, -38, 3, 3, '#e08a54'); B(-3, -50, 4, 3, '#e08a54'); // manchas
+    B(1, -43, 10, 9, '#e8e4c8'); B(6, -41, 4, 5, '#120a18');                               // um olho só
+    B(2, -29, 3, 7, '#e8e4c8'); B(8, -29, 3, 7, '#e8e4c8');                                // presas
+    for (let j = 0; j < 7; j++) B(8 + j * 2, (m.braco ? -32 - j * 1.5 : -24) + Math.round(Math.sin(n / 4 + j) * 2), 3, 4, '#a84e2e');
+  }
+  function desenharBriga(R) {
+    if (!briga) return;
+    desenharBesouro(R, briga.a); desenharPolvo(R, briga.o);
+    if (briga.raio) {
+      const { de, para } = briga.raio, cor = de === briga.a ? ['#5ad0ff', '#d8f4ff'] : ['#8a3fe0', '#c08fff'];
+      const x0 = Math.min(de.x + de.dir * 14, para.x), x1 = Math.max(de.x + de.dir * 14, para.x);
+      for (let x = x0; x < x1; x += 2) { const y = 49 + Math.round(Math.sin(x / 4 + n) * 1.5); R(x, y, 2, 5, cor[0]); R(x, y + 2, 2, 1, cor[1]); }
+    }
+  }
+
   let raioAte = 0, raioEm = 0, raioX = 80;
   function desenharJanela(c) {
     const tipo = c.tipo || 'nublado', chove = ['garoa', 'chuva', 'tempestade'].includes(tipo);
@@ -262,15 +363,21 @@
       if (n >= raioEm) { raioAte = n + 3; raioEm = n + seg(entre(6, 18)); raioX = 20 + Math.random() * 130 | 0; }
       if (n < raioAte) for (let y = 12, x = raioX; y < 62; y += 5) { const z = x + (Math.sin(y * 7 + raioX) * 6 | 0); R(Math.min(x, z), y, Math.abs(z - x) + 1, 1, '#c9b8ff'); R(z, y, 1, 5, '#c9b8ff'); x = z; }
     }
+    cuidarDaBriga(); desenharBriga(R);
     const [pred, topo, lado] = c.noite ? ['#06070b', '#141823', '#10131c'] : ['#151b24', '#2b3542', '#222b36'];
     for (const p of PREDIOS) {
-      const y = JAN.a - p.a;
+      const alt = Math.round(p.a * (1 - p.dano)), y = JAN.a - alt + (n < tremor ? n % 2 : 0);
+      if (p.dano > 0.05) {                           // topo quebrado e, durante a briga, um foguinho
+        for (let x = 0; x < p.l; x += 3) R(p.x + x, y - (x * 7 + p.x) % 5, 2, 5, pred);
+        if (briga && p.dano > 0.5) for (let x = 2; x < p.l - 2; x += 4) R(p.x + x, y - 2 - (n + x * 3) % 4, 2, 3, (n + x >> 2) % 2 ? '#d9682a' : '#e0a030');
+      }
       R(p.x, y, p.l, p.a, pred); R(p.x, y, p.l, 1, topo); R(p.x, y, 1, p.a, lado);
-      if (p.antena) { R(p.x + (p.l >> 1), y - 8, 1, 8, topo); if (n % 24 < 12) R(p.x + (p.l >> 1), y - 9, 1, 1, '#a02030'); }
+      if (p.antena && p.dano < 0.05) { R(p.x + (p.l >> 1), y - 8, 1, 8, topo); if (n % 24 < 12) R(p.x + (p.l >> 1), y - 9, 1, 1, '#a02030'); }
     }
     // Janelas acesas: trocam aos poucos, para não marcar a tela
     const acesas = c.noite ? 0.55 : tipo === 'tempestade' ? 0.25 : chove ? 0.1 : 0;
-    for (const l of LUZES) if ((l.fase + n / 9000) % 1 < acesas) R(l.x, l.y, 2, 2, c.noite ? '#8a6a24' : '#4a3c1c');
+    for (const l of LUZES) if (l.y > JAN.a - l.p.a * (1 - l.p.dano) && (l.fase + n / 9000) % 1 < acesas) R(l.x, l.y, 2, 2, c.noite ? '#8a6a24' : '#4a3c1c');
+    for (const q of poeira) R(q.x, q.y, 2, 2, q.cor);
     if (chove) {
       const garoa = tipo === 'garoa', qtd = garoa ? 26 : tipo === 'chuva' ? 48 : 70, v = garoa ? 2.5 : 7;
       for (let i = 0; i < qtd; i++) {
