@@ -1,0 +1,118 @@
+'use strict';
+// Localização e clima (Open-Meteo, sem chave). Guarda o último resultado para
+// o Fox funcionar sem internet.
+const Clima = (() => {
+  const SP = { lat: -23.55, lon: -46.63 };        // centro de São Paulo
+  const MIN = 60000;
+  const CLIMA_A_CADA = 15 * MIN, TENTAR_DE_NOVO = 2 * MIN, LOCAL_A_CADA = 180 * MIN;
+  const q = new URLSearchParams(location.search);
+  const simulado = q.has('debug') && q.get('clima');
+
+  // O endereço é dividido com outros projetos, daí o prefixo "fox:".
+  function ler(k) { try { return JSON.parse(localStorage.getItem('fox:' + k)); } catch { return null; } }
+  function gravar(k, v) { try { localStorage.setItem('fox:' + k, JSON.stringify(v)); } catch { /* sem espaço */ } }
+
+  let local = ler('local');
+  if (!local || !isFinite(local.lat) || !isFinite(local.lon)) local = null;
+  let dados = ler('clima');
+  if (!dados || !isFinite(dados.temp)) dados = null;
+  let proxima = 0, buscando = false, falhou = false, pedindo = false;
+
+  // ---------- Hora de São Paulo ----------
+  const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function minutos(t = Date.now()) { const [h, m] = relogio.format(t).split(':').map(Number); return h * 60 + m; }
+  const hora = t => relogio.format(t);
+  const minDoIso = s => { const m = /T(\d\d):(\d\d)/.exec(s || ''); return m ? m[1] * 60 + +m[2] : null; };
+
+  // ---------- Localização ----------
+  function pedirLocal() {
+    if (!navigator.geolocation || pedindo || simulado) return;
+    pedindo = true;
+    navigator.geolocation.getCurrentPosition(p => {
+      pedindo = false;
+      const antes = local || SP;
+      // 2 casas decimais (cerca de 1 km) bastam para o clima.
+      local = { lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), t: Date.now() };
+      gravar('local', local);
+      if (local.lat !== antes.lat || local.lon !== antes.lon) proxima = 0;
+      verificar();
+    }, e => {
+      pedindo = false;
+      if (e.code === 1 && local) {                 // permissão negada
+        local = null; try { localStorage.removeItem('fox:local'); } catch { /* ok */ }
+        proxima = 0;
+      } else if (local) { local.t = Date.now() - LOCAL_A_CADA + 15 * MIN; }
+      verificar();
+    }, { timeout: 20000, maximumAge: 60 * MIN });
+  }
+  async function renovarLocal() {
+    if (!local || Date.now() - local.t < LOCAL_A_CADA) return;
+    try {
+      const p = await navigator.permissions.query({ name: 'geolocation' });
+      if (p.state === 'granted') pedirLocal();
+    } catch { /* sem a API: só no toque */ }
+  }
+  function toque() { if (!local || Date.now() - local.t >= LOCAL_A_CADA) pedirLocal(); }
+
+  // ---------- Busca ----------
+  function tipoDe(cod, nuvens) {
+    if (cod >= 95) return 'tempestade';
+    if (cod >= 51 && cod <= 57) return 'garoa';
+    if (cod >= 58) return 'chuva';
+    if (cod >= 3 || nuvens > 60) return 'nublado';
+    return 'sol';
+  }
+  async function buscar() {
+    if (buscando || simulado) return;
+    buscando = true;
+    const l = local || SP;
+    try {
+      const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + l.lat + '&longitude=' + l.lon +
+        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover' +
+        '&daily=sunrise,sunset&forecast_days=1&timezone=America%2FSao_Paulo';
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json(), c = j.current;
+      if (!Number.isFinite(c.temperature_2m) || !Number.isFinite(c.weather_code)) throw new Error('resposta incompleta');
+      dados = {
+        t: Date.now(), temp: c.temperature_2m,
+        sens: Number.isFinite(c.apparent_temperature) ? c.apparent_temperature : c.temperature_2m,
+        umid: c.relative_humidity_2m, tipo: tipoDe(c.weather_code, c.cloud_cover),
+        nasce: minDoIso(j.daily && j.daily.sunrise && j.daily.sunrise[0]), poe: minDoIso(j.daily && j.daily.sunset && j.daily.sunset[0]),
+      };
+      gravar('clima', dados);
+      falhou = false;
+      const agora = local || SP;                   // a localização mudou durante a busca?
+      proxima = agora.lat === l.lat && agora.lon === l.lon ? Date.now() + CLIMA_A_CADA : 0;
+    } catch { falhou = true; proxima = Date.now() + TENTAR_DE_NOVO; }
+    buscando = false;
+    if (proxima === 0) verificar();
+  }
+  function verificar() {
+    if (document.hidden) return;
+    if (Date.now() >= proxima) buscar();
+    renovarLocal();
+  }
+
+  // ---------- O que o resto do app usa ----------
+  function agora() {
+    const m = minutos();
+    if (simulado) {
+      const noite = q.has('noite'), temp = q.has('temp') ? +q.get('temp') : 24;
+      return { tipo: simulado, noite, temp, sens: temp, sol: 0.4, velho: false, hora: hora() };
+    }
+    const nasce = dados && dados.nasce != null ? dados.nasce : 360, poe = dados && dados.poe != null ? dados.poe : 1080;
+    const noite = m < nasce || m >= poe;
+    const sol = Math.max(0, Math.min(1, (m - nasce) / (poe - nasce)));
+    if (!dados) return { tipo: null, noite, sol, falhou };
+    return { tipo: dados.tipo, temp: dados.temp, sens: dados.sens, umid: dados.umid, noite, sol,
+      velho: Date.now() - dados.t > 60 * MIN, hora: hora(dados.t), falhou };
+  }
+  function iniciar() {
+    verificar();
+    setInterval(verificar, MIN);
+    document.addEventListener('visibilitychange', verificar);
+    window.addEventListener('online', () => { proxima = 0; verificar(); });
+  }
+  return { iniciar, agora, toque, minutos };
+})();

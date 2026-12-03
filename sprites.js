@@ -83,9 +83,6 @@ const Sprites = (() => {
     poligono(m, [[43, 38], [53, 38], [51, 52], [48, 55], [45, 52]], 'moicano');
     ponto(m, 46, 76, 'peleSombra'); ponto(m, 50, 76, 'peleSombra');
     for (const [x, y] of [[30, 79], [33, 82], [66, 78], [63, 81]]) ponto(m, x, y, 'peleSombra');
-    // Boca: sorriso torto com um dente
-    linha(m, 40, 84, 50, 86, 'boca', 2); linha(m, 50, 86, 57, 82, 'boca', 2);
-    ponto(m, 52, 87, 'olho'); ponto(m, 53, 87, 'olho'); ponto(m, 52, 88, 'olho');
     return m;
   }
 
@@ -103,6 +100,18 @@ const Sprites = (() => {
         linha(m, X(ax - 5) + peso, ay + 2 + giro, X(ax + 5) + peso, ay - 1 - giro, 'metal');
         elipse(m, X(ax - 5) + peso, ay + 2 + giro, 1, 1, 'metalSombra');
       }
+    }
+  }
+
+  // 0 = sorriso torto com um dente; 1 a 3 = falando
+  function boca(m, k) {
+    if (k === 0) {
+      linha(m, 40, 84, 50, 86, 'boca', 2); linha(m, 50, 86, 57, 82, 'boca', 2);
+      ponto(m, 52, 87, 'olho'); ponto(m, 53, 87, 'olho'); ponto(m, 52, 88, 'olho');
+    } else {
+      const [rx, ry] = [[7, 2], [6, 4], [4, 4]][k - 1];
+      elipse(m, 48, 85, rx, ry, 'boca');
+      if (k !== 3) for (const x of [45, 46, 50, 51]) ponto(m, x, 86 - ry, 'olho');
     }
   }
 
@@ -138,12 +147,31 @@ const Sprites = (() => {
   }
 
   const base = corpo();
-  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0 } = {}) {
+  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0 } = {}) {
     const m = nova();
     antenas(m, antena);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (base[y][x]) m[y][x] = base[y][x];
     olhos(m, abertura, dx, dy);
+    boca(m, b);
     return contornar(m);
+  }
+
+  // Fonte 5 × 7, só maiúsculas. Cada letra ocupa 6 × 10: 2 linhas de acento em
+  // cima, 7 de letra e 1 para a cedilha.
+  const FONTE = {};
+  for (const l of `A0E11111F111111 B1E11111E11111E C0E11101010110E D1E11111111111E E1F10101E10101F F1F10101E101010 G0E11101711110E H1111111F111111 I0E04040404040E J0702020202120C K11121418141211 L1010101010101F M111B1515111111 N11191513111111 O0E11111111110E P1E11111E101010 Q0E11111115120D R1E11111E141211 S0F10100E01011E T1F040404040404 U1111111111110E V11111111110A04 W11111115151B11 X11110A040A1111 Y11110A04040404 Z1F01020408101F 00E11131519110E 1040C040404040E 20E11010608101F 30E11010601110E 402060A121F0202 51F101E0101110E 60608101E11110E 71F010204080808 80E11110E11110E 90E11110F01020C °0C12120C000000 .00000000000C0C ,000000000C0408 !04040404040004 ?0E110102040004 -0000001F000000 :000C0C000C0C00 %18190204081303`.split(' '))
+    FONTE[l[0]] = l.slice(1).match(/../g).map(h => parseInt(h, 16));
+  const ACENTOS = { '\u0301': [2, 4], '\u0300': [8, 4], '\u0302': [4, 10], '\u0303': [13, 22] };
+  function texto(ctx, t, x, y, cor, e) {
+    ctx.fillStyle = cor;
+    const fila = (bits, px, py) => { for (let k = 0; k < 5; k++) if (bits >> (4 - k) & 1) ctx.fillRect(px + k * e, py, e, e); };
+    for (const ch of t.toUpperCase()) {
+      const [letra, ac] = ch.normalize('NFD');
+      (FONTE[letra] || []).forEach((b, i) => fila(b, x, y + (2 + i) * e));
+      if (ac === '\u0327') fila(4, x, y + 9 * e);
+      else if (ACENTOS[ac]) ACENTOS[ac].forEach((b, i) => fila(b, x, y + i * e));
+      x += 6 * e;
+    }
   }
 
   // Desenha só trechos contínuos da mesma cor, para gastar menos chamadas.
@@ -157,5 +185,5 @@ const Sprites = (() => {
       }
     }
   }
-  return { W, H, PALETA, quadro, desenhar };
+  return { W, H, PALETA, quadro, texto, desenhar };
 })();

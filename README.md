@@ -10,3 +10,6 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 1. Abra https://denispacheco-prog.github.io/fox/ no Chrome.
 2. Menu ⋮ → **Adicionar à tela inicial** → **Instalar**.
 3. Abra o Fox pelo ícone e toque na tela uma vez.
+
+Dados do clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). A localização fica
+no aparelho e vai, arredondada (cerca de 1 km), só para o Open-Meteo.

@@ -61,7 +61,6 @@
       ret(x, y, 1, a, cor); ret(x + l - 1, y, 1, a, cor);
     };
     borda(4, 16, 172, 92, '#1c2436');                 // janela
-    ret(89, 17, 1, 90, '#141a28');
     for (let i = 0; i < 20; i++) {                     // antenas da TV
       ret(88 - i * 2, 131 - i, 2, 1, '#2a2438'); ret(90 + i * 2, 131 - i, 2, 1, '#2a2438');
     }
@@ -77,12 +76,13 @@
   // Cada combinação de olhos e antenas é desenhada na primeira vez e guardada.
   const guardados = new Map();
   function fox(p, tinta) {
-    const chave = [p.abertura, p.dx, p.dy, p.antena, tinta || ''].join();
+    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, tinta || ''].join();
     let c = guardados.get(chave);
     if (!c) {
       let g; [c, g] = novaTela(Sprites.W, Sprites.H);
-      Sprites.desenhar(g, Sprites.quadro(p), 0, 0, Sprites.PALETA);
+      Sprites.desenhar(g, Sprites.quadro(p), 0, 0, paleta);
       if (tinta) { g.globalCompositeOperation = 'source-in'; g.fillStyle = tinta; g.fillRect(0, 0, Sprites.W, Sprites.H); }
+      if (guardados.size > 250) guardados.clear();
       guardados.set(chave, c);
     }
     return c;
@@ -126,7 +126,7 @@
   const entre = (a, b) => a + Math.random() * (b - a);
   const PISCADA = [0.5, 0, 0.5];
   const OLHARES = [[-3, 0], [3, 0], [0, -2], [-2, -2], [2, -2]];
-  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0 };
+  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0 };
   let n = 0;
   let piscaEm = seg(3), piscaPasso = -1;
   let olhaEm = seg(6), olhaAte = 0;
@@ -142,7 +142,162 @@
       olhaAte = n + seg(entre(1, 2.5));
       olhaEm = n + seg(entre(8, 20));
     } else if (n === olhaAte) pose.dx = pose.dy = 0;
+    pose.boca = falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
     pose.antena = [0, 1, 0, -1][Math.floor(n / 7) % 4];
+  }
+
+  // ---------- Janela: o tempo lá fora ----------
+  const JAN = { x: 5, y: 17, l: 170, a: 90 };
+  const [janela, jc] = novaTela(JAN.l, JAN.a);
+  let semente = 7;
+  const fixo = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+  const PREDIOS = [];
+  for (let x = 0; x < JAN.l;) { const l = 9 + (fixo() * 13 | 0); PREDIOS.push({ x, l, a: 14 + (fixo() * 30 | 0), antena: fixo() < 0.3 }); x += l; }
+  const LUZES = [];
+  for (const p of PREDIOS) for (let x = 2; x < p.l - 3; x += 4) for (let y = 3; y < p.a - 2; y += 5)
+    if (fixo() < 0.4) LUZES.push({ x: p.x + x, y: JAN.a - p.a + y, fase: fixo() });
+  const ESTRELAS = Array.from({ length: 26 }, () => ({ x: fixo() * JAN.l | 0, y: fixo() * 50 | 0, fase: fixo() * 60 | 0 }));
+  const GOTAS = Array.from({ length: 70 }, () => ({ x: fixo() * JAN.l, y: fixo() * JAN.a, v: 0.8 + fixo() * 0.4 }));
+  const NUVENS = Array.from({ length: 5 }, (_, i) => ({ x: i * 46, y: 6 + (fixo() * 22 | 0), v: 0.03 + fixo() * 0.05, l: 30 + (fixo() * 16 | 0) }));
+  const CEUS = {                                   // faixas de cima para baixo, sempre escuras
+    sol: ['#071a33', '#0a2544', '#0e3257', '#154269'], nublado: ['#0c1016', '#11161e', '#171d27', '#1d2530'],
+    garoa: ['#0a0f16', '#0e151e', '#131c27', '#182330'], chuva: ['#070b12', '#0a1019', '#0e1621', '#121c29'],
+    tempestade: ['#08060f', '#0c0917', '#110d1f', '#161128'], noite: ['#000', '#02030a', '#050614', '#0a0a1e'],
+  };
+  let raioAte = 0, raioEm = 0, raioX = 80;
+  function desenharJanela(c) {
+    const tipo = c.tipo || 'nublado', chove = ['garoa', 'chuva', 'tempestade'].includes(tipo);
+    const R = (x, y, l, a, cor) => { jc.fillStyle = cor; jc.fillRect(x | 0, y | 0, l, a); };
+    const ceu = CEUS[c.noite ? 'noite' : tipo];
+    for (let i = 0; i < 4; i++) {
+      const y = Math.round(i * JAN.a / 4);
+      R(0, y, JAN.l, 24, ceu[i]);
+      if (i) for (let x = 0; x < JAN.l; x += 2) R(x, y - 1, 1, 1, ceu[i]);
+    }
+    if (c.noite && tipo === 'sol') for (const e of ESTRELAS) R(e.x, e.y, 1, 1, (n + e.fase) % 60 < 6 ? '#2c3048' : '#7c84a8');
+    if (tipo === 'sol' || tipo === 'nublado') {
+      const p = c.noite ? ((Clima.minutos() + 360) % 1440) / 720 : c.sol;       // arco do sol ou da lua
+      const x = Math.round(14 + Math.min(1, p) * (JAN.l - 28)), y = Math.round(44 - Math.sin(Math.min(1, p) * Math.PI) * 30);
+      for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
+        if (i * i + j * j > 50) continue;
+        if (c.noite) { if ((i - 3) ** 2 + (j + 2) ** 2 > 40) R(x + i, y + j, 1, 1, '#a9aec4'); }
+        else R(x + i, y + j, 1, 1, tipo === 'nublado' ? '#4a4a3a' : i * i + j * j > 34 ? '#b8801c' : '#e0aa30');
+      }
+      if (!c.noite && tipo === 'sol') for (let k = 0; k < 8; k++) {
+        const t = k * Math.PI / 4 + n / 120, d = 10 + (n / 8 + k | 0) % 2;
+        R(x + Math.round(Math.cos(t) * d), y + Math.round(Math.sin(t) * d), 2, 1, '#b8801c');
+      }
+    }
+    const nuvens = tipo === 'sol' ? 1 : 5, corN = c.noite ? '#12141f' : tipo === 'sol' ? '#33506b' : tipo === 'tempestade' ? '#1f1a2e' : '#2a323e';
+    for (let i = 0; i < nuvens; i++) {
+      const v = NUVENS[i], x = (v.x + n * v.v) % (JAN.l + 60) - 50;
+      R(x + 6, v.y, v.l - 18, 4, corN); R(x + 2, v.y + 4, v.l - 6, 4, corN); R(x, v.y + 8, v.l, 3, corN);
+    }
+    if (tipo === 'tempestade') {                    // raio curto, sem piscar a tela inteira
+      if (n >= raioEm) { raioAte = n + 3; raioEm = n + seg(entre(6, 18)); raioX = 20 + Math.random() * 130 | 0; }
+      if (n < raioAte) for (let y = 12, x = raioX; y < 62; y += 5) { const z = x + (Math.sin(y * 7 + raioX) * 6 | 0); R(Math.min(x, z), y, Math.abs(z - x) + 1, 1, '#c9b8ff'); R(z, y, 1, 5, '#c9b8ff'); x = z; }
+    }
+    for (const p of PREDIOS) {
+      const y = JAN.a - p.a;
+      R(p.x, y, p.l, p.a, '#06070b'); R(p.x, y, p.l, 1, '#141823'); R(p.x, y, 1, p.a, '#10131c');
+      if (p.antena) { R(p.x + (p.l >> 1), y - 8, 1, 8, '#141823'); if (n % 24 < 12) R(p.x + (p.l >> 1), y - 9, 1, 1, '#a02030'); }
+    }
+    // Janelas acesas: trocam aos poucos, para não marcar a tela
+    const acesas = c.noite ? 0.55 : chove || tipo === 'nublado' ? 0.2 : 0.06;
+    for (const l of LUZES) if ((l.fase + n / 9000) % 1 < acesas) R(l.x, l.y, 2, 2, c.noite ? '#8a6a24' : '#4a3c1c');
+    if (chove) {
+      const garoa = tipo === 'garoa', qtd = garoa ? 26 : tipo === 'chuva' ? 48 : 70, v = garoa ? 2.5 : 7;
+      for (let i = 0; i < qtd; i++) {
+        const g = GOTAS[i], y = (g.y + n * v * g.v) % (JAN.a + 8) - 8;
+        R((g.x + (garoa ? 0 : -y * 0.2) + JAN.l) % JAN.l, y, 1, garoa ? 2 : 5, garoa ? '#34506a' : '#3f6f96');
+      }
+    }
+  }
+
+  // ---------- Letreiro ----------
+  const LET = { x: 8, y: 332, l: 164, a: 40, colunas: 20, linhas: 4 };
+  const [letreiro, lc] = novaTela(LET.l, LET.a);
+  const COR_FALA = '#3fb6c8', COR_TEMP = '#d9a53a';
+  function quebrar(texto) {
+    const linhas = [];
+    for (const p of texto.split(' ')) {
+      const u = linhas.length - 1;
+      if (u >= 0 && linhas[u].length + 1 + p.length <= LET.colunas) linhas[u] += ' ' + p; else linhas.push(p);
+    }
+    return linhas;
+  }
+  const cabe = ls => ls.length <= LET.linhas && ls.every(l => l.length <= LET.colunas);
+  // Trava e repete a primeira sílaba de uma palavra: "chu-chu-chuva".
+  function gaguejar(texto) {
+    const ps = texto.split(' '), cand = ps.map((p, i) => [p, i]).filter(([p]) => /^[a-záéíóúâêôãõç]{5,}/i.test(p));
+    if (!cand.length) return texto;
+    const [p, i] = cand[Math.random() * cand.length | 0];
+    const m = /^[^aeiouáéíóúâêôãõ]*[aeiouáéíóúâêôãõ]/i.exec(p);
+    if (!m) return texto;
+    const s = m[0].toLowerCase();
+    ps[i] = m[0] + '-' + s + '-' + p.toLowerCase();
+    const novo = ps.join(' ');
+    return cabe(quebrar(novo)) ? novo : texto;
+  }
+  const FALAS = {
+    sol: ['Sol na cidade! Meus alfinetes até brilham.', 'Céu limpo, moicano em pé. Segue o programa.', 'Dia claro em São Paulo. Eu vejo tudo daqui.'],
+    solNoite: ['Noite limpa. Dá quase para ver meu planeta.', 'Lua no ar e jaqueta fechada. Boa noite!'],
+    nublado: ['Nublado. O céu está fora do ar.', 'Muita nuvem. Alguém ajusta a antena?'],
+    garoa: ['Garoa fina. Clássico paulistano no ar!', 'Garoando. Minhas tachinhas vão enferrujar.'],
+    chuva: ['Chuva lá fora! Leve o guarda-chuva.', 'Chovendo! Meu moicano não aceita água.'],
+    tempestade: ['Tempestade! Fique longe da janela.', 'Raios no ar! Minhas antenas estão tremendo.'],
+    calor: ['Calorão! Meu moicano está derretendo.', 'Que calor! Beba água, terráqueo.'],
+    frio: ['Que frio! Cadê o meu cachecol?'],
+    semDados: ['Sintonizando o clima...'],
+  };
+  let fala = { linhas: [], ini: 0, total: 0 }, falaEm = seg(2), ultimaFala = '';
+  function escolherFala(c) {
+    if (!c.tipo) return c.falhou ? 'Sem sinal. Sigo procurando o clima.' : FALAS.semDados[0];
+    if (c.velho && Math.random() < 0.5) return `Sem sinal novo. Clima das ${c.hora}.`;
+    let op = [...(FALAS[c.noite && c.tipo === 'sol' ? 'solNoite' : c.tipo] || FALAS.nublado)];
+    if (c.sens >= 32) op.push(...FALAS.calor);
+    if (c.temp <= 15) op.push(...FALAS.frio);
+    const outras = op.filter(f => f !== ultimaFala);
+    return (outras.length ? outras : op)[Math.random() * (outras.length || op.length) | 0];
+  }
+  function falar(texto) {
+    ultimaFala = texto;
+    const linhas = quebrar(Math.random() < 0.6 ? gaguejar(texto) : texto);
+    fala = { linhas, ini: n, total: linhas.join('').length };
+  }
+  const falando = () => (n - fala.ini) * 1.5 < fala.total;
+  let marcaLetreiro = '';
+  function desenharLetreiro(c) {
+    if (n >= falaEm) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
+    if (n - fala.ini > seg(30)) fala.linhas = [];   // descansa a tela
+    const temp = c.tipo ? Math.round(c.temp) + '°' : '--°';
+    const visiveis = Math.min(fala.total, Math.floor((n - fala.ini) * 1.5));
+    const marca = fala.ini + '|' + fala.linhas.length + '|' + visiveis + '|' + temp;
+    if (marca === marcaLetreiro) return;
+    marcaLetreiro = marca;
+    lc.clearRect(0, 0, LET.l, LET.a);
+    let resta = visiveis;
+    fala.linhas.forEach((l, i) => {
+      if (resta <= 0) return;
+      Sprites.texto(lc, l.slice(0, resta), 0, i * 10, COR_FALA, 1);
+      resta -= l.length;
+    });
+    Sprites.texto(lc, temp, 124 + Math.max(0, (40 - temp.length * 12) >> 1), 10, COR_TEMP, 2);
+  }
+
+  // ---------- Moicano conforme o clima: chuva, calor, noite, normal ----------
+  const MOICANOS = {
+    rosa: ['#e0369a', '#8f1c6b', '#ff7fca'], azul: ['#2f7de0', '#1a3f8f', '#7fc0ff'],
+    laranja: ['#f0801c', '#9a4410', '#ffc060'], roxo: ['#8a3fe0', '#4f1c8f', '#c08fff'],
+  };
+  const paleta = { ...Sprites.PALETA };
+  let corMoicano = 'rosa';
+  function pintarMoicano(c) {
+    const cor = ['garoa', 'chuva', 'tempestade'].includes(c.tipo) ? 'azul' : c.sens >= 32 ? 'laranja' : c.noite ? 'roxo' : 'rosa';
+    if (cor === corMoicano) return;
+    corMoicano = cor;
+    [paleta.moicano, paleta.moicanoSombra, paleta.moicanoLuz] = MOICANOS[cor];
+    guardados.clear();
   }
 
   // ---------- Glitch ----------
@@ -197,6 +352,8 @@
   function quadro() {
     const t0 = performance.now();
     n++;
+    const c = Clima.agora();
+    pintarMoicano(c); desenharLetreiro(c); desenharJanela(c);
     atuar(); sortearGlitch();
     // "trava": congela a imagem da TV e depois solta
     if (!(glitch && glitch.tipo === 'trava')) desenharTV();
@@ -205,6 +362,9 @@
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, LARG, ALT);
     ctx.translate(dx, dy);
     ctx.drawImage(cenario, 0, 0);
+    ctx.drawImage(janela, JAN.x, JAN.y);
+    ctx.fillStyle = '#141a28'; ctx.fillRect(89, 17, 1, 90);      // divisão da janela
+    ctx.drawImage(letreiro, LET.x, LET.y);
     ctx.save();
     ctx.beginPath(); ctx.rect(TV.x, TV.y, TV.l, TV.a); ctx.clip();
     mostrarTV();
@@ -228,12 +388,13 @@
   document.addEventListener('visibilitychange', () => { ligar(); manterAcesa(); });
   palco.addEventListener('click', () => {
     manterAcesa();
+    Clima.toque();
     if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches && palco.requestFullscreen)
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
 
-  quadro(); ligar(); manterAcesa();
+  Clima.iniciar(); quadro(); ligar(); manterAcesa();
 
   // ---------- Service worker: o aparelho fica 24h ligado, então procura versão nova de hora em hora ----------
   if ('serviceWorker' in navigator) {
