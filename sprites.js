@@ -53,18 +53,6 @@ const Sprites = (() => {
       poligono(m, [[px, py + 1], [bx + 4, 48], [bx - 4, 48]], 'moicano');
       linha(m, px, py + 5, bx - 1, 36, 'moicanoLuz');
     }
-    // Antenas com bolinhas e alfinetes
-    for (const s of [0, 1]) {
-      const X = x => s ? 95 - x : x;
-      linha(m, X(29), 48, X(17), 34, 'peleSombra', 2);
-      linha(m, X(17), 34, X(13), 18, 'peleSombra', 2);
-      elipse(m, X(13), 14, 4, 4, 'bola');
-      ponto(m, X(13) - 1, 12, 'olho');
-      for (const [ax, ay] of [[15, 24], [17, 31], [23, 40]]) {
-        linha(m, X(ax - 5), ay + 2, X(ax + 5), ay - 1, 'metal');
-        elipse(m, X(ax - 5), ay + 2, 1, 1, 'metalSombra');
-      }
-    }
     // Pescoço e jaqueta
     poligono(m, [[39, 86], [57, 86], [59, 112], [37, 112]], 'peleSombra');
     poligono(m, [[6, 132], [8, 118], [18, 109], [36, 102], [60, 102], [78, 109], [88, 118], [90, 132]], 'jaqueta');
@@ -101,8 +89,25 @@ const Sprites = (() => {
     return m;
   }
 
+  // Antenas com bolinhas e alfinetes; k (-1, 0, 1) é o balanço da ponta.
+  function antenas(m, k) {
+    for (const s of [0, 1]) {
+      const X = x => s ? 95 - x : x;
+      const meio = k / 2;
+      linha(m, X(29), 48, X(17) + meio, 34, 'peleSombra', 2);
+      linha(m, X(17) + meio, 34, X(13) + k, 18, 'peleSombra', 2);
+      elipse(m, X(13) + k, 14, 4, 4, 'bola');
+      ponto(m, X(13) + k - 1, 12, 'olho');
+      for (const [ax, ay, peso] of [[15, 24, k], [17, 31, meio], [23, 40, 0]]) {
+        const giro = k * (ay < 35 ? 1 : 0);      // o alfinete também balança
+        linha(m, X(ax - 5) + peso, ay + 2 + giro, X(ax + 5) + peso, ay - 1 - giro, 'metal');
+        elipse(m, X(ax - 5) + peso, ay + 2 + giro, 1, 1, 'metalSombra');
+      }
+    }
+  }
+
   // abertura: 1 = aberto, 0.5 = meio fechado, 0 = fechado
-  function olhos(m, abertura) {
+  function olhos(m, abertura, dx, dy) {
     for (const s of [0, 1]) {
       const cx = s ? 60 : 35, dir = s ? -1 : 1;
       for (let y = -8; y <= 8; y++) for (let x = -10; x <= 10; x++) {
@@ -113,10 +118,10 @@ const Sprites = (() => {
         const X = cx + x, Y = 65 + y;
         if (yi < tampa) { ponto(m, X, Y, yi > tampa - 1.5 ? 'contorno' : 'peleSombra'); continue; }
         ponto(m, X, Y, r > 0.8 ? 'contorno' : 'olho');
-        const d = x * x + y * y;
+        const d = (x - dx) ** 2 + (y - dy) ** 2;
         if (r <= 0.8 && d <= 25) ponto(m, X, Y, d <= 7 ? 'pupila' : 'iris');
       }
-      if (abertura === 1) { ponto(m, cx - 2, 63, 'olho'); ponto(m, cx - 1, 63, 'olho'); ponto(m, cx - 2, 62, 'olho'); }
+      if (abertura === 1) { ponto(m, cx + dx - 2, 63 + dy, 'olho'); ponto(m, cx + dx - 1, 63 + dy, 'olho'); ponto(m, cx + dx - 2, 62 + dy, 'olho'); }
       if (abertura === 0) linha(m, cx - 8, 66 - dir * 2, cx + 8, 66 + dir * 2, 'contorno', 1);
       // Sobrancelha
       linha(m, cx - 8, 55 - dir * 2, cx + 8, 55 + dir * 2, 'moicanoSombra', 2);
@@ -133,8 +138,13 @@ const Sprites = (() => {
   }
 
   const base = corpo();
-  function quadro(abertura) { const m = base.map(l => l.slice()); olhos(m, abertura); return contornar(m); }
-  const QUADROS = { aberto: quadro(1), meio: quadro(0.5), fechado: quadro(0) };
+  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0 } = {}) {
+    const m = nova();
+    antenas(m, antena);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (base[y][x]) m[y][x] = base[y][x];
+    olhos(m, abertura, dx, dy);
+    return contornar(m);
+  }
 
   // Desenha só trechos contínuos da mesma cor, para gastar menos chamadas.
   function desenhar(ctx, m, x0, y0, paleta) {
@@ -147,5 +157,5 @@ const Sprites = (() => {
       }
     }
   }
-  return { W, H, PALETA, QUADROS, desenhar };
+  return { W, H, PALETA, quadro, desenhar };
 })();
