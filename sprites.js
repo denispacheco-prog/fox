@@ -13,6 +13,9 @@ const Sprites = (() => {
     metal: '#b9c0cc', metalSombra: '#6f7684',
     olho: '#e8e4c8', iris: '#e0a21a', pupila: '#120a18',
     boca: '#3a1226', bola: '#f0d040',
+    havaiana: '#b5472f', havaianaLuz: '#d9683a', havaianaSombra: '#7a2c22', flor: '#f0d890', folha: '#2f8f6a',
+    gorro: '#a82a34', gorroSombra: '#74181f', la: '#d8d4c8',
+    cachecol: '#c79a2c', cachecolSombra: '#2a6a86',
   };
 
   function nova() { return Array.from({ length: H }, () => new Array(W).fill(null)); }
@@ -171,14 +174,47 @@ const Sprites = (() => {
     return m;
   }
 
+  // Roupas: h = havaiana, g = gorro, c = cachecol (podem se somar)
+  const TROCA = { jaqueta: 'havaiana', jaquetaLuz: 'havaianaLuz', jaquetaSombra: 'havaianaSombra' };
+  const FLORES = [[14, 121], [24, 114], [27, 127], [38, 123], [57, 123], [68, 127], [71, 114], [81, 121]];
+  function vestirHavaiana(m) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = m[y][x];
+      if (TROCA[c]) m[y][x] = TROCA[c];
+      else if (y > 100 && (c === 'metal' || c === 'metalSombra')) m[y][x] = 'havaianaLuz';
+    }
+    const pano = (x, y, c) => { if (m[y] && /^havaiana/.test(m[y][x] || '')) m[y][x] = c; };
+    for (const [x, y] of FLORES) {
+      for (const [i, j] of [[0, -2], [0, 2], [-2, 0], [2, 0], [-1, -1], [1, 1], [-1, 1], [1, -1], [0, -1], [0, 1], [-1, 0], [1, 0]]) pano(x + i, y + j, 'flor');
+      pano(x, y, 'bola');
+      for (const i of [3, 4]) { pano(x + i, y + i - 1, 'folha'); pano(x + i, y + i, 'folha'); }
+    }
+  }
+  function vestirCachecol(m, deCostas) {
+    poligono(m, [[35, 93], [61, 93], [66, 104], [30, 104]], 'cachecol');
+    if (!deCostas) poligono(m, [[52, 102], [62, 102], [64, 128], [54, 128]], 'cachecol');
+    for (let y = 93; y < 129; y++) for (let x = 28; x < 68; x++)
+      if (m[y][x] === 'cachecol' && (y < 103 ? x % 8 < 3 : y % 8 < 3)) m[y][x] = 'cachecolSombra';
+    if (!deCostas) for (let x = 54; x < 64; x += 2) linha(m, x, 128, x, 131, 'cachecol');
+  }
+  function vestirGorro(m) {
+    poligono(m, [[25, 47], [28, 37], [36, 30], [60, 30], [68, 37], [71, 47]], 'gorro');
+    for (let x = 30; x < 70; x += 6) linha(m, x, 46, 48 + (x - 48) * 0.6, 31, 'gorroSombra');
+    poligono(m, [[23, 45], [73, 45], [74, 52], [22, 52]], 'la');
+    for (let x = 24; x < 73; x += 4) linha(m, x, 46, x, 50, 'metal');
+  }
+
   const base = corpo();
   let baseCostas = null;
-  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0 } = {}) {
+  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '' } = {}) {
     const m = nova();
     antenas(m, antena);
     bracos(m, br);
     const corpoAtual = c ? (baseCostas = baseCostas || costas()) : base;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (corpoAtual[y][x]) m[y][x] = corpoAtual[y][x];
+    if (roupa.includes('h')) vestirHavaiana(m);
+    if (roupa.includes('c')) vestirCachecol(m, c);
+    if (roupa.includes('g')) vestirGorro(m);
     if (!c) { olhos(m, abertura, dx, dy, susto); boca(m, b); }
     return contornar(m);
   }
@@ -187,10 +223,13 @@ const Sprites = (() => {
   const MINI_CORPO = ['......M.M.......', '.B...MMMMM...B..', '..A..MmMmM..A...', '...A.MMMMM.A....', '....PPPPPPP.....', '...PPPPPPPPP....', '.PPPOOPPPOOPPP..', '..PPOKPPPOKPP...', '...PPPPPPPPP....', '....PPbbbPP.....', '.....PPPPP......', '......PPP.......', '....JJCCCJJ.....', '...JJsCCCsJJ....', '...JJJCCCJJJ....', '...JsJJCJJsJ....', '...PJJJJJJJP....', '....JJJJJJJ.....'];
   const MINI_PERNAS = [['.....JJ.JJ......', '.....JJ.JJ......', '.....JJ.JJ......', '....JJJ.JJJ.....'], ['.....JJJJJ......', '....JJ...JJ.....', '....JJ...JJ.....', '...JJJ...JJJ....']];
   const MINI_CORES = { M: 'moicano', m: 'moicanoLuz', B: 'bola', A: 'peleSombra', P: 'pele', O: 'olho', K: 'pupila', b: 'boca', J: 'jaquetaLuz', C: 'camiseta', s: 'metal' };
-  function mini(ctx, x, y, passo, paleta) {
+  function mini(ctx, x, y, passo, cores, roupa) {
+    const paleta = roupa.includes('h') ? { ...cores, jaquetaLuz: cores.havaiana } : cores;
     [...MINI_CORPO, ...MINI_PERNAS[passo]].forEach((l, j) => {
       for (let i = 0; i < l.length; i++) if (l[i] !== '.') { ctx.fillStyle = paleta[MINI_CORES[l[i]]]; ctx.fillRect(x + i, y + j, 1, 1); }
     });
+    if (roupa.includes('g')) { ctx.fillStyle = cores.gorro; ctx.fillRect(x + 4, y + 2, 8, 2); ctx.fillStyle = cores.la; ctx.fillRect(x + 3, y + 4, 10, 1); }
+    if (roupa.includes('c')) { ctx.fillStyle = cores.cachecol; ctx.fillRect(x + 5, y + 11, 6, 2); }
   }
 
   // Fonte 5 × 7, só maiúsculas. Cada letra ocupa 6 × 10: 2 linhas de acento em

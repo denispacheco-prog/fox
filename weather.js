@@ -23,7 +23,8 @@ const Clima = (() => {
   const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const horaTeste = q.has('debug') && /^(\d\d):(\d\d)$/.exec(q.get('hora') || '');
   const calendario = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const dia = () => calendario.format(Date.now());
+  const diaTeste = q.has('debug') && /^\d{4}-\d\d-\d\d$/.test(q.get('data') || '') && q.get('data');
+  const dia = () => diaTeste || calendario.format(Date.now());
   function minutos(t = Date.now()) {
     if (horaTeste) return horaTeste[1] * 60 + +horaTeste[2];
     const [h, m] = relogio.format(t).split(':').map(Number); return h * 60 + m; }

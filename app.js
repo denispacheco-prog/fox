@@ -45,6 +45,8 @@
   });
   try { obs.observe(palco, { box: 'device-pixel-content-box' }); } catch { obs.observe(palco); }
 
+  let corRoupa = '';
+
   // ---------- Partes prontas (desenhadas uma vez só) ----------
   function novaTela(l, a) {
     const c = document.createElement('canvas'); c.width = l; c.height = a;
@@ -77,7 +79,7 @@
   // Cada combinação de olhos e antenas é desenhada na primeira vez e guardada.
   const guardados = new Map();
   function fox(p, tinta) {
-    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, tinta || ''].join();
+    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, corRoupa, tinta || ''].join();
     let c = guardados.get(chave);
     if (!c) {
       let g; [c, g] = novaTela(Sprites.W, Sprites.H);
@@ -127,7 +129,7 @@
   const entre = (a, b) => a + Math.random() * (b - a);
   const PISCADA = [0.5, 0, 0.5];
   const OLHARES = [[-3, 0], [3, 0], [0, -2], [-2, -2], [2, -2]];
-  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0 };
+  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '' };
   let n = 0;
   let piscaEm = seg(3), piscaPasso = -1;
   let olhaEm = seg(6), olhaAte = 0;
@@ -175,6 +177,55 @@
     tempestade: ['#1c1a2a', '#252338', '#2e2c45', '#383652'], noite: ['#000', '#02030a', '#050614', '#0a0a1e'],
   };
   const COR_NUVEM = { sol: '#7d9bb8', nublado: '#8994a0', garoa: '#6c7986', chuva: '#56626f', tempestade: '#3d394f' };
+  // Voadores: passam pela janela de tempos em tempos, atrás dos prédios.
+  // Desenhados voando para a direita; para a esquerda, são espelhados.
+  const VOADORES = {
+    aviao: { v: 1, y: [8, 24], des: [
+      '...WW...............', '...WWW..............', 'W..WWWWWWWWWWWWWW...', 'WWWWWWkWkWkWkWkWWWW.', '.WWWWWWWWWWWWWWWWW..', '......GGGGG.........', '.....GGGG...........'] },
+    balao: { v: 0.2, y: [8, 22], des: [
+      '....RRRRR....', '..RRYYRYYRR..', '.RRYYRRRYYRR.', '.RRYYRRRYYRR.', '.RRYYRRRYYRR.', '..RRYYRYYRR..', '...RRYRYRR...', '....RRRRR....', '....G...G....', '.....G.G.....', '.....BBB.....', '.....BBB.....'] },
+    disco: { v: 0.8, y: [8, 26], des: [
+      '......CCCCC......', '.....CCcPcCC.....', '....CCCPPPCCC....', '..GGGGGGGGGGGGG..', 'GGWGGGWGGGWGGGWGG', '..GGGGGGGGGGGGG..', '....kkkkkkkkk....'] },
+    heroi: { v: 1.8, y: [8, 26], des: [
+      '..VVVVVV............', 'VVVVVVVVV..SS.......', '.VVVVVVVTTSSSS......', '..VVTTTTTTTSS..TTTS.', 'YYTTTTTTTTTTTTTTT...', 'YYTT..TTTT..........'] },
+  };
+  const CORES_V = { W: '#b9c0cc', G: '#6f7684', k: '#2a3a52', R: '#b03a4a', Y: '#d9a53a', B: '#7a5230', C: '#5f9fb0', c: '#8fd0dc', P: '#4fae6a', V: '#7a3fb0', T: '#2f8f7a', S: '#a8744a' };
+  let voador = null, voadorEm = seg(comDebug ? 4 : 40);
+  function cuidarDoVoador(c, R) {
+    if (!voador && n >= voadorEm && !dormindo()) {
+      const ruim = ['chuva', 'tempestade'].includes(c.tipo);      // com chuva forte, só disco e herói
+      const nomes = Object.keys(VOADORES).filter(k => !ruim || k === 'disco' || k === 'heroi');
+      const pedido = comDebug && qs.get('voador');
+      const nome = VOADORES[pedido] ? pedido : nomes[Math.random() * nomes.length | 0];
+      const t = VOADORES[nome], dir = Math.random() < 0.5 ? 1 : -1, l = t.des[0].length;
+      voador = { nome, dir, l, x: dir > 0 ? -l - 20 : JAN.l + 20, y: Math.round(entre(...t.y)), ini: n, pausa: 0 };
+    }
+    if (!voador) return;
+    const t = VOADORES[voador.nome], idade = n - voador.ini;
+    let y = voador.y;
+    if (voador.nome === 'disco') {
+      y += Math.round(Math.sin(idade / 8) * 3);
+      if (!voador.pausa && Math.abs(voador.x + voador.l / 2 - JAN.l / 2) < 8) voador.pausa = n + seg(3);   // para e espia
+    } else if (voador.nome !== 'aviao') y += Math.round(Math.sin(idade / 20) * 2);
+    const parado = voador.pausa > n;
+    if (!parado) voador.x += t.v * voador.dir * (voador.pausa ? 2.5 : 1);
+    const x0 = Math.round(voador.x);
+    if (parado) for (let j = 0; j < 34; j += 2) R(x0 + 6 - (j >> 3), y + 8 + j, 5 + (j >> 2), 1, c.noite ? '#2a4a3a' : '#7fae8c');   // feixe de luz
+    if (voador.nome === 'aviao') for (let i = 1; i < 16; i += 2) R(voador.dir > 0 ? x0 - i - 1 : x0 + voador.l + i, y + 3, 1, 1, c.noite ? '#3a4152' : '#a8b4c2');
+    t.des.forEach((linha, j) => {
+      for (let i = 0; i < linha.length; i++) {
+        const letra = linha[i];
+        if (letra === '.') continue;
+        let cor = CORES_V[letra];
+        if (voador.nome === 'disco' && j === 4 && letra === 'W') cor = ['#e0369a', '#f0d040', '#3fb6c8'][(Math.floor(n / 4) + i) % 3];
+        R(x0 + (voador.dir > 0 ? i : voador.l - 1 - i), y + j, 1, 1, cor);
+      }
+    });
+    if (voador.nome === 'aviao' && n % 12 < 4) R(x0 + (voador.dir > 0 ? 3 : voador.l - 4), y - 1, 1, 1, '#e03a3a');
+    if (voador.nome === 'balao' && n % 24 < 8) R(x0 + 6, y + 9, 1, 1, '#f0b040');
+    if (voador.x < -60 || voador.x > JAN.l + 60) { voador = null; voadorEm = n + seg(comDebug ? 4 : entre(60, 240)); }
+  }
+
   let raioAte = 0, raioEm = 0, raioX = 80;
   function desenharJanela(c) {
     const tipo = c.tipo || 'nublado', chove = ['garoa', 'chuva', 'tempestade'].includes(tipo);
@@ -204,6 +255,7 @@
       const v = NUVENS[i], x = (v.x + n * v.v) % (JAN.l + 60) - 50;
       R(x + 6, v.y, v.l - 18, 4, corN); R(x + 2, v.y + 4, v.l - 6, 4, corN); R(x, v.y + 8, v.l, 3, corN);
     }
+    cuidarDoVoador(c, R);
     if (tipo === 'tempestade') {                    // raio curto, sem piscar a tela inteira
       if (n >= raioEm) { raioAte = n + 3; raioEm = n + seg(entre(6, 18)); raioX = 20 + Math.random() * 130 | 0; }
       if (n < raioAte) for (let y = 12, x = raioX; y < 62; y += 5) { const z = x + (Math.sin(y * 7 + raioX) * 6 | 0); R(Math.min(x, z), y, Math.abs(z - x) + 1, 1, '#c9b8ff'); R(z, y, 1, 5, '#c9b8ff'); x = z; }
@@ -569,6 +621,44 @@
     [paleta.moicano, paleta.moicanoSombra, paleta.moicanoLuz] = MOICANOS[cor];
   }
 
+  // ---------- Visuais: deslizar o dedo troca de canal ----------
+  // O canal escolhido vale até o fim do dia; depois volta ao automático.
+  const CANAIS = [
+    { nome: 'AUTOMÁTICO' },
+    { nome: 'COURO', roupa: '' },
+    { nome: 'HAVAIANA', roupa: 'h' },
+    { nome: 'GORRO', roupa: 'g' },
+    { nome: 'CACHECOL', roupa: 'c' },
+    { nome: 'VINIL', roupa: '', cores: ['#4a1238', '#7a2060', '#2a0a20', '#0f4a52'] },
+    { nome: 'JEANS', roupa: '', cores: ['#1c3350', '#2f527a', '#11213a', '#8a8f98'] },
+  ];
+  const CHAVES = ['jaqueta', 'jaquetaLuz', 'jaquetaSombra', 'camiseta'];
+  let visual = Clima.ler('visual'), chiadoAte = 0, nomeAte = 0;
+  if (!visual || !CANAIS[visual.canal]) visual = { canal: 0, dia: '' };
+  if (comDebug && CANAIS[qs.get('canal')]) visual = { canal: +qs.get('canal'), dia: Clima.dia() };
+  let vestidoEm = -1;
+  function vestir(c) {
+    if (vestidoEm >= 0 && n - vestidoEm < QPS) return;   // confere uma vez por segundo
+    vestidoEm = n;
+    const hoje = Clima.dia();
+    if (visual.canal && visual.dia !== hoje) visual = { canal: 0, dia: hoje };
+    const canal = CANAIS[visual.canal];
+    pose.roupa = canal.roupa !== undefined ? canal.roupa
+      : (new Date(hoje + 'T12:00:00Z').getUTCDay() === 5 ? 'h' : '') + (hoje.slice(5, 7) === '12' ? 'g' : '') + (c.tipo && c.temp <= 15 ? 'c' : '');
+    corRoupa = canal.cores ? canal.nome : '';
+    CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
+  }
+  function trocarCanal(passo) {
+    if (alerta) return;
+    visual = { canal: (visual.canal + passo + CANAIS.length) % CANAIS.length, dia: Clima.dia() };
+    if (!comDebug) Clima.gravar('visual', visual);
+    cancelarPasseio();
+    vestidoEm = -1;
+    acordadoAte = n + seg(30);
+    chiadoAte = n + 7; nomeAte = n + seg(3);
+    glitch = { tipo: 'corte', ini: n, ate: n + 12 };
+  }
+
   // ---------- Glitch ----------
   let glitch = null, glitchEm = seg(comDebug ? 3 : 10);
   function sortearGlitch() {
@@ -599,6 +689,11 @@
   }
   function desenharTV() {
     if (alerta && n - alerta.ini < alerta.vinheta) { desenharVinheta(); return; }
+    if (n < chiadoAte) {                             // chuvisco, escuro para não dar clarão
+      for (let i = 0; i < npx.length; i++) { const v = Math.random() * 90 | 0; npx[i] = (0xff000000 | v << 16 | v << 8 | v) >>> 0; }
+      nc.putImageData(nd, 0, 0); tc.drawImage(neon, 0, 0);
+      return;
+    }
     if (dormindo()) { tc.fillStyle = '#000'; tc.fillRect(0, 0, TV.l, TV.a); }
     else { desenharNeon(n); tc.drawImage(neon, 0, 0); }
     const respiro = Math.floor(n / 20) % 2;
@@ -616,6 +711,10 @@
     if (dormindo() || acao() === 'dormir') for (let k = 0; k < 3; k++) {     // Z Z Z
       const f = (n / 60 + k / 3) % 1;
       Sprites.texto(tc, 'Z', 112 + Math.round(f * 24), 62 - Math.round(f * 48), '#7c84a8', k === 1 ? 2 : 1);
+    }
+    if (n < nomeAte) {
+      Sprites.texto(tc, 'CANAL ' + visual.canal, 4, 2, '#6fd08a', 1);
+      Sprites.texto(tc, CANAIS[visual.canal].nome, 4, 13, '#6fd08a', 1);
     }
     tc.fillStyle = 'rgba(0,0,0,.28)';                        // scanlines
     for (let y = 1; y < TV.a; y += 2) tc.fillRect(0, y, TV.l, 1);
@@ -647,7 +746,7 @@
     const t0 = performance.now();
     n++;
     const c = Clima.agora();
-    cuidarDosAlertas(); pintarMoicano(c); desenharLetreiro(c); desenharJanela(c);
+    cuidarDosAlertas(); pintarMoicano(c); vestir(c); desenharLetreiro(c); desenharJanela(c);
     passear(); atuar(); sortearGlitch();
     // "trava": congela a imagem da TV e depois solta
     if (!(glitch && glitch.tipo === 'trava' && !alerta)) desenharTV();
@@ -671,7 +770,7 @@
     if (mini) {
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 108, LARG, 24); ctx.clip();   // some atrás da TV
-      Sprites.mini(ctx, mini.x, mini.y, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta);
+      Sprites.mini(ctx, mini.x, mini.y, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta, pose.roupa);
       ctx.restore();
     }
     if (madrugada()) {                               // tela bem escura; um pouco menos se algo acontece
@@ -711,6 +810,11 @@
   });
   palco.addEventListener('pointermove', e => {
     if (inicioToque && Math.hypot(e.clientX - inicioToque[0], e.clientY - inicioToque[1]) > 15) clearTimeout(segurando);
+  });
+  palco.addEventListener('pointerup', e => {
+    if (!inicioToque || foiLongo) return;
+    const dx = e.clientX - inicioToque[0], dy = e.clientY - inicioToque[1];
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; trocarCanal(dx < 0 ? 1 : -1); }
   });
   for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => clearTimeout(segurando));
   document.getElementById('fechar').addEventListener('click', () => { painel.hidden = true; });

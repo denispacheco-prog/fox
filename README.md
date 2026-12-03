@@ -11,5 +11,11 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 2. Menu ⋮ → **Adicionar à tela inicial** → **Instalar**.
 3. Abra o Fox pelo ícone e toque na tela uma vez.
 
+## Gestos
+
+- **Tocar no Fox:** resumo do momento. Durante um aviso, o toque fecha o aviso.
+- **Deslizar para o lado:** troca de canal (visual). Volta ao automático no dia seguinte.
+- **Segurar o dedo:** painel de lembretes e horários.
+
 Dados do clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). A localização fica
 no aparelho e vai, arredondada (cerca de 1 km), só para o Open-Meteo.
