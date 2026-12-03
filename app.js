@@ -1245,7 +1245,10 @@
     }
     manterAcesa();
     Clima.toque();
-    if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches && palco.requestFullscreen)
+    // Às vezes o Android diz que está em tela cheia, mas ainda reserva o espaço
+    // das barras. Por isso vale também o tamanho real da janela.
+    const sobra = screen.height - window.innerHeight > 20;
+    if (!document.fullscreenElement && (sobra || !matchMedia('(display-mode: fullscreen)').matches) && palco.requestFullscreen)
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
