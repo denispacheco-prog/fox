@@ -1111,6 +1111,26 @@
     } else ctx.drawImage(tv, TV.x, TV.y);
   }
 
+  // ---------- Relógio de videocassete, no painel da TV ----------
+  // Segmentos: topo, dir. cima, dir. baixo, base, esq. baixo, esq. cima, meio
+  const SEGMENTOS = [[2, 0, 5, 2], [7, 1, 2, 5], [7, 7, 2, 5], [2, 11, 5, 2], [0, 7, 2, 5], [0, 1, 2, 5], [2, 6, 5, 1]];
+  const DIGITOS = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111', '1111011'];
+  const LED = '#2fae86', LED_APAGADO = '#0a1a16';
+  function desenharRelogio() {
+    const R = (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(x, y, l, a); };
+    const m = Clima.minutos(), h = Math.floor(m / 60);
+    const t = String(h).padStart(2, '0') + String(m % 60).padStart(2, '0');
+    R(60, 293, 58, 18, '#2a2438'); R(61, 294, 56, 16, '#020504');
+    [65, 76, 93, 104].forEach((x, i) => {
+      // os apagados primeiro, para não cobrir os cantos dos acesos
+      for (const aceso of ['0', '1']) SEGMENTOS.forEach(([sx, sy, l, a], k) => {
+        if (DIGITOS[t[i]][k] === aceso) R(x + sx, 296 + sy, l, a, aceso === '1' ? LED : LED_APAGADO);
+      });
+    });
+    const cor = Math.floor(Date.now() / 1000) % 2 ? LED : LED_APAGADO;
+    R(88, 299, 2, 2, cor); R(88, 304, 2, 2, cor);
+  }
+
   // ---------- Proteção da tela: a cena anda até 2 pixels lógicos a cada 3 minutos ----------
   const PASSOS = [[0, 0], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1], [0, -2], [1, -2], [2, 1], [-1, 2], [-2, -1]];
   const passoCena = () => PASSOS[Math.floor(Date.now() / (comDebug ? 4000 : 180000)) % PASSOS.length];
@@ -1130,6 +1150,7 @@
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, LARG, ALT);
     ctx.translate(dx, dy);
     ctx.drawImage(cenario, 0, 0);
+    desenharRelogio();
     ctx.drawImage(janela, JAN.x, JAN.y);
     ctx.fillStyle = '#141a28'; ctx.fillRect(89, 17, 1, 90);      // divisão da janela
     if (alerta) { ctx.fillStyle = '#000'; ctx.fillRect(129, 330, 1, 44); }   // o alerta usa a largura toda
