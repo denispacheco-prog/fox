@@ -19,11 +19,15 @@
   <label><input type="checkbox" name="agua"> Beber água (90 min)</label>
   <label><input type="checkbox" name="olhos"> Descansar os olhos (20 min)</label>
   <label><input type="checkbox" name="dormirOn"> Hora de dormir <input type="time" name="dormir" required></label>
+  <label><input type="checkbox" name="feriados"> Feriados</label>
+  <label><input type="checkbox" name="noticias"> Notícias (1 por hora)</label>
+  <details><summary>Assuntos das notícias</summary><section id="temas"></section></details>
   <div><button type="button" id="fechar">Cancelar</button><button type="submit">Salvar</button></div>
 </form>
 <pre id="debug" hidden></pre>
 <script src="sprites.js"></script>
 <script src="weather.js"></script>
+<script src="news.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

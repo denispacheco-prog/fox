@@ -12,6 +12,7 @@ html, body { background: #000; overflow: hidden; overscroll-behavior: none; touc
 #painel {
   position: fixed; inset: 0; margin: auto; width: min(88vw, 340px); height: fit-content; padding: 20px;
   background: #0b0912; color: #b9c0cc; border: 2px solid #8f1c6b; font: 16px monospace; touch-action: auto; color-scheme: dark;
+  max-height: 88dvh; overflow-y: auto;
 }
 #painel[hidden] { display: none; }
 #painel h1 { font-size: 20px; color: #ff7fca; margin-bottom: 8px; }
@@ -20,3 +21,4 @@ html, body { background: #000; overflow: hidden; overscroll-behavior: none; touc
 #painel input[type=time], #painel button { font: inherit; background: #161220; color: inherit; border: 1px solid #4a4060; padding: 8px; }
 #painel div { display: flex; justify-content: space-between; margin-top: 12px; }
 #painel button { min-width: 110px; min-height: 44px; }
+#painel summary { padding: 10px 0; color: #3fb6c8; }

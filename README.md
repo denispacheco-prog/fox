@@ -17,5 +17,7 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 - **Deslizar para o lado:** troca de canal (visual). Volta ao automático no dia seguinte.
 - **Segurar o dedo:** painel de lembretes e horários.
 
+Notícias: manchetes do [Reader](https://denispacheco-prog.github.io/reader/). Feriados: [BrasilAPI](https://brasilapi.com.br/).
+
 Dados do clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). A localização fica
 no aparelho e vai, arredondada (cerca de 1 km), só para o Open-Meteo.

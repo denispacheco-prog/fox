@@ -374,11 +374,12 @@
     const linhas = [];
     for (const p of texto.split(' ')) {
       const u = linhas.length - 1;
-      if (u >= 0 && linhas[u].length + 1 + p.length <= 13) linhas[u] += ' ' + p; else linhas.push(p);
+      if (u >= 0 && linhas[u].length + 1 + p.length <= 13) linhas[u] += ' ' + p;
+      else linhas.push(...p.match(/.{1,13}/g));     // palavra comprida é cortada
     }
     const paginas = [];
     for (let i = 0; i < linhas.length; i += 2) paginas.push(linhas.slice(i, i + 2));
-    const voltas = Math.max(acao === 'susto' ? 2 : 1, Math.ceil(seg(acao === 'susto' ? 18 : 12) / (PAGINA * paginas.length)));
+    const voltas = Math.max(acao === 'susto' ? 2 : 1, Math.ceil(seg(acao === 'susto' || acao === 'noticia' ? 18 : 12) / (PAGINA * paginas.length)));
     const vinheta = titulo ? VINHETA : 0;
     alerta = { paginas, acao, titulo, vinheta, ini: n, ate: n + vinheta + voltas * PAGINA * paginas.length };
     cancelarPasseio();
@@ -387,7 +388,7 @@
   const acao = () => alerta ? alerta.acao : '';
 
   // ---------- Configuração (painel do toque longo) ----------
-  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30' };
+  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30', noticias: true, feriados: true };
   let config = { ...PADRAO, ...Clima.ler('config') };
   for (const k of ['ini', 'fim', 'dormir']) if (!/^\d\d:\d\d$/.test(config[k])) config[k] = PADRAO[k];
   const emMin = h => { const [x, y] = h.split(':').map(Number); return x * 60 + y; };
@@ -408,10 +409,16 @@
     if (!c.tipo) return '';
     return ` ${Math.round(c.temp)}° e ${c.noite && c.tipo === 'sol' ? 'céu limpo' : NOMES[c.tipo]}.`;
   }
+  function textoFeriado(quando, dia) {
+    const f = config.feriados && Noticias.feriado(dia);
+    return f ? `${quando} no calendário: ${f}!` : '';
+  }
   const PROGRAMAS = {
     abertura: { de: () => 420, dura: 180, acao: 'levantar', titulo: ['BOM DIA', 'FOX NO AR'], texto: () => 'Bom dia!' + resumoCurto() + ' Começa a programação!' },
     almoco: { de: () => 720, dura: 120, acao: 'programa', titulo: ['PLANTÃO', 'DO ALMOÇO'], texto: () => 'Hora do almoço!' + resumoCurto() },
     dormir: { de: () => config.dormirOn ? emMin(config.dormir) : -1, dura: 25, acao: 'dormir', titulo: ['HORA DE', 'DORMIR'], texto: () => 'Hora de sair das telas! Prepare-se para dormir.' },
+    feriadoHoje: { de: () => 480, dura: 240, acao: 'levantar', titulo: ['CALENDÁRIO', 'HOJE'], texto: () => textoFeriado('Hoje', Clima.dia()) },
+    feriadoAmanha: { de: () => 1080, dura: 180, acao: 'programa', titulo: ['CALENDÁRIO', 'AMANHÃ'], texto: () => textoFeriado('Amanhã', Noticias.amanha(Clima.dia())) },
     encerra: { de: () => 1320, dura: 90, acao: 'dormir', titulo: ['BOA NOITE', 'FOX'], texto: () => 'Fim da programação. Boa noite! Até amanhã.' },
   };
   const exibidos = Clima.ler('programas') || {};
@@ -419,7 +426,7 @@
     const m = Clima.minutos(), hoje = Clima.dia();
     for (const [id, p] of Object.entries(PROGRAMAS)) {
       const de = p.de();
-      if (de < 0 || exibidos[id] === hoje || m < de || m >= de + p.dura) continue;
+      if (de < 0 || exibidos[id] === hoje || m < de || m >= de + p.dura || !p.texto()) continue;
       exibidos[id] = hoje;
       Clima.gravar('programas', exibidos);
       return p;
@@ -472,12 +479,19 @@
       const p = PROGRAMAS[qs.get('programa')], l = LEMBRETES[qs.get('lembrete')];
       if (p) iniciarAlerta(p.texto(), p.acao, p.titulo);
       else if (l) iniciarAlerta(l[1], qs.get('lembrete'), null);
+      else if (qs.has('noticia')) {
+        const m = Noticias.proximaManchete(true);
+        if (m) iniciarAlerta(m.texto, 'noticia', ['NOTÍCIA', m.tema]); else testeFeito = false;
+      }
       return;
     }
     const p = proximoPrograma();
     if (p) return iniciarAlerta(p.texto(), p.acao, p.titulo);
     const l = proximoLembrete();
-    if (l) iniciarAlerta(LEMBRETES[l][1], l, null);
+    if (l) return iniciarAlerta(LEMBRETES[l][1], l, null);
+    if (!config.noticias || silencio() || madrugada()) return;
+    const noticia = Noticias.proximaManchete();
+    if (noticia) iniciarAlerta(noticia.texto, 'noticia', ['NOTÍCIA', noticia.tema]);
   }
 
   // ---------- Toque no Fox: resumo do momento ----------
@@ -703,6 +717,14 @@
       pintarFox(fox(pose, '#147a8c'), FOX.x + 4, FOX.y, respiro);
     }
     pintarFox(fox(pose), FOX.x, FOX.y, respiro);
+    if (acao() === 'noticia') {                       // microfone
+      const x = FOX.x + 60, y = FOX.y + 96;
+      tc.fillStyle = '#07040c'; tc.fillRect(x - 1, y - 1, 11, 12);
+      tc.fillStyle = '#6f7684'; tc.fillRect(x, y, 9, 9);
+      tc.fillStyle = '#b9c0cc'; for (let j = 0; j < 9; j += 2) for (let i = j / 2 % 2; i < 9; i += 2) tc.fillRect(x + i, y + j, 1, 1);
+      tc.fillStyle = '#2a2438'; tc.fillRect(x + 2, y + 9, 5, 24);
+      tc.fillStyle = '#4fae6a'; tc.fillRect(x - 2, y + 18, 13, 10);
+    }
     if (acao() === 'agua') {                          // copo que vai à boca e volta
       const y = FOX.y + 84 + Math.round(Math.abs(Math.sin(n / 14)) * 24), x = FOX.x + 41;
       tc.fillStyle = '#b9c0cc'; tc.fillRect(x, y, 14, 18);
@@ -803,6 +825,13 @@
       const campo = painel.elements[k];
       if (campo) campo[campo.type === 'checkbox' ? 'checked' : 'value'] = v;
     }
+    const lista = document.getElementById('temas');
+    lista.textContent = '';
+    for (const t of Noticias.temas()) {
+      const l = document.createElement('label'), cx = document.createElement('input');
+      cx.type = 'checkbox'; cx.value = t; cx.checked = Noticias.escolhidos().includes(t);
+      l.append(cx, ' ' + t); lista.append(l);
+    }
     painel.hidden = false;
   }
   palco.addEventListener('pointerdown', e => {
@@ -826,6 +855,7 @@
       config[k] = campo.type === 'checkbox' ? campo.checked : campo.value;
     }
     Clima.gravar('config', config);
+    Noticias.escolher([...document.querySelectorAll('#temas input:checked')].map(x => x.value));
     painel.hidden = true;
   });
   palco.addEventListener('click', e => {
@@ -842,7 +872,7 @@
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
 
-  Clima.iniciar(); quadro(); ligar(); manterAcesa();
+  Clima.iniciar(); Noticias.iniciar(); quadro(); ligar(); manterAcesa();
 
   // ---------- Service worker: o aparelho fica 24h ligado, então procura versão nova de hora em hora ----------
   if ('serviceWorker' in navigator) {
