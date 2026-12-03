@@ -174,7 +174,7 @@ const Sprites = (() => {
     return m;
   }
 
-  // Roupas: h = havaiana, n/N = pisca-pisca (duas fases), c = cachecol (podem se somar)
+  // Roupas: h = havaiana, n/N = pisca-pisca (duas fases), c = cachecol, o = óculos (podem se somar)
   const TROCA = { jaqueta: 'havaiana', jaquetaLuz: 'havaianaLuz', jaquetaSombra: 'havaianaSombra' };
   const FLORES = [[14, 121], [24, 114], [27, 127], [38, 123], [57, 123], [68, 127], [71, 114], [81, 121]];
   function vestirHavaiana(m) {
@@ -196,6 +196,16 @@ const Sprites = (() => {
     for (let y = 93; y < 129; y++) for (let x = 28; x < 68; x++)
       if (m[y][x] === 'cachecol' && (y < 103 ? x % 8 < 3 : y % 8 < 3)) m[y][x] = 'cachecolSombra';
     if (!deCostas) for (let x = 54; x < 64; x += 2) linha(m, x, 128, x, 131, 'cachecol');
+  }
+  function vestirOculos(m) {
+    for (const cx of [35, 60]) for (let y = -10; y <= 10; y++) for (let x = -13; x <= 13; x++) {
+      const borda = Math.max(Math.abs(x) - 12, Math.abs(y) - 9);      // armação quadrada, cantos cortados
+      if (borda > 0 || Math.abs(x) + Math.abs(y) > 19) continue;
+      if (borda === 0 || Math.abs(x) + Math.abs(y) >= 18) ponto(m, cx + x, 65 + y, 'contorno');
+      else if (Math.abs(x) === 11 || Math.abs(y) === 8) ponto(m, cx + x, 65 + y, 'metalSombra');
+    }
+    linha(m, 47, 63, 48, 63, 'contorno', 1);
+    linha(m, 22, 62, 17, 60, 'contorno', 1); linha(m, 73, 62, 78, 60, 'contorno', 1);
   }
   function vestirLuzes(m, fase) {
     const cabelo = (x, y) => m[y] && /^moicano/.test(m[y][x] || '');
@@ -224,7 +234,7 @@ const Sprites = (() => {
     if (roupa.includes('h')) vestirHavaiana(m);
     if (roupa.includes('c')) vestirCachecol(m, c);
     if (/n/i.test(roupa)) vestirLuzes(m, roupa.includes('N') ? 1 : 0);
-    if (!c) { olhos(m, abertura, dx, dy, susto); boca(m, b); }
+    if (!c) { olhos(m, abertura, dx, dy, susto); boca(m, b); if (roupa.includes('o')) vestirOculos(m); }
     return contornar(m);
   }
 

@@ -152,8 +152,10 @@
     if (ac === 'susto') pose.abertura = 1;
     if (ac === 'olhos') pose.abertura = Math.floor(n / 30) % 2 ? 0.5 : 0;
     if (ac === 'dormir') pose.abertura = Math.floor(n / 24) % 2 ? 0 : 0.5;
+    if (foco && !alerta) { pose.dx = [-2, -1, 0, 1, 2][Math.floor(n / 10) % 5]; pose.dy = 3; }   // lendo
+    if (objeto && objeto.tipo === 'guitarra' && n % 24 < 12) pose.abertura = 0.5;
     if (dormindo()) { pose.abertura = 0; pose.dx = pose.dy = 0; }
-    pose.bracos = ac === 'susto' || n < felizAte ? 1 + Math.floor(n / 4) % 2 : ac === 'levantar' ? 1 + Math.floor(n / 12) % 2 : 0;
+    pose.bracos = ac === 'susto' || ac === 'festa' || n < felizAte ? 1 + Math.floor(n / 4) % 2 : ac === 'levantar' ? 1 + Math.floor(n / 12) % 2 : 0;
     pose.boca = ac === 'dormir' ? (n % 48 < 24 ? 3 : 0) : ac === 'agua' || ac === 'olhos' || dormindo() ? 0 : alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
     pose.antena = [0, 1, 0, -1][Math.floor(n / 7) % 4];
   }
@@ -192,7 +194,7 @@
   const CORES_V = { W: '#b9c0cc', G: '#6f7684', k: '#2a3a52', R: '#b03a4a', Y: '#d9a53a', B: '#7a5230', C: '#5f9fb0', c: '#8fd0dc', P: '#4fae6a', V: '#7a3fb0', T: '#2f8f7a', S: '#a8744a' };
   let voador = null, voadorEm = seg(comDebug ? 4 : 40);
   function cuidarDoVoador(c, R) {
-    if (!voador && n >= voadorEm && !dormindo()) {
+    if (!voador && n >= voadorEm && !dormindo() && !foco) {
       const ruim = ['chuva', 'tempestade'].includes(c.tipo);      // com chuva forte, só disco e herói
       const nomes = Object.keys(VOADORES).filter(k => !ruim || k === 'disco' || k === 'heroi');
       const pedido = comDebug && qs.get('voador');
@@ -400,7 +402,28 @@
   // ---------- Madrugada: cochilo e tela escura da 0h às 6h ----------
   let acordadoAte = 0;
   const madrugada = () => Clima.minutos() < 360;
-  const dormindo = () => madrugada() && n >= acordadoAte && !alerta;
+  const dormindo = () => madrugada() && n >= acordadoAte && !alerta && !foco;
+
+  // ---------- Modo foco: dois toques no Fox; 25 minutos de silêncio ----------
+  const FOCO_MIN = 25;
+  let foco = Clima.ler('foco');                    // { fim }, guardado para sobreviver a um recarregamento
+  if (!foco || !(foco.fim > Date.now() - 5 * 60000) || foco.fim > Date.now() + FOCO_MIN * 60000) foco = null;
+  if (comDebug) foco = +qs.get('foco') > 0 ? { fim: Date.now() + qs.get('foco') * 1000 } : null;
+  function gravarFoco() { if (!comDebug) Clima.gravar('foco', foco); }
+  function alternarFoco() {
+    cancelarPasseio();
+    if (foco) { foco = null; resumoAte = 0; falar('Foco cancelado. Voltei!'); falaEm = n + seg(30); }
+    else { foco = { fim: Date.now() + FOCO_MIN * 60000 }; fala.linhas = []; resumoAte = 0; glitch = null; }
+    vestidoEm = -1;
+    gravarFoco();
+  }
+  function terminarFoco() {
+    foco = null; gravarFoco(); vestidoEm = -1;
+    ultimos.levantar = ultimos.olhos = Date.now();   // a pausa já vale como lembrete
+    Clima.gravar('lembretes', ultimos);
+    iniciarAlerta('Foco completo! Faça uma pausa.', 'festa', ['FOCO', 'COMPLETO']);
+    felizAte = alerta.ate;
+  }
 
   // ---------- Programação do dia: uma vez por dia, dentro da janela de horário ----------
   const NOMES = { sol: 'sol', nublado: 'nublado', garoa: 'garoa', chuva: 'chuva', tempestade: 'tempestade' };
@@ -416,7 +439,7 @@
   const PROGRAMAS = {
     abertura: { de: () => 420, dura: 180, acao: 'levantar', titulo: ['BOM DIA', 'FOX NO AR'], texto: () => 'Bom dia!' + resumoCurto() + ' Começa a programação!' },
     almoco: { de: () => 720, dura: 120, acao: 'programa', titulo: ['PLANTÃO', 'DO ALMOÇO'], texto: () => 'Hora do almoço!' + resumoCurto() },
-    dormir: { de: () => config.dormirOn ? emMin(config.dormir) : -1, dura: 25, acao: 'dormir', titulo: ['HORA DE', 'DORMIR'], texto: () => 'Hora de sair das telas! Prepare-se para dormir.' },
+    dormir: { de: () => config.dormirOn ? emMin(config.dormir) : -1, dura: 30, acao: 'dormir', titulo: ['HORA DE', 'DORMIR'], texto: () => 'Hora de sair das telas! Prepare-se para dormir.' },
     feriadoHoje: { de: () => 480, dura: 240, acao: 'levantar', titulo: ['CALENDÁRIO', 'HOJE'], texto: () => textoFeriado('Hoje', Clima.dia()) },
     feriadoAmanha: { de: () => 1080, dura: 180, acao: 'programa', titulo: ['CALENDÁRIO', 'AMANHÃ'], texto: () => textoFeriado('Amanhã', Noticias.amanha(Clima.dia())) },
     encerra: { de: () => 1320, dura: 90, acao: 'dormir', titulo: ['BOA NOITE', 'FOX'], texto: () => 'Fim da programação. Boa noite! Até amanhã.' },
@@ -464,7 +487,8 @@
       alerta = null; falaEm = n + seg(3);
     }
     if (n % QPS || n < seg(2)) return;             // uma vez por segundo
-    const aviso = madrugada() ? null : Clima.proximoAviso();
+    if (foco && Date.now() >= foco.fim) return terminarFoco();
+    const aviso = madrugada() || foco ? null : Clima.proximoAviso();
     if (aviso) return iniciarAlerta(aviso);
     const b = Bateria.verificar();
     if (b) {
@@ -473,6 +497,7 @@
       falar(b.fala || b.feliz); falaEm = n + seg(45);
       return;
     }
+    if (foco) return;                              // no foco, só a bateria fala
     if (comDebug) {                                // no modo de teste, só o que for pedido
       if (testeFeito) return;
       testeFeito = true;
@@ -525,13 +550,14 @@
   }
   function desenharLetreiro(c) {
     if (!alerta) {
-      if (n >= falaEm && !dormindo()) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
+      if (n >= falaEm && !dormindo() && !foco) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
       if (n - fala.ini > seg(30)) fala.linhas = [];   // descansa a tela
     }
     const temp = c.tipo ? Math.round(c.temp) + '°' : '--°', b = Bateria.estado();
     const visiveis = Math.min(fala.total, Math.floor((n - fala.ini) * 1.5));
     const pagina = alerta ? (n - alerta.ini < alerta.vinheta ? -1 : Math.floor((n - alerta.ini - alerta.vinheta) / PAGINA) % alerta.paginas.length) : 0;
-    const marca = [alerta ? 'A' + alerta.ini + '/' + pagina : '', fala.ini, fala.linhas.length, visiveis, temp, b ? b.nivel + '' + b.carregando : ''].join('|');
+    const restam = foco && !alerta && !fala.linhas.length ? Math.max(1, Math.ceil((foco.fim - Date.now()) / 60000)) : 0;
+    const marca = [restam, alerta ? 'A' + alerta.ini + '/' + pagina : '', fala.ini, fala.linhas.length, visiveis, temp, b ? b.nivel + '' + b.carregando : ''].join('|');
     if (marca === marcaLetreiro) return;
     marcaLetreiro = marca;
     lc.clearRect(0, 0, LET.l, LET.a);
@@ -539,6 +565,10 @@
       if (pagina >= 0) alerta.paginas[pagina].forEach((l, i) =>
         Sprites.texto(lc, l, (LET.l - l.length * 12) >> 1, i * 20, '#f0b040', 2));
       return;
+    }
+    if (restam) {
+      Sprites.texto(lc, 'FOCO', 0, 0, '#6fd08a', 2);
+      Sprites.texto(lc, restam + ' MIN', 0, 20, COR_FALA, 2);
     }
     let resta = visiveis;
     fala.linhas.forEach((l, i) => {
@@ -552,7 +582,7 @@
 
   // ---------- Passeios: cada um é uma sequência, um passo por quadro ----------
   const vista = { x: 0, y: 0, zoom: 1, larg: 1 };
-  let mini = null, passeio = null, passeioEm = seg(comDebug ? 5 : 20), ultimoPasseio = '';
+  let objeto = null, mini = null, passeio = null, passeioEm = seg(comDebug ? 5 : 20), ultimoPasseio = '';
   function* espera(s) { for (let i = seg(s); i > 0; i--) yield; }
   function* ir(x, y, v = 3) {
     while (vista.x !== x || vista.y !== y) {
@@ -567,6 +597,36 @@
     vista.larg = 0.6; yield; vista.larg = 1;
   }
   const PASSEIOS = {
+    *planta() {
+      objeto = { tipo: 'planta', cresce: 0, rega: false };
+      yield* ir(-28, 0, 2); yield* espera(1);
+      objeto.rega = true;
+      while (objeto.cresce < 60) { objeto.cresce++; yield; }
+      objeto.rega = false;
+      yield* espera(4);
+      objeto = null;
+      yield* ir(0, 0, 2);
+    },
+    *guitarra() {
+      objeto = { tipo: 'guitarra', ini: n };
+      for (let i = seg(entre(8, 13)); i > 0; i--) { vista.y = Math.floor(n / 3) % 2 * 2; yield; }
+      vista.y = 0; objeto = null;
+    },
+    *conserto() {
+      glitch = { tipo: 'rola', ini: n, ate: n + seg(1) }; yield* espera(1.5);
+      objeto = { tipo: 'chave' };
+      yield* ir(28, 0, 2);
+      for (let k = 0; k < 4; k++) {
+        yield* espera(entre(0.8, 1.6));
+        objeto.bate = n + 4;
+        glitch = { tipo: k % 2 ? 'cor' : 'corte', ini: n, ate: n + 5 };
+        yield* espera(0.6);
+      }
+      yield* espera(1);
+      objeto = null;
+      if (!dormindo()) { falar('Consertei a TV. Ou quase.'); falaEm = n + seg(45); }
+      yield* ir(0, 0, 2);
+    },
     *lados() {
       const lado = Math.random() < 0.5 ? -1 : 1;
       yield* ir(lado * 34, 0, 2); yield* espera(entre(1, 3));
@@ -605,14 +665,14 @@
     },
   };
   function cancelarPasseio() {
-    passeio = null; mini = null; pose.costas = 0;
+    passeio = null; mini = null; objeto = null; pose.costas = 0;
     Object.assign(vista, { x: 0, y: 0, zoom: 1, larg: 1 });
     passeioEm = n + seg(entre(20, 45));
   }
   function passear() {
     if (dormindo() && passeio) cancelarPasseio();
     if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
-    if (alerta || n < felizAte || n < passeioEm || dormindo()) return;
+    if (alerta || n < felizAte || n < passeioEm || dormindo() || foco) return;
     const teste = comDebug && qs.get('passeio');
     const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio);
     ultimoPasseio = PASSEIOS[teste] ? teste : nomes[Math.random() * nomes.length | 0];
@@ -659,6 +719,7 @@
     const canal = CANAIS[visual.canal];
     pose.roupa = canal.roupa !== undefined ? canal.roupa
       : (new Date(hoje + 'T12:00:00Z').getUTCDay() === 5 ? 'h' : '') + (hoje.slice(5, 7) === '12' ? 'n' : '') + (c.tipo && c.temp <= 15 ? 'c' : '');
+    if (foco) pose.roupa += 'o';
     if (Math.floor(n / QPS) % 2) pose.roupa = pose.roupa.replace('n', 'N');   // as luzes alternam a cada segundo
     corRoupa = canal.cores ? canal.nome : '';
     CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
@@ -678,7 +739,7 @@
   let glitch = null, glitchEm = seg(comDebug ? 3 : 10);
   function sortearGlitch() {
     if (glitch && n >= glitch.ate) { glitch = null; glitchEm = n + seg(comDebug ? 3 : entre(15, 60)); }
-    if (!glitch && n >= glitchEm && !dormindo())
+    if (!glitch && n >= glitchEm && !dormindo() && !foco)
       glitch = { tipo: ['corte', 'cor', 'trava', 'rola'][Math.random() * 4 | 0], ate: n + seg(entre(0.2, 0.6)) + 1, ini: n };
   }
 
@@ -692,6 +753,38 @@
     const X = x + vista.x + ((W - l) >> 1), Y = y + vista.y + pulo;
     tc.drawImage(img, 0, CORTE, W, H - CORTE, X, Y + CORTE, l, H - CORTE);
     tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, l, CORTE);
+  }
+  function desenharObjeto() {
+    const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
+    const x0 = FOX.x + vista.x, y0 = FOX.y + vista.y;
+    if (objeto.tipo === 'planta') {
+      const px = 126, h = 8 + Math.round(objeto.cresce / 60 * 34);
+      P(px - 9, 128, 20, 4, '#a8643c'); P(px - 7, 132, 16, 16, '#8a4c2c');
+      P(px, 128 - h, 2, h, '#2f8f4a');
+      for (let k = 8; k < h - 4; k += 9) { P(px - 7, 128 - k, 7, 2, '#4fae6a'); P(px - 5, 126 - k, 4, 2, '#4fae6a'); P(px + 2, 124 - k, 7, 2, '#4fae6a'); P(px + 3, 122 - k, 4, 2, '#4fae6a'); }
+      if (objeto.cresce >= 50) { const fy = 126 - h; P(px - 3, fy - 4, 8, 8, '#ff7fca'); P(px - 5, fy - 2, 12, 4, '#ff7fca'); P(px - 1, fy - 2, 4, 4, '#f0d040'); }
+      if (objeto.rega) {                             // regador e gotas
+        P(96, 66, 16, 13, '#6f7684'); P(98, 62, 10, 3, '#56606e'); P(112, 69, 6, 3, '#6f7684'); P(117, 66, 4, 5, '#b9c0cc');
+        P(90, 68, 7, 9, '#4fae6a');
+        for (let k = 0; k < 5; k++) P(119 + k * 3, 73 + (n * 3 + k * 11) % 50, 1, 3, '#5aa8e0');
+      }
+    } else if (objeto.tipo === 'guitarra') {
+      for (let i = 0; i < 46; i++) P(x0 + 50 + i, y0 + 112 - i * 0.6, 3, 4, i % 6 ? '#7a5230' : '#b9c0cc');   // braço
+      P(x0 + 94, y0 + 80, 9, 7, '#d8d4c8');
+      for (const [x, y, l, a] of [[26, 108, 30, 18], [22, 112, 38, 10], [28, 104, 10, 4], [44, 103, 9, 5]]) P(x0 + x, y0 + y, l, a, '#c0283a');
+      P(x0 + 34, y0 + 112, 16, 9, '#e8e4c8'); P(x0 + 36, y0 + 114, 3, 5, '#23212e'); P(x0 + 44, y0 + 114, 3, 5, '#23212e');
+      P(x0 + 38, y0 + 108 + n % 4 * 3, 9, 8, '#4fae6a'); P(x0 + 74 + Math.floor(n / 5) % 3 * 4, y0 + 92 - Math.floor(n / 5) % 3 * 2, 8, 9, '#4fae6a');
+      for (let k = 0; k < 3; k++) {                  // notas no ar: o som é só desenho
+        const f = ((n - objeto.ini) / 30 + k / 3) % 1, nx = 14 + k * 8 + Math.sin(f * 9) * 3, ny = 90 - f * 80, cor = ['#ff7fca', '#f0d040', '#5ad0ff'][k];
+        P(nx, ny, 4, 3, cor); P(nx + 3, ny - 7, 1, 8, cor); P(nx + 3, ny - 7, 4, 2, cor);
+      }
+    } else if (objeto.tipo === 'chave') {
+      const bate = n < (objeto.bate || 0) ? -7 : 0;
+      const x = x0 + 88 + bate * -1, y = y0 + 84;
+      P(x, y, 4, 24, '#6f7684'); P(x - 3, y - 6, 4, 8, '#b9c0cc'); P(x + 3, y - 6, 4, 8, '#b9c0cc'); P(x - 2, y, 8, 3, '#b9c0cc');
+      P(x - 4, y + 16, 11, 9, '#4fae6a');
+      if (bate) for (const [i, j] of [[8, -8], [11, -2], [7, 4], [13, -11]]) P(x + i, y + j, 2, 2, '#f0d040');
+    }
   }
   function desenharVinheta() {
     tc.fillStyle = '#000'; tc.fillRect(0, 0, TV.l, TV.a);
@@ -717,6 +810,11 @@
       pintarFox(fox(pose, '#147a8c'), FOX.x + 4, FOX.y, respiro);
     }
     pintarFox(fox(pose), FOX.x, FOX.y, respiro);
+    if (objeto) desenharObjeto();
+    if (acao() === 'festa') for (let k = 0; k < 30; k++) {          // confete
+      tc.fillStyle = ['#ff7fca', '#f0d040', '#5ad0ff', '#6fd08a'][k % 4];
+      tc.fillRect((k * 37 + Math.sin(n / 9 + k) * 4) % TV.l, (k * 53 + n * (1.5 + k % 3)) % TV.a, 2, 2);
+    }
     if (acao() === 'noticia') {                       // microfone
       const x = FOX.x + 60, y = FOX.y + 96;
       tc.fillStyle = '#07040c'; tc.fillRect(x - 1, y - 1, 11, 12);
@@ -818,7 +916,7 @@
   }
   document.addEventListener('visibilitychange', () => { ligar(); manterAcesa(); });
   const painel = document.getElementById('painel');
-  let segurando = 0, foiLongo = false, inicioToque = null;
+  let toqueEm = 0, segurando = 0, foiLongo = false, inicioToque = null;
   function abrirPainel() {
     foiLongo = true;
     for (const [k, v] of Object.entries(config)) {
@@ -864,7 +962,11 @@
     const r = tela.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * ALT, x = (e.clientX - r.left) / r.width * LARG;
     acordadoAte = n + seg(30);
     if (alerta) { alerta = null; falaEm = n + seg(3); }      // tocar fecha o aviso
-    else if (x >= TV.x && x < TV.x + TV.l && y >= TV.y && y < TV.y + TV.a) mostrarResumo();
+    else if (x >= TV.x && x < TV.x + TV.l && y >= TV.y && y < TV.y + TV.a) {
+      const agora = performance.now();
+      if (agora - toqueEm < 400) { toqueEm = 0; alternarFoco(); }
+      else { toqueEm = agora; if (!foco) mostrarResumo(); }
+    }
     manterAcesa();
     Clima.toque();
     if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches && palco.requestFullscreen)

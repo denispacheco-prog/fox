@@ -14,6 +14,7 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 ## Gestos
 
 - **Tocar no Fox:** resumo do momento. Durante um aviso, o toque fecha o aviso.
+- **Dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções).
 - **Deslizar para o lado:** troca de canal (visual). Volta ao automático no dia seguinte.
 - **Segurar o dedo:** painel de lembretes e horários.
 
