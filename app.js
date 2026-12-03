@@ -145,6 +145,7 @@
       olhaAte = n + seg(entre(1, 2.5));
       olhaEm = n + seg(entre(8, 20));
     } else if (n === olhaAte) pose.dx = pose.dy = 0;
+    if (humor() === 'entediado' && !alerta && !foco && n % 120 < 70 && pose.abertura === 1) pose.abertura = 0.5;
     if (Bateria.fome() && pose.abertura === 1 && !alerta) pose.abertura = 0.5;
     const ac = acao();
     pose.susto = ac === 'susto' ? 1 : 0;
@@ -158,7 +159,7 @@
     if (dormindo()) { pose.abertura = 0; pose.dx = pose.dy = 0; }
     pose.bracos = ac === 'susto' || ac === 'festa' || n < felizAte ? 1 + Math.floor(n / 4) % 2 : ac === 'levantar' ? 1 + Math.floor(n / 12) % 2 : 0;
     pose.boca = ac === 'dormir' ? (n % 48 < 24 ? 3 : 0) : ac === 'agua' || ac === 'olhos' || dormindo() ? 0 : alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
-    pose.antena = [0, 1, 0, -1][Math.floor(n / 7) % 4];
+    pose.antena = [0, 1, 0, -1][Math.floor(n / (humor() === 'animado' ? 3 : 7)) % 4];
   }
 
   // ---------- Janela: o tempo lá fora ----------
@@ -427,6 +428,8 @@
   function escolherFala(c) {
     if (!c.tipo) return c.falhou ? 'Sem sinal. Sigo procurando o clima.' : FALAS.semDados[0];
     if (c.velho && Math.random() < 0.5) return `Sem sinal novo. Clima das ${c.hora}.`;
+    const pessoal = falaPessoal();
+    if (pessoal && pessoal !== ultimaFala) return pessoal;
     let op = [...(FALAS[c.noite && c.tipo === 'sol' ? 'solNoite' : c.tipo] || FALAS.nublado)];
     if (c.sens >= 32) op.push(...FALAS.calor);
     if (c.temp <= 15) op.push(...FALAS.frio);
@@ -439,6 +442,54 @@
     fala = { linhas, ini: n, total: linhas.join('').length };
   }
   const falando = () => (n - fala.ini) * 1.5 < fala.total;
+  // ---------- Memória e humor (guardados só no aparelho) ----------
+  const lembra = { inicio: Clima.dia(), chuvas: [], focos: { dia: '', q: 0 }, toques: [Date.now()], ...(Clima.ler('memoria') || {}) };
+  if (!Array.isArray(lembra.chuvas)) lembra.chuvas = [];
+  if (!Array.isArray(lembra.toques) || !lembra.toques.length) lembra.toques = [Date.now()];
+  if (!lembra.focos) lembra.focos = { dia: '', q: 0 };
+  const guardarMemoria = () => { if (!comDebug) Clima.gravar('memoria', lembra); };
+  guardarMemoria();
+  const DIA_MS = 86400000, emDias = s => Math.round(Date.parse(s + 'T12:00:00Z') / DIA_MS);
+  const diasJuntos = () => comDebug && qs.has('dias') ? +qs.get('dias') : emDias(Clima.dia()) - emDias(lembra.inicio);
+  function anotarChuva(c) {                        // chamada uma vez por minuto
+    if (comDebug || c.velho || !['garoa', 'chuva', 'tempestade'].includes(c.tipo)) return;
+    const hoje = Clima.dia();
+    if (lembra.chuvas.includes(hoje)) return;
+    lembra.chuvas = [...lembra.chuvas, hoje].slice(-30);
+    guardarMemoria();
+  }
+  function chuvasDaSemana() {                      // semana de segunda a domingo
+    const h = emDias(Clima.dia()), segunda = h - (new Date(h * DIA_MS).getUTCDay() + 6) % 7;
+    return lembra.chuvas.filter(x => emDias(x) >= segunda).length;
+  }
+  function humor() {
+    if (comDebug && qs.has('humor')) return qs.get('humor');
+    const t = Date.now(), parado = t - lembra.toques[lembra.toques.length - 1];
+    if (lembra.toques.filter(x => t - x < 20 * 60000).length >= 3) return 'animado';
+    return parado > 4 * 3600000 ? 'carente' : parado > 90 * 60000 ? 'entediado' : 'normal';
+  }
+  let coracoesAte = 0;
+  function registrarToque() {
+    if (humor() === 'carente') { coracoesAte = felizAte = n + seg(4); cancelarPasseio(); }
+    lembra.toques = [...lembra.toques, Date.now()].slice(-10);
+    guardarMemoria();
+  }
+  const FALAS_HUMOR = {
+    animado: ['Hoje eu estou elétrico!', 'Mais! Mais! Que dia bom!', 'Meu moicano está tinindo!'],
+    entediado: ['Que tédio. Alguém muda de canal?', 'Já contei meus alfinetes. São todos.', 'Nada na TV. E eu moro nela.'],
+    carente: ['Ei! Ainda tem alguém aí?', 'Um toque e eu fico feliz.', 'Senti sua falta, terráqueo.'],
+  };
+  function falaPessoal() {
+    const sorte = Math.random(), op = [];
+    if (sorte < 0.3 || (comDebug && qs.has('humor'))) return (FALAS_HUMOR[humor()] || [])[Math.random() * 3 | 0] || null;
+    if (sorte > 0.45) return null;
+    const dias = diasJuntos(), ch = chuvasDaSemana();
+    if (dias >= 2) op.push(`Estamos juntos há ${dias} dias!`);
+    if (ch >= 2) op.push(`Já choveu em ${ch} dias desta semana.`);
+    if (lembra.focos.dia === Clima.dia() && lembra.focos.q) op.push(lembra.focos.q === 1 ? 'Um foco completo hoje. Boa!' : `Hoje já foram ${lembra.focos.q} focos. Boa!`);
+    return op.length ? op[Math.random() * op.length | 0] : null;
+  }
+
   // ---------- Bateria ----------
   // Só avisa do cabo depois de a carga cair 3 pontos: com a proteção de bateria
   // da Samsung, o celular na tomada também pode dizer "não está carregando".
@@ -526,6 +577,9 @@
   }
   function terminarFoco() {
     foco = null; gravarFoco(); vestidoEm = -1;
+    const hoje = Clima.dia();
+    lembra.focos = { dia: hoje, q: (lembra.focos.dia === hoje ? lembra.focos.q : 0) + 1 };
+    guardarMemoria();
     ultimos.levantar = ultimos.olhos = Date.now();   // a pausa já vale como lembrete
     Clima.gravar('lembretes', ultimos);
     iniciarAlerta('Foco completo! Faça uma pausa.', 'festa', ['FOCO', 'COMPLETO']);
@@ -549,6 +603,7 @@
     dormir: { de: () => config.dormirOn ? emMin(config.dormir) : -1, dura: 30, acao: 'dormir', titulo: ['HORA DE', 'DORMIR'], texto: () => 'Hora de sair das telas! Prepare-se para dormir.' },
     feriadoHoje: { de: () => 480, dura: 240, acao: 'levantar', titulo: ['CALENDÁRIO', 'HOJE'], texto: () => textoFeriado('Hoje', Clima.dia()) },
     feriadoAmanha: { de: () => 1080, dura: 180, acao: 'programa', titulo: ['CALENDÁRIO', 'AMANHÃ'], texto: () => textoFeriado('Amanhã', Noticias.amanha(Clima.dia())) },
+    aniversario: { de: () => 600, dura: 600, acao: 'festa', titulo: ['PARABÉNS', 'PARA NÓS'], texto: () => [7, 30, 100, 200, 365, 730].includes(diasJuntos()) ? `Estamos juntos há ${diasJuntos()} dias!` : '' },
     encerra: { de: () => 1320, dura: 90, acao: 'dormir', titulo: ['BOA NOITE', 'FOX'], texto: () => 'Fim da programação. Boa noite! Até amanhã.' },
   };
   const exibidos = Clima.ler('programas') || {};
@@ -593,6 +648,7 @@
       if (n < alerta.ate) return;
       alerta = null; falaEm = n + seg(3);
     }
+    if (n % seg(60) === 0) anotarChuva(Clima.agora());
     if (n % QPS || n < seg(2)) return;             // uma vez por segundo
     if (foco && Date.now() >= foco.fim) return terminarFoco();
     const aviso = madrugada() || foco ? null : Clima.proximoAviso();
@@ -689,6 +745,7 @@
 
   // ---------- Passeios: cada um é uma sequência, um passo por quadro ----------
   const vista = { x: 0, y: 0, zoom: 1, larg: 1 };
+  let anuncio = null, visita = null, pretoBranco = false, fantasma = false;
   let objeto = null, mini = null, passeio = null, passeioEm = seg(comDebug ? 5 : 20), ultimoPasseio = '';
   function* espera(s) { for (let i = seg(s); i > 0; i--) yield; }
   function* ir(x, y, v = 3) {
@@ -703,7 +760,48 @@
     pose.costas = deCostas; yield;
     vista.larg = 0.6; yield; vista.larg = 1;
   }
+  const RAROS = ['fantasma', 'pretobranco', 'comercial', 'visitante'];
+  const ANUNCIOS = [
+    { nome: 'GEL RÍGIDO', linhas: ['Moicano em pé', 'até em furacão!'] },
+    { nome: 'ANTENA TURBO', linhas: ['Pega até os canais', 'de outra galáxia!'] },
+    { nome: 'ALFINETÃO', linhas: ['Fura tudo,', 'menos o seu estilo!'] },
+  ];
   const PASSEIOS = {
+    *fantasma() {
+      fantasma = true;
+      for (let i = 0; i < seg(9); i++) { vista.x = Math.round(Math.sin(i / 16) * 30); vista.y = Math.round(Math.sin(i / 9) * 8) - 6; yield; }
+      fantasma = false;
+      yield* ir(0, 0, 3);
+    },
+    *pretobranco() {
+      pretoBranco = true;
+      glitch = { tipo: 'rola', ini: n, ate: n + 8 };
+      yield* espera(14);
+      glitch = { tipo: 'corte', ini: n, ate: n + 6 };
+    },
+    *comercial() {
+      chiadoAte = n + 5; yield* espera(0.5);
+      anuncio = { ...ANUNCIOS[Math.random() * ANUNCIOS.length | 0], ini: n };
+      yield* espera(10);
+      anuncio = null; chiadoAte = n + 5;
+    },
+    *visitante() {
+      if (!voador && !dormindo()) voador = { nome: 'disco', dir: 1, l: 17, x: -30, y: 18, ini: n, pausa: 0 };
+      yield* espera(10);
+      yield* ir(-34, 0, 2);
+      visita = { feixe: 0, corpo: 0 };
+      while (visita.feixe < 20) { visita.feixe++; yield; }
+      while (visita.corpo < 1) { visita.corpo = Math.min(1, visita.corpo + 0.06); yield; }
+      while (visita.feixe > 0) { visita.feixe--; yield; }
+      falar('Visita no estúdio! Esta figura é Zuzu.'); falaEm = n + seg(45);
+      for (let i = 0; i < seg(14); i++) { visita.fala = Math.floor(i / 20) % 2; visita.aceno = i < 40; yield; }
+      visita.aceno = true; yield* espera(2);
+      while (visita.feixe < 20) { visita.feixe++; yield; }
+      while (visita.corpo > 0) { visita.corpo = Math.max(0, visita.corpo - 0.06); yield; }
+      while (visita.feixe > 0) { visita.feixe--; yield; }
+      visita = null;
+      yield* ir(0, 0, 2);
+    },
     *planta() {
       objeto = { tipo: 'planta', cresce: 0, rega: false };
       yield* ir(-28, 0, 2); yield* espera(1);
@@ -772,16 +870,17 @@
     },
   };
   function cancelarPasseio() {
-    passeio = null; mini = null; objeto = null; pose.costas = 0;
+    passeio = null; mini = null; objeto = null; anuncio = null; visita = null; pretoBranco = false; fantasma = false; pose.costas = 0;
     Object.assign(vista, { x: 0, y: 0, zoom: 1, larg: 1 });
-    passeioEm = n + seg(entre(20, 45));
+    passeioEm = n + seg(humor() === 'animado' ? entre(10, 20) : entre(20, 45));
   }
   function passear() {
     if (dormindo() && passeio) cancelarPasseio();
     if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
     if (alerta || n < felizAte || n < passeioEm || dormindo() || foco) return;
     const teste = comDebug && qs.get('passeio');
-    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio);
+    const raro = Math.random() < 0.03;
+    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro);
     ultimoPasseio = PASSEIOS[teste] ? teste : nomes[Math.random() * nomes.length | 0];
     passeio = PASSEIOS[ultimoPasseio]();
   }
@@ -893,6 +992,44 @@
       if (bate) for (const [i, j] of [[8, -8], [11, -2], [7, 4], [13, -11]]) P(x + i, y + j, 2, 2, '#f0d040');
     }
   }
+  function bola(cx, cy, rx, ry, cor) {
+    tc.fillStyle = cor;
+    for (let y = -ry; y <= ry; y++) { const l = Math.round(rx * Math.sqrt(1 - (y / ry) ** 2)); tc.fillRect(cx - l, cy + y, l * 2 + 1, 1); }
+  }
+  function desenharAnuncio() {
+    const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(x, y, l, a); };
+    const t = n - anuncio.ini, meio = (s, y, cor, e) => Sprites.texto(tc, s, Math.round((TV.l - s.length * 6 * e) / 2), y, cor, e);
+    P(0, 0, TV.l, TV.a, '#14081e');
+    for (let k = 0; k < 8; k++) P(0, 96 + k * k * 1.2 | 0, TV.l, 1, '#5a1a6a');            // chão em perspectiva
+    for (let k = -6; k <= 6; k++) for (let j = 0; j < 52; j += 2) P(Math.round(78 + k * (6 + j * 0.5)), 96 + j, 1, 2, '#5a1a6a');
+    bola(78, 62, 34, 32, '#8a3a1c'); bola(78, 62, 28, 26, '#b8641c');
+    meio('INTERVALO', 0, '#5ad0ff', 1);
+    const y = 48 + Math.round(Math.sin(t / 8) * 3);
+    if (anuncio.nome === 'GEL RÍGIDO') { P(64, y, 28, 32, '#2f7de0'); P(66, y - 6, 24, 6, '#d8d4c8'); P(68, y + 8, 20, 14, '#e8e4c8'); for (const [i, h] of [[70, 6], [75, 10], [80, 10], [85, 6]]) P(i, y + 20 - h, 3, h, '#e0369a'); }
+    else if (anuncio.nome === 'ANTENA TURBO') { for (let k = 0; k < 24; k++) { P(77 - k, y + 24 - k, 3, 2, '#b9c0cc'); P(77 + k, y + 24 - k, 3, 2, '#b9c0cc'); } bola(55, y, 4, 4, '#f0d040'); bola(101, y, 4, 4, '#f0d040'); P(64, y + 24, 28, 10, '#6f7684'); }
+    else { P(52, y + 4, 52, 3, '#b9c0cc'); P(56, y + 18, 44, 3, '#b9c0cc'); P(100, y + 4, 4, 17, '#b9c0cc'); bola(52, y + 12, 8, 10, '#6f7684'); bola(52, y + 12, 4, 6, '#b8641c'); }
+    if (t > 12) meio(anuncio.nome, 14, '#f0d040', 2);
+    if (t > 36) anuncio.linhas.forEach((l, i) => meio(l, 108 + i * 12, '#ff7fca', 1));
+    if (t > 70) meio('NÃO VENDIDO EM LOJAS', 134, '#b9c0cc', 1);
+  }
+  function desenharVisita() {
+    const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
+    const cx = 121, h = visita.feixe;
+    for (let y = 0; h && y < TV.a; y += 2) P(cx - h - y / 20, y, Math.round(h * 2 + y / 10), 1, '#3a7a6a');
+    if (visita.corpo <= 0) return;
+    tc.save();
+    tc.globalAlpha = visita.corpo;
+    const b = Math.floor(n / 14) % 2;
+    P(cx - 1, 46 + b, 2, 14, '#6a4fa0'); bola(cx + 3, 44 + b, 4, 4, '#5ad0ff');            // antena
+    P(cx - 18, 124, 37, 24, '#2f5f8f'); P(cx - 22, 128, 6, 20, '#274f78'); P(cx + 17, 128, 6, 20, '#274f78');
+    P(cx - 5, 118, 11, 12, '#6a4fa0'); P(cx - 8, 126, 17, 22, '#d9a53a');
+    bola(cx, 88 + b, 26, 30, '#6a4fa0'); bola(cx, 87 + b, 24, 28, '#9a7fd0');
+    for (const [i, j, r] of [[-12, 84, 6], [12, 84, 6], [0, 72, 6]]) { bola(cx + i, j + b, r, r, '#e8e4c8'); bola(cx + i - 2, j + b, 3, 3, '#1a6a5a'); P(cx + i - 3, j + b - 1, 2, 2, '#120a18'); }
+    if (visita.fala && Math.floor(n / 2) % 2) bola(cx, 104 + b, 6, 4, '#3a1226'); else { P(cx - 7, 102 + b, 15, 2, '#3a1226'); P(cx - 9, 100 + b, 2, 2, '#3a1226'); P(cx + 8, 100 + b, 2, 2, '#3a1226'); }
+    for (const [i, j] of [[-14, 98], [-11, 101], [13, 99], [15, 95]]) P(cx + i, j + b, 2, 2, '#c08fff');
+    if (visita.aceno) { const k = Math.floor(n / 4) % 2 * 3; P(cx + 20, 106, 6, 24, '#274f78'); bola(cx + 23 + k, 102, 5, 5, '#9a7fd0'); }
+    tc.restore();
+  }
   function desenharVinheta() {
     tc.fillStyle = '#000'; tc.fillRect(0, 0, TV.l, TV.a);
     for (let i = -10; i < 22; i++) {
@@ -916,8 +1053,17 @@
       pintarFox(fox(pose, '#a0186e'), FOX.x - 4, FOX.y, respiro);
       pintarFox(fox(pose, '#147a8c'), FOX.x + 4, FOX.y, respiro);
     }
-    pintarFox(fox(pose), FOX.x, FOX.y, respiro);
+    if (fantasma) tc.globalAlpha = 0.4;
+    pintarFox(fantasma ? fox(pose, '#a8d8e8') : fox(pose), FOX.x, FOX.y, respiro);
+    if (fantasma) { tc.globalAlpha = 0.45; pintarFox(fox(pose), FOX.x, FOX.y, respiro); tc.globalAlpha = 1; }
+    if (visita) desenharVisita();
+    if (n < coracoesAte) for (let k = 0; k < 6; k++) {
+      const f = ((coracoesAte - n) / 40 + k / 6) % 1, x = Math.round(16 + k * 24 + Math.sin(f * 8) * 3), y = Math.round(f * 110 + 6);
+      tc.fillStyle = '#ff5a9a';
+      for (const [i, j, l] of [[0, 0, 3], [4, 0, 3], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]) tc.fillRect(x + i, y + j, l, 1);
+    }
     if (objeto) desenharObjeto();
+    if (anuncio) desenharAnuncio();
     if (acao() === 'festa') for (let k = 0; k < 30; k++) {          // confete
       tc.fillStyle = ['#ff7fca', '#f0d040', '#5ad0ff', '#6fd08a'][k % 4];
       tc.fillRect((k * 37 + Math.sin(n / 9 + k) * 4) % TV.l, (k * 53 + n * (1.5 + k % 3)) % TV.a, 2, 2);
@@ -948,6 +1094,7 @@
     for (let y = 1; y < TV.a; y += 2) tc.fillRect(0, y, TV.l, 1);
     tc.fillStyle = 'rgba(120,160,255,.06)';                  // faixa de varredura
     tc.fillRect(0, (n * 1.5 | 0) % (TV.a + 30) - 30, TV.l, 24);
+    if (pretoBranco) { tc.globalCompositeOperation = 'saturation'; tc.fillStyle = '#808080'; tc.fillRect(0, 0, TV.l, TV.a); tc.globalCompositeOperation = 'source-over'; }
   }
   function mostrarTV() {
     if (glitch && glitch.tipo === 'corte') {
@@ -1049,7 +1196,7 @@
   palco.addEventListener('pointerup', e => {
     if (!inicioToque || foiLongo) return;
     const dx = e.clientX - inicioToque[0], dy = e.clientY - inicioToque[1];
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; trocarCanal(dx < 0 ? 1 : -1); }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; registrarToque(); trocarCanal(dx < 0 ? 1 : -1); }
   });
   for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => clearTimeout(segurando));
   document.getElementById('fechar').addEventListener('click', () => { painel.hidden = true; });
@@ -1068,6 +1215,7 @@
     if (!painel.hidden) return;
     const r = tela.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * ALT, x = (e.clientX - r.left) / r.width * LARG;
     acordadoAte = n + seg(30);
+    registrarToque();
     if (alerta) { alerta = null; falaEm = n + seg(3); }      // tocar fecha o aviso
     else if (x >= TV.x && x < TV.x + TV.l && y >= TV.y && y < TV.y + TV.a) {
       const agora = performance.now();
