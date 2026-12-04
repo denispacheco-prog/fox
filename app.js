@@ -107,20 +107,148 @@
       if (e2 <= dx) { e += dx; y0 += sy; }
     }
   }
-  function desenharNeon(n) {
-    npx.fill(0xff000000);
-    const ANEIS = 9, cx = TV.l / 2, cy = TV.a / 2;
-    for (let i = 0; i < ANEIS; i++) {
-      const avanco = i + n / 40, f = (avanco % ANEIS) / ANEIS;
-      const raio = 8 + f * f * 150, giro = n / 90 + f * 1.4;
-      const luz = 0.15 + 0.6 * f;                // fraco no fundo, mais vivo na frente
-      const [r, g, b] = CORES[((i - Math.floor(avanco / ANEIS)) % 3 + 3) % 3].map(v => v * luz | 0);
-      const cor = (0xff000000 | b << 16 | g << 8 | r) >>> 0;
-      for (let k = 0; k < 4; k++) {
-        const t = giro + k * Math.PI / 2, u = t + Math.PI / 2;
-        tracar(cx + Math.cos(t) * raio, cy + Math.sin(t) * raio, cx + Math.cos(u) * raio, cy + Math.sin(u) * raio, cor);
+  const canal8 = v => Math.max(0, Math.min(255, v | 0));
+  const rgb = (r, g, b) => (0xff000000 | canal8(b) << 16 | canal8(g) << 8 | canal8(r)) >>> 0;
+  const px = (x, y, cor) => { x |= 0; y |= 0; if (x >= 0 && x < TV.l && y >= 0 && y < TV.a) npx[y * TV.l + x] = cor; };
+  const PRETO = rgb(0, 0, 0);
+  // Fundos da TV: todos escuros (a tela fica ligada o dia todo) e sempre em movimento.
+  const VIAGEM = Array.from({ length: 130 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
+  const CEU_FIXO = Array.from({ length: 46 }, () => ({ x: Math.random() * TV.l | 0, y: Math.random() * TV.a | 0, fase: Math.random() * 90 | 0 }));
+  const ONDA = Array.from({ length: 256 }, (_, i) => Math.round(32 + 31 * Math.sin(i / 128 * Math.PI)));
+  const TINTA_PLASMA = Array.from({ length: 256 }, (_, i) => {
+    const t = i / 128 * Math.PI;
+    return rgb(40 + 34 * Math.sin(t), 22 + 20 * Math.sin(t + 2.1), 56 + 40 * Math.sin(t + 4.2));
+  });
+  const FAIXAS_PLANETA = [[150, 82, 52], [188, 120, 70], [120, 62, 48], [200, 150, 96], [140, 76, 60]];
+  function estrelinhas(n) {
+    for (const e of CEU_FIXO) px(e.x, e.y, (n + e.fase) % 90 < 8 ? rgb(30, 32, 50) : rgb(96, 100, 130));
+  }
+  const FUNDOS = {
+    tunel(n) {                                      // linhas neon girando
+      npx.fill(PRETO);
+      const ANEIS = 9, cx = TV.l / 2, cy = TV.a / 2;
+      for (let i = 0; i < ANEIS; i++) {
+        const avanco = i + n / 40, f = (avanco % ANEIS) / ANEIS;
+        const raio = 8 + f * f * 150, giro = n / 90 + f * 1.4;
+        const luz = 0.15 + 0.6 * f;                // fraco no fundo, mais vivo na frente
+        const [r, g, b] = CORES[((i - Math.floor(avanco / ANEIS)) % 3 + 3) % 3].map(v => v * luz);
+        const cor = rgb(r, g, b);
+        for (let k = 0; k < 4; k++) {
+          const t = giro + k * Math.PI / 2, u = t + Math.PI / 2;
+          tracar(cx + Math.cos(t) * raio, cy + Math.sin(t) * raio, cx + Math.cos(u) * raio, cy + Math.sin(u) * raio, cor);
+        }
       }
+    },
+    estrelas() {                                    // dobra espacial: estrelas vindo na direção da tela
+      npx.fill(rgb(2, 2, 10));
+      const cx = TV.l / 2, cy = TV.a / 2 - 10;
+      for (const e of VIAGEM) {
+        e.z -= 0.012;
+        if (e.z < 0.04) { e.z = 1; e.x = Math.random() * 2 - 1; e.y = Math.random() * 2 - 1; }
+        const luz = 1 - e.z, a = 46 / e.z, b = 46 / (e.z + 0.05);
+        tracar(cx + e.x * b, cy + e.y * b, cx + e.x * a, cy + e.y * a, rgb(70 + 140 * luz, 80 + 130 * luz, 120 + 110 * luz));
+      }
+    },
+    grade(n) {                                      // sol listrado e chão quadriculado
+      const H = 84, sx = 78, sy = 56, R = 36;
+      for (let y = 0; y < H; y++) {
+        const f = y / H;
+        npx.fill(rgb(10 + 50 * f, 4 + 8 * f, 30 + 40 * f), y * TV.l, (y + 1) * TV.l);
+        const dy = y - sy;
+        if (Math.abs(dy) >= R) continue;
+        if (dy > 0 && (y + n * 0.25) % 8 < dy / R * 5) continue;      // frestas que descem
+        const l = Math.sqrt(R * R - dy * dy), g = (y - sy + R) / (2 * R);
+        const cor = rgb(190 - 30 * g, 140 - 110 * g, 40 + 60 * g);
+        for (let x = Math.ceil(sx - l); x <= sx + l; x++) px(x, y, cor);
+      }
+      npx.fill(rgb(8, 2, 18), H * TV.l);
+      for (let k = 0; k < 9; k++) {
+        const f = (k + n / 18 % 1) / 9, y = H + (TV.a - H) * f * f, luz = 0.3 + f * 0.7;
+        tracar(0, y, TV.l - 1, y, rgb(170 * luz, 40 * luz, 150 * luz));
+      }
+      for (let i = -9; i <= 9; i++) tracar(sx + i * 5, H, sx + i * 30, TV.a - 1, rgb(110, 26, 100));
+    },
+    planeta(n) {                                    // planeta com anéis e uma lua
+      npx.fill(rgb(2, 2, 8));
+      estrelinhas(n);
+      const cx = 30, cy = 36, R = 25;
+      const anel = frente => {
+        for (let r = 32; r <= 42; r++) for (let k = 0; k < 280; k++) {
+          const t = k / 280 * Math.PI * 2;
+          if ((Math.sin(t) > 0) !== frente || r === 38) continue;   // a 38 é a fresta entre os anéis
+          const luz = (r < 38 ? 0.75 : 0.5) * (0.8 + 0.2 * Math.sin(t * 3 + n / 40));
+          px(cx + Math.cos(t) * r, cy + Math.sin(t) * r * 0.24 + Math.cos(t) * r * 0.12, rgb(160 * luz, 140 * luz, 110 * luz));
+        }
+      };
+      anel(false);
+      for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+        const d = (x * x + y * y) / (R * R);
+        if (d > 1) continue;
+        const faixa = Math.floor((y / R * 2.6 + Math.sin(x / 7 + n / 60) * 0.18 + 3) * 1.6) % FAIXAS_PLANETA.length;
+        const luz = Math.max(0.12, Math.min(1, 0.55 + (x * 0.6 - y * 0.5) / R * 0.7 - d * 0.25)) * 0.75;
+        const [r, g, b] = FAIXAS_PLANETA[faixa];
+        px(cx + x, cy + y, rgb(r * luz, g * luz, b * luz));
+      }
+      anel(true);
+      const lx = 132 + Math.cos(n / 160) * 14, ly = 26 + Math.sin(n / 160) * 6;
+      for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++)
+        if (x * x + y * y <= 25) px(lx + x, ly + y, x + y > 2 ? rgb(40, 44, 60) : rgb(120, 124, 140));
+    },
+    plasma(n) {                                     // nuvem de cores, em blocos de 2 × 2
+      const t = n * 2;
+      for (let y = 0; y < TV.a; y += 2) for (let x = 0; x < TV.l; x += 2) {
+        const v = ONDA[(x * 3 + t) & 255] + ONDA[(y * 2.5 - t * 0.7) & 255] + ONDA[((x + y) * 2 + t * 1.3) & 255] + ONDA[(Math.abs(x - 78) * 2 + Math.abs(y - 74) * 2 - t) & 255];
+        const cor = TINTA_PLASMA[v & 255], i = y * TV.l + x;
+        npx[i] = npx[i + 1] = npx[i + TV.l] = npx[i + TV.l + 1] = cor;
+      }
+    },
+    cabine(n) {                                     // cabine de nave: para-brisa, estrelas de lado, painéis
+      npx.fill(rgb(8, 8, 16));
+      const V = { x0: 6, x1: 150, y0: 6, y1: 92 };
+      for (let y = V.y0; y < V.y1; y++) npx.fill(rgb(1, 1, 6), y * TV.l + V.x0, y * TV.l + V.x1);
+      for (const e of CEU_FIXO) {
+        const camada = 1 + e.fase % 3, x = ((e.x - n * camada * 0.5) % TV.l + TV.l) % TV.l;
+        if (x > V.x0 && x < V.x1 && e.y > V.y0 && e.y < V.y1) tracar(x, e.y, x + camada * 2, e.y, rgb(50 * camada, 52 * camada, 70 * camada));
+      }
+      const quadro = rgb(42, 46, 64);
+      for (let k = 0; k < 3; k++) {
+        tracar(V.x0, V.y0 + k, V.x1, V.y0 + k, quadro); tracar(V.x0, V.y1 - k, V.x1, V.y1 - k, quadro);
+        tracar(V.x0 + k, V.y0, V.x0 + k, V.y1, quadro); tracar(V.x1 - k, V.y0, V.x1 - k, V.y1, quadro);
+        tracar(40 + k, V.y0, 6 + k, 60, quadro); tracar(116 - k, V.y0, 150 - k, 60, quadro);
+      }
+      const LUZES = [rgb(170, 40, 40), rgb(50, 150, 80), rgb(190, 140, 40), rgb(50, 110, 180)], APAGADA = rgb(26, 28, 40);
+      for (const x0 of [4, 128]) for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) {
+        const s = (i * 7 + j * 13 + x0 + Math.floor(n / (6 + (i + j) % 5))) % 11;
+        const cor = s < 4 ? LUZES[(i + j + x0) % 4] : APAGADA;
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 4; a++) px(x0 + i * 6 + a, 100 + j * 7 + b, cor);
+      }
+      for (let i = 0; i < 24; i++) px(8 + i * 6, 2, (i + Math.floor(n / 4)) % 9 === 0 ? rgb(190, 140, 40) : APAGADA);
+    },
+  };
+  const NOMES_FUNDO = Object.keys(FUNDOS);
+  // Um fundo a cada 20 minutos, sorteado pelo horário e nunca igual ao anterior.
+  // Astronauta puxa estrelas e planeta; piloto puxa a cabine.
+  const FUNDO_MS = 20 * 60000;
+  let fundoAtual = '';
+  function fundoDaVez() {
+    if (comDebug && FUNDOS[qs.get('fundo')]) return qs.get('fundo');
+    const extra = pose.roupa.includes('a') ? ['estrelas', 'planeta'] : pose.roupa.includes('p') ? ['cabine', 'cabine'] : [];
+    const lista = [...NOMES_FUNDO, ...extra];
+    const sorteio = v => lista[(Math.imul(v, 2654435761) >>> 8) % lista.length];
+    const vez = Math.floor(Date.now() / FUNDO_MS);
+    let antes = sorteio(vez - 8), este = antes;
+    for (let v = vez - 7; v <= vez; v++) {          // refaz as últimas vezes para saber o que de fato passou
+      este = sorteio(v);
+      if (este === antes) este = NOMES_FUNDO[(NOMES_FUNDO.indexOf(este) + 1) % NOMES_FUNDO.length];
+      antes = este;
     }
+    return este;
+  }
+  function desenharNeon(n) {
+    const nome = fundoDaVez();
+    if (fundoAtual && nome !== fundoAtual) chiadoAte = n + 5;   // troca com um chuvisco
+    fundoAtual = nome;
+    FUNDOS[nome](n);
     nc.putImageData(nd, 0, 0);
   }
 
