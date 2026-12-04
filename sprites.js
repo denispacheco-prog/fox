@@ -16,6 +16,16 @@ const Sprites = (() => {
     havaiana: '#b5472f', havaianaLuz: '#d9683a', havaianaSombra: '#7a2c22', flor: '#f0d890', folha: '#2f8f6a',
     fio: '#1f5a3c', luz0: '#ffd84a', luz1: '#ff4a4a', luz2: '#5ad0ff', apagada: '#4a3a2a',
     cachecol: '#c79a2c', cachecolSombra: '#2a6a86',
+    vidro: '#16323e', vidroLuz: '#bfe8f0', vidroBorda: '#8fb8c8',
+    pelo: '#e8d8b0', peloSombra: '#b8a47a', couro: '#4a2c18', lente: '#3fa6c8', lenteLuz: '#d8f4ff', ouro: '#e0b040',
+    visor: '#3a0c36', visorOlho: '#f0a0d8', visorLuz: '#ffd6f2',
+    capacete: '#e0b020', capaceteLuz: '#f8e070', capaceteSombra: '#9a7410', faixa: '#14121c',
+  };
+  // Cores da jaqueta em cada traje: jaqueta, luz, sombra, camiseta
+  const TRAJES = {
+    astronauta: ['#c8ccd6', '#eef0f4', '#8a92a0', '#e07a2a'],
+    piloto: ['#6a4026', '#8a5a36', '#40261a', '#3a4a2a'],
+    mecanico: ['#2f5a6a', '#4a7f90', '#1c3a46', '#2f5a6a'],
   };
 
   function nova() { return Array.from({ length: H }, () => new Array(W).fill(null)); }
@@ -223,8 +233,118 @@ const Sprites = (() => {
     });
   }
 
+  // As tachinhas da jaqueta somem nos trajes que não são de couro.
+  function semTachinhas(m) {
+    const tachinha = c => c === 'metal' || c === 'metalSombra';
+    for (let y = 101; y < H; y++) for (let x = 0; x < W; x++)
+      if (tachinha(m[y][x])) { let i = x - 1; while (i > 0 && tachinha(m[y][i])) i--; m[y][x] = m[y][i] || 'jaqueta'; }   // pinta com o pano ao lado
+  }
+  // Astronauta: aquário de vidro com o moicano dentro; as antenas atravessam.
+  const ANTENA = ['peleSombra', 'bola', 'olho', 'metal', 'metalSombra', 'pele', 'jaquetaLuz'];   // e as mãos, ao acenar
+  function vestirAstronauta(m, deCostas) {
+    semTachinhas(m);
+    for (let y = 0; y < 96; y++) for (let x = 0; x < W; x++) {
+      const d = ((x - 48) / 45) ** 2 + ((y - 50) / 50) ** 2;
+      if (d > 1) continue;
+      const c = m[y][x];
+      if (d > 0.9) { if (!ANTENA.includes(c)) m[y][x] = 'vidroBorda'; continue; }
+      const giro = Math.atan2(y - 50, x - 48);
+      if (d > 0.55 && d < 0.75 && giro > -2.7 && giro < -1.95) m[y][x] = 'vidroLuz';   // reflexo
+      else if (!c) m[y][x] = 'vidro';
+    }
+    for (const [x, y] of [[71, 26], [72, 27], [73, 28]]) ponto(m, x, y, 'vidroLuz');
+    for (let x = 26; x <= 70; x++) {                // anel do pescoço
+      ponto(m, x, 95, 'metalSombra');
+      for (let y = 96; y < 100; y++) ponto(m, x, y, 'metal');
+      ponto(m, x, 100, 'metalSombra');
+    }
+    if (deCostas) {                                 // mochila de oxigênio
+      for (let y = 105; y < 131; y++) for (let x = 28; x < 69; x++) ponto(m, x, y, y === 105 || x === 28 ? 'metal' : 'metalSombra');
+      for (const x of [37, 59]) { elipse(m, x, 117, 6, 9, 'metal'); elipse(m, x, 117, 4, 7, 'camiseta'); }   // cilindros
+      linha(m, 43, 112, 53, 112, 'metal'); linha(m, 43, 122, 53, 122, 'metal');
+      return;
+    }
+    for (let y = 112; y < 124; y++) for (let x = 40; x < 57; x++) ponto(m, x, y, 'metalSombra');   // painel do peito
+    for (const [x, cor] of [[43, 'luz1'], [48, 'luz0'], [53, 'luz2']]) for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) ponto(m, x + i, 115 + j, cor);
+    linha(m, 42, 120, 54, 120, 'metal');
+    for (let x = 16; x < 28; x++) ponto(m, x, 117, 'camiseta');       // listras na manga
+    for (let x = 68; x < 80; x++) ponto(m, x, 117, 'camiseta');
+  }
+  // Piloto: jaqueta de aviador com gola de pelo, óculos de voo na testa e brevê.
+  function vestirPiloto(m, deCostas) {
+    semTachinhas(m);
+    const golas = deCostas ? [[[30, 99], [66, 99], [64, 108], [32, 108]]]
+      : [[[18, 110], [37, 99], [43, 104], [39, 114], [26, 118]], espelho([[18, 110], [37, 99], [43, 104], [39, 114], [26, 118]])];
+    for (const g of golas) poligono(m, g, 'pelo');
+    for (let y = 95; y < 120; y++) for (let x = 0; x < W; x++) if (m[y][x] === 'pelo' && (x * 3 + y) % 5 === 0) m[y][x] = 'peloSombra';
+    const cabeca = c => /^(pele|moicano)/.test(c || '');
+    for (let y = 45; y < 49; y++) for (let x = 18; x < 78; x++) if (cabeca(m[y][x])) m[y][x] = 'couro';   // tira
+    if (deCostas) return;
+    for (const cx of [38, 58]) {
+      elipse(m, cx, 46, 7, 6, 'couro');
+      elipse(m, cx, 46, 5, 4, 'lente');
+      ponto(m, cx - 2, 44, 'lenteLuz'); ponto(m, cx - 1, 44, 'lenteLuz'); ponto(m, cx - 2, 45, 'lenteLuz');
+    }
+    linha(m, 62, 120, 78, 120, 'ouro'); linha(m, 64, 121, 76, 121, 'ouro'); linha(m, 67, 122, 73, 122, 'ouro');
+    ponto(m, 70, 119, 'ouro'); ponto(m, 70, 123, 'ouro');
+  }
+  // Visor: faixa de vidro escuro sobre os olhos, com um brilho que passa.
+  const PELO_VISOR = { olho: 'visorOlho', pele: 'visor', peleSombra: 'visor', peleLuz: 'visor', moicanoSombra: 'visor' };
+  function vestirVisor(m, fase) {
+    const s = fase < 0 ? 0 : 74 + fase * 15;       // -1: sem brilho
+    for (let x = 19; x <= 76; x++) {
+      const k = ((x - 47.5) / 28) ** 2, topo = 55 + Math.round(k * 3), base = 74 - Math.round(k * 2);
+      for (let y = topo; y <= base; y++) {
+        const c = m[y][x];
+        if (y === topo || y === base) { m[y][x] = 'metal'; continue; }
+        if (c === 'pupila' || c === 'iris' || c === 'contorno') continue;
+        m[y][x] = (x + y - s) >= 0 && (x + y - s) < 3 && c !== 'olho' ? 'visorLuz' : PELO_VISOR[c] || 'visor';
+      }
+    }
+    for (const x of [17, 75]) for (let y = 61; y < 69; y++) for (let i = 0; i < 4; i++) ponto(m, x + i, y, 'metalSombra');
+  }
+  // Capacete de moto aberto, com um rasgo para o moicano passar.
+  const CABECA = [[33, 42], [63, 42], [71, 49], [74, 60], [71, 73], [63, 86], [54, 94], [42, 94], [33, 86], [25, 73], [22, 60], [25, 49]];
+  function vestirMoto(m, deCostas) {
+    const casco = nova();
+    poligono(casco, CABECA.map(([x, y]) => [48 + (x - 48) * 1.2, 60 + (y - 60) * 1.16]), 'capacete');
+    for (let y = 0; y < (deCostas ? 88 : 79); y++) for (let x = 0; x < W; x++) {
+      if (!casco[y][x]) continue;
+      const c = m[y][x];
+      if (/^moicano/.test(c || '') && x > 41 && x < 55 && y < 46) continue;   // o rasgo
+      const rosto = ((x - 48) / 22) ** 2 + ((y - 75) / 19) ** 2;
+      if (!deCostas && rosto < 1) continue;
+      const borda = !casco[y][x - 1] || !casco[y][x + 1] || !casco[y - 1][x] || !casco[y + 1][x];
+      m[y][x] = borda || (!deCostas && rosto < 1.15) || x > 68 ? 'capaceteSombra'
+        : (x === 38 || x === 39 || x === 57 || x === 58) && y < 56 ? 'faixa'
+        : x < 34 && y < 62 ? 'capaceteLuz' : 'capacete';
+    }
+    if (!deCostas) for (let x = 25; x <= 71; x++) {                      // viseira levantada
+      const k = Math.round(((x - 48) / 23) ** 2 * 4);
+      for (let y = 42 + k; y <= 51 + k; y++)
+        m[y][x] = y === 42 + k || y === 51 + k ? 'faixa' : (x + y) % 23 < 2 || (x + y) % 23 === 4 ? 'vidroLuz' : 'visor';
+    }
+    if (!deCostas) for (const f of [p => p, espelho]) {                   // jugular
+      const [[x0, y0], [x1, y1]] = f([[27, 80], [39, 93]]);
+      linha(m, x0, y0, x1, y1, 'faixa', 2);
+    }
+  }
+  // Mecânico: macacão com zíper, bolso com chave inglesa, crachá e graxa no rosto.
+  function vestirMecanico(m, deCostas) {
+    semTachinhas(m);
+    if (deCostas) return;
+    for (let y = 103; y < H; y++) ponto(m, 48, y, y % 3 ? 'metal' : 'metalSombra');
+    for (let y = 114; y < 126; y++) for (let x = 20; x < 33; x++) ponto(m, x, y, y === 114 || x === 20 || x === 32 || y === 125 ? 'jaquetaSombra' : 'jaqueta');
+    linha(m, 25, 106, 25, 114, 'metal', 2); elipse(m, 26, 105, 3, 2, 'metal'); ponto(m, 26, 104, 'jaqueta');
+    for (let y = 112; y < 118; y++) for (let x = 62; x < 76; x++) ponto(m, x, y, 'olho');
+    linha(m, 64, 114, 73, 114, 'boca'); linha(m, 64, 116, 70, 116, 'boca');
+    for (const [x, y] of [[64, 79], [66, 80], [65, 81], [67, 78]]) ponto(m, x, y, 'contorno');
+  }
+
   const base = corpo();
   let baseCostas = null;
+  // Códigos da roupa (podem se somar): h havaiana, n/N pisca-pisca, c cachecol, o óculos,
+  // a astronauta, p piloto, v visor (v0-v5: o brilho passando), m capacete de moto, k mecânico.
   function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '' } = {}) {
     const m = nova();
     antenas(m, antena);
@@ -232,9 +352,18 @@ const Sprites = (() => {
     const corpoAtual = c ? (baseCostas = baseCostas || costas()) : base;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (corpoAtual[y][x]) m[y][x] = corpoAtual[y][x];
     if (roupa.includes('h')) vestirHavaiana(m);
+    if (roupa.includes('p')) vestirPiloto(m, c);
+    if (roupa.includes('k')) vestirMecanico(m, c);
     if (roupa.includes('c')) vestirCachecol(m, c);
     if (/n/i.test(roupa)) vestirLuzes(m, roupa.includes('N') ? 1 : 0);
-    if (!c) { olhos(m, abertura, dx, dy, susto); boca(m, b); if (roupa.includes('o')) vestirOculos(m); }
+    if (roupa.includes('m')) vestirMoto(m, c);
+    if (!c) {
+      olhos(m, abertura, dx, dy, susto); boca(m, b);
+      if (roupa.includes('o')) vestirOculos(m);
+      const v = /v(\d?)/.exec(roupa);
+      if (v) vestirVisor(m, v[1] ? +v[1] : -1);
+    }
+    if (roupa.includes('a')) vestirAstronauta(m, c);
     return contornar(m);
   }
 
@@ -244,9 +373,22 @@ const Sprites = (() => {
   const MINI_CORES = { M: 'moicano', m: 'moicanoLuz', B: 'bola', A: 'peleSombra', P: 'pele', O: 'olho', K: 'pupila', b: 'boca', J: 'jaquetaLuz', C: 'camiseta', s: 'metal' };
   function mini(ctx, x, y, passo, cores, roupa) {
     const paleta = roupa.includes('h') ? { ...cores, jaquetaLuz: cores.havaiana } : cores;
+    const visor = roupa.includes('v'), moto = roupa.includes('m');
     [...MINI_CORPO, ...MINI_PERNAS[passo]].forEach((l, j) => {
-      for (let i = 0; i < l.length; i++) if (l[i] !== '.') { ctx.fillStyle = paleta[MINI_CORES[l[i]]]; ctx.fillRect(x + i, y + j, 1, 1); }
+      for (let i = 0; i < l.length; i++) {
+        let c = MINI_CORES[l[i]];
+        if (!c) continue;
+        if (visor && (j === 6 || j === 7) && i > 1 && i < 13) c = l[i] === 'O' ? 'visorOlho' : 'visor';
+        if (moto && l[i] === 'P' && (j < 6 || (j < 9 && (i < 3 || i > 11)))) c = j === 5 ? 'visor' : 'capacete';
+        ctx.fillStyle = paleta[c]; ctx.fillRect(x + i, y + j, 1, 1);
+      }
     });
+    const P = (i, j, c) => { ctx.fillStyle = cores[c]; ctx.fillRect(x + i, y + j, 1, 1); };
+    if (roupa.includes('a')) for (let j = -1; j < 12; j++) for (let i = -1; i < 16; i++) {   // aquário
+      const d = Math.hypot(i - 7, j - 5.5);
+      if (d > 6.4 && d < 7.4 && (MINI_CORPO[j] || '')[i] !== 'P') P(i, j, 'vidroBorda');
+    }
+    if (roupa.includes('p')) { for (let i = 4; i < 11; i++) P(i, 4, 'couro'); P(5, 4, 'lente'); P(9, 4, 'lente'); }
 if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { if ((k + (roupa.includes('N') ? 1 : 0)) % 2) { ctx.fillStyle = cores['luz' + k % 3]; ctx.fillRect(x + i, y + j, 1, 1); } });
     if (roupa.includes('c')) { ctx.fillStyle = cores.cachecol; ctx.fillRect(x + 5, y + 11, 6, 2); }
   }
@@ -280,5 +422,5 @@ if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { 
       }
     }
   }
-  return { W, H, PALETA, quadro, texto, mini, desenhar };
+  return { W, H, PALETA, TRAJES, quadro, texto, mini, desenhar };
 })();

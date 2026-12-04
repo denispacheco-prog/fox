@@ -911,24 +911,47 @@
     { nome: 'CACHECOL', roupa: 'c' },
     { nome: 'VINIL', roupa: '', cores: ['#4a1238', '#7a2060', '#2a0a20', '#0f4a52'] },
     { nome: 'JEANS', roupa: '', cores: ['#1c3350', '#2f527a', '#11213a', '#8a8f98'] },
+    { nome: 'ASTRONAUTA', roupa: 'a', cores: Sprites.TRAJES.astronauta },
+    { nome: 'PILOTO', roupa: 'p', cores: Sprites.TRAJES.piloto },
+    { nome: 'VISOR', roupa: 'v' },
+    { nome: 'MOTOQUEIRO', roupa: 'm' },
+    { nome: 'MECÂNICO', roupa: 'k', cores: Sprites.TRAJES.mecanico },
   ];
+  // No automático, cada dia tem a sua roupa, sorteada pela data e nunca igual à de ontem.
+  // Sexta é dia de havaiana; dezembro põe o pisca-pisca e o frio, o cachecol.
+  const DO_DIA = ['COURO', 'VINIL', 'JEANS', 'ASTRONAUTA', 'PILOTO', 'VISOR', 'MOTOQUEIRO', 'MECÂNICO'].map(nome => CANAIS.findIndex(k => k.nome === nome));
+  const sorteioDoDia = d => (Math.imul(d, 2654435761) >>> 8) % DO_DIA.length;
+  function canalDoDia(hoje) {
+    if (comDebug && CANAIS[qs.get('roupa')]) return +qs.get('roupa');
+    const d = emDias(hoje), k = sorteioDoDia(d);
+    return DO_DIA[k === sorteioDoDia(d - 1) ? (k + 1) % DO_DIA.length : k];
+  }
   const CHAVES = ['jaqueta', 'jaquetaLuz', 'jaquetaSombra', 'camiseta'];
   let visual = Clima.ler('visual'), chiadoAte = 0, nomeAte = 0;
   if (!visual || !CANAIS[visual.canal]) visual = { canal: 0, dia: '' };
   if (comDebug && CANAIS[qs.get('canal')]) visual = { canal: +qs.get('canal'), dia: Clima.dia() };
-  let vestidoEm = -1;
+  let vestidoEm = -1, roupaBase = '';
   function vestir(c) {
-    if (vestidoEm >= 0 && n - vestidoEm < QPS) return;   // confere uma vez por segundo
-    vestidoEm = n;
-    const hoje = Clima.dia();
-    if (visual.canal && visual.dia !== hoje) visual = { canal: 0, dia: hoje };
-    const canal = CANAIS[visual.canal];
-    pose.roupa = canal.roupa !== undefined ? canal.roupa
-      : (new Date(hoje + 'T12:00:00Z').getUTCDay() === 5 ? 'h' : '') + (hoje.slice(5, 7) === '12' ? 'n' : '') + (c.tipo && c.temp <= 15 ? 'c' : '');
-    if (foco) pose.roupa += 'o';
-    if (Math.floor(n / QPS) % 2) pose.roupa = pose.roupa.replace('n', 'N');   // as luzes alternam a cada segundo
-    corRoupa = canal.cores ? canal.nome : '';
-    CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
+    if (vestidoEm < 0 || n - vestidoEm >= QPS) {         // confere uma vez por segundo
+      vestidoEm = n;
+      const hoje = Clima.dia();
+      if (visual.canal && visual.dia !== hoje) visual = { canal: 0, dia: hoje };
+      let canal = CANAIS[visual.canal];
+      if (!visual.canal) {
+        const sexta = new Date(hoje + 'T12:00:00Z').getUTCDay() === 5;
+        canal = CANAIS[sexta ? 2 : canalDoDia(hoje)];
+        const quente = /[ap]/.test(canal.roupa);         // traje espacial e gola de pelo dispensam cachecol
+        roupaBase = canal.roupa + (hoje.slice(5, 7) === '12' ? 'n' : '') + (c.tipo && c.temp <= 15 && !quente ? 'c' : '');
+      } else roupaBase = canal.roupa;
+      if (foco && !roupaBase.includes('v')) roupaBase += 'o';
+      corRoupa = canal.cores ? canal.nome : '';
+      CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
+    }
+    let r = roupaBase;
+    if (Math.floor(n / QPS) % 2) r = r.replace('n', 'N');       // as luzes alternam a cada segundo
+    const brilho = Math.floor(n / 2) % 36;                      // o brilho cruza o visor a cada 6 s
+    if (brilho < 6) r = r.replace('v', 'v' + brilho);
+    pose.roupa = r;
   }
   function trocarCanal(passo) {
     if (alerta) return;
