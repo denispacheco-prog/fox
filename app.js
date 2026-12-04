@@ -545,13 +545,14 @@
   montarBairro(bairroDaVez());
   const ESTRELAS = Array.from({ length: 26 }, () => ({ x: fixo() * JAN.l | 0, y: fixo() * 50 | 0, fase: fixo() * 60 | 0 }));
   const GOTAS = Array.from({ length: 70 }, () => ({ x: fixo() * JAN.l, y: fixo() * JAN.a, v: 0.8 + fixo() * 0.4 }));
-  const NUVENS = Array.from({ length: 5 }, (_, i) => ({ x: i * 46, y: 6 + (fixo() * 22 | 0), v: 0.03 + fixo() * 0.05, l: 30 + (fixo() * 16 | 0) }));
+  const NUVENS = Array.from({ length: 11 }, (_, i) => ({ x: (i * 41) % 230, y: 4 + (fixo() * (i < 5 ? 22 : 34) | 0), v: 0.03 + fixo() * 0.05, l: 30 + (fixo() * 22 | 0) }));
+  // Nublado em SP é quase todo dia: o céu continua azul, só que cheio de nuvens.
   const CEUS = {                                   // faixas de cima para baixo
-    sol: ['#0f3a6b', '#174d86', '#22619f', '#3277b3'], nublado: ['#3a444f', '#465260', '#536170', '#617080'],
+    sol: ['#0f3a6b', '#174d86', '#22619f', '#3277b3'], nublado: ['#1d4670', '#285984', '#356b98', '#457ca8'],
     garoa: ['#323d49', '#3c4956', '#475664', '#526372'], chuva: ['#25303c', '#2e3b49', '#374656', '#405163'],
     tempestade: ['#1c1a2a', '#252338', '#2e2c45', '#383652'], noite: ['#000', '#02030a', '#050614', '#0a0a1e'],
   };
-  const COR_NUVEM = { sol: '#7d9bb8', nublado: '#8994a0', garoa: '#6c7986', chuva: '#56626f', tempestade: '#3d394f' };
+  const COR_NUVEM = { sol: '#7d9bb8', nublado: '#93a2b4', garoa: '#6c7986', chuva: '#56626f', tempestade: '#3d394f' };
   // Voadores: passam pela janela de tempos em tempos, atrás dos prédios.
   // Desenhados voando para a direita; para a esquerda, são espelhados.
   const VOADORES = {
@@ -731,7 +732,7 @@
         R(x + Math.round(Math.cos(t) * d), y + Math.round(Math.sin(t) * d), 2, 1, '#b8801c');
       }
     }
-    const nuvens = tipo === 'sol' ? 1 : 5, corN = c.noite ? '#12141f' : COR_NUVEM[tipo];
+    const nuvens = tipo === 'sol' ? 1 : tipo === 'nublado' ? 11 : 5, corN = c.noite ? '#12141f' : COR_NUVEM[tipo];
     for (let i = 0; i < nuvens; i++) {
       const v = NUVENS[i], x = (v.x + n * v.v) % (JAN.l + 60) - 50;
       R(x + 6, v.y, v.l - 18, 4, corN); R(x + 2, v.y + 4, v.l - 6, 4, corN); R(x, v.y + 8, v.l, 3, corN);
@@ -800,25 +801,79 @@
     return cabe(quebrar(novo)) ? novo : texto;
   }
   const FALAS = {
-    sol: ['Sol na cidade! Meus alfinetes até brilham.', 'Céu limpo, moicano em pé. Segue o programa.', 'Dia claro em São Paulo. Eu vejo tudo daqui.'],
-    solNoite: ['Noite limpa. Dá quase para ver meu planeta.', 'Lua no ar e jaqueta fechada. Boa noite!'],
-    nublado: ['Nublado. O céu está fora do ar.', 'Muita nuvem. Alguém ajusta a antena?'],
-    garoa: ['Garoa fina. Clássico paulistano no ar!', 'Garoando. Minhas tachinhas vão enferrujar.'],
-    chuva: ['Chuva lá fora! Leve o guarda-chuva.', 'Chovendo! Meu moicano não aceita água.'],
-    tempestade: ['Tempestade! Fique longe da janela.', 'Raios no ar! Minhas antenas estão tremendo.'],
-    calor: ['Calorão! Meu moicano está derretendo.', 'Que calor! Beba água, terráqueo.'],
-    frio: ['Que frio! Cadê o meu cachecol?'],
+    sol: ['Sol na cidade! Meus alfinetes até brilham.', 'Céu limpo, moicano em pé. Segue o programa.', 'Dia claro em São Paulo. Eu vejo tudo daqui.',
+      'Sol forte. Meu moicano virou painel solar.', 'Céu azul. Dá para ver até a Serra da Cantareira.', 'Dia bonito. Bom para andar na Paulista.', 'Sol! Passe protetor, terráqueo.'],
+    solNoite: ['Noite limpa. Dá quase para ver meu planeta.', 'Lua no ar e jaqueta fechada. Boa noite!',
+      'Céu limpo. Contei três estrelas. Em SP é recorde.', 'Noite clara. Meus parentes devem estar me vendo.', 'Lua bonita. Hora de baixar o volume.'],
+    nublado: ['Nublado. O céu está fora do ar.', 'Muita nuvem. Alguém ajusta a antena?',
+      'Céu cinza. O clássico paulistano.', 'Nuvem para todo lado. Pode virar garoa.', 'Nublado. Ótimo dia para ficar na TV.'],
+    garoa: ['Garoa fina. Clássico paulistano no ar!', 'Garoando. Minhas tachinhas vão enferrujar.',
+      'Garoa! São Paulo sendo São Paulo.', 'Garoinha. Não chega a molhar, mas incomoda.', 'Garoa fina. Cachecol e café combinam.'],
+    chuva: ['Chuva lá fora! Leve o guarda-chuva.', 'Chovendo! Meu moicano não aceita água.',
+      'Chuva! As marginais devem estar paradas.', 'Chovendo. Bom dia para ficar em casa.', 'Água caindo. Fecha a janela, terráqueo!'],
+    tempestade: ['Tempestade! Fique longe da janela.', 'Raios no ar! Minhas antenas estão tremendo.',
+      'Que trovão! Minhas antenas captaram tudo.', 'Que barulho! Ainda bem que a TV aguenta.'],
+    calor: ['Calorão! Meu moicano está derretendo.', 'Que calor! Beba água, terráqueo.',
+      'Que calor! Até o asfalto está suando.', 'Calor de rachar. Água gelada, já!', 'Nem no meu planeta faz tanto calor.'],
+    frio: ['Que frio! Cadê o meu cachecol?', 'Frio! Hora do moletom.', 'Esfriou. Meu moicano arrepiou.', 'Frio paulistano: de manhã gela, à tarde não.'],
     semDados: ['Sintonizando o clima...'],
   };
-  let fala = { linhas: [], ini: 0, total: 0 }, falaEm = seg(2), ultimaFala = '';
+  const FALAS_HORA = {
+    manha: ['Bom dia! Já tomou café?', 'Manhã na cidade. O trânsito já acordou.', 'Bom dia, terráqueo. Vamos com calma.'],
+    almoco: ['Hora do almoço! Vai de PF?', 'Meio-dia. Levanta e vai comer.', 'Almoço! Eu como sinal de TV.'],
+    tarde: ['Boa tarde! Metade do dia já foi.', 'Tarde tranquila. Sigo de olho na cidade.', 'Um gole de água agora cai bem.'],
+    fimDeTarde: ['Fim de tarde. A cidade vai acendendo.', 'Hora do rush. Ainda bem que eu moro na TV.', 'O dia está acabando. Bom trabalho!'],
+    noite: ['Boa noite! A cidade brilha daqui.', 'Noite chegou. Desacelera, terráqueo.', 'Noite em SP. Sempre tem alguém acordado.'],
+  };
+  const FALAS_SEMANA = {      // pelo número do dia: 0 domingo ... 6 sábado
+    1: ['Segunda-feira. Coragem, terráqueo!', 'Começo de semana. Um passo de cada vez.'],
+    5: ['Sextou! Até eu de havaiana.', 'Sexta! O fim de semana está logo ali.'],
+    6: ['Sábado! Dia de feira e de preguiça.', 'Fim de semana! Descansa, terráqueo.'],
+    0: ['Domingo! A Paulista está aberta a pé.', 'Domingo é dia de não fazer nada.'],
+  };
+  const FALAS_ROUPA = {       // pelo nome do canal, sem acento
+    astronauta: ['Traje espacial pronto. Volto para casa?', 'Aqui dentro do capacete o ar é meu.', 'Houston, aqui é a TV. Tudo certo.'],
+    piloto: ['Piloto em serviço. Destino: Congonhas.', 'Óculos de voo na testa. Pronto para decolar.', 'Torre, aqui é o Fox. Pedindo pista.'],
+    visor: ['Visor ligado. Vejo tudo em rosa.', 'Escaneando a cidade... tudo normal.', 'Modo ciborgue ativado.'],
+    motoqueiro: ['Capacete na cabeça. Segurança primeiro!', 'Motoqueiro do espaço na área.', 'Cuidado no corredor, motoqueiros!'],
+    mecanico: ['Hoje eu conserto qualquer coisa.', 'Chave inglesa no bolso. Algo quebrado aí?', 'Graxa no rosto é sinal de trabalho.'],
+    havaiana: ['Camisa florida: modo praia ligado.', 'Hoje é dia de sombra e água fresca.'],
+    couro: ['Jaqueta de couro, tachinhas e atitude.', 'Punk de raiz, todo dia.'],
+    vinil: ['Vinil roxo. Brilho é tudo.'],
+    jeans: ['Jaqueta jeans: clássico nunca sai de moda.'],
+  };
+  const FALAS_BAIRRO = {
+    paulista: ['Vista da Paulista hoje. O MASP segue de pé.', 'As torres de TV piscando. Família!', 'Dá para ver a FIESP daqui.'],
+    liberdade: ['Liberdade na janela. Bateu vontade de lámen.', 'As lanternas vermelhas da Liberdade!', 'Portal vermelho à vista. Que bonito.'],
+    se: ['Vista da Sé. Aqui fica o marco zero de SP.', 'A catedral está linda hoje.', 'As torres da Sé quase furam as nuvens.'],
+    farialima: ['Faria Lima. Muita reunião em cada andar.', 'Olha o helicóptero passando!', 'Torres de vidro. O céu se olha no espelho.'],
+    centro: ['Centrão! Copan, Itália e Martinelli.', 'O Copan parece uma onda de concreto.', 'Do Edifício Itália se vê a cidade toda.'],
+    estaiada: ['A Ponte Estaiada tem 138 metros de altura.', 'Ponte Estaiada. À noite ela muda de cor.', 'O rio Pinheiros passando lá embaixo.'],
+  };
+  const CURIOSIDADES = ['O vão livre do MASP tem 74 metros.', 'A Paulista fecha para carros aos domingos.', 'O Martinelli foi um dos primeiros arranha-céus do Brasil.',
+    'SP tem uma das maiores frotas de helicópteros do mundo.', 'São Paulo já foi chamada de terra da garoa.'];
+  function periodo() {
+    const m = Clima.minutos();
+    return m < 690 ? 'manha' : m < 840 ? 'almoco' : m < 1020 ? 'tarde' : m < 1170 ? 'fimDeTarde' : 'noite';
+  }
+  let fala = { linhas: [], ini: 0, total: 0 }, falaEm = seg(2), ultimaFala = '', roupaDaFala = '';
   function escolherFala(c) {
     if (!c.tipo) return c.falhou ? 'Sem sinal. Sigo procurando o clima.' : FALAS.semDados[0];
     if (c.velho && Math.random() < 0.5) return `Sem sinal novo. Clima das ${c.hora}.`;
     const pessoal = falaPessoal();
     if (pessoal && pessoal !== ultimaFala) return pessoal;
-    let op = [...(FALAS[c.noite && c.tipo === 'sol' ? 'solNoite' : c.tipo] || FALAS.nublado)];
-    if (c.sens >= 32) op.push(...FALAS.calor);
-    if (c.temp <= 15) op.push(...FALAS.frio);
+    // Mistura: clima 40%, horário 20%, roupa 15%, bairro 15%, dia da semana ou curiosidade 10%
+    const sorte = Math.random();
+    let op = sorte < 0.4 ? null
+      : sorte < 0.6 ? FALAS_HORA[periodo()]
+      : sorte < 0.75 ? FALAS_ROUPA[roupaDaFala]
+      : sorte < 0.9 ? FALAS_BAIRRO[bairro]
+      : [...(FALAS_SEMANA[new Date(Clima.dia() + 'T12:00:00Z').getUTCDay()] || []), ...CURIOSIDADES];
+    if (!op || !op.length) {
+      op = [...(FALAS[c.noite && c.tipo === 'sol' ? 'solNoite' : c.tipo] || FALAS.nublado)];
+      if (c.sens >= 32) op.push(...FALAS.calor);
+      if (c.temp <= 15) op.push(...FALAS.frio);
+    }
     const outras = op.filter(f => f !== ultimaFala);
     return (outras.length ? outras : op)[Math.random() * (outras.length || op.length) | 0];
   }
@@ -1331,6 +1386,7 @@
       } else roupaBase = canal.roupa;
       if (foco && !roupaBase.includes('v')) roupaBase += 'o';
       corRoupa = canal.cores ? canal.nome : '';
+      roupaDaFala = canal.nome.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');   // MECÂNICO → mecanico
       CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
     }
     let r = roupaBase;
