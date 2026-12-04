@@ -233,16 +233,7 @@
   function fundoDaVez() {
     if (comDebug && FUNDOS[qs.get('fundo')]) return qs.get('fundo');
     const extra = pose.roupa.includes('a') ? ['estrelas', 'planeta'] : pose.roupa.includes('p') ? ['cabine', 'cabine'] : [];
-    const lista = [...NOMES_FUNDO, ...extra];
-    const sorteio = v => lista[(Math.imul(v, 2654435761) >>> 8) % lista.length];
-    const vez = Math.floor(Date.now() / FUNDO_MS);
-    let antes = sorteio(vez - 8), este = antes;
-    for (let v = vez - 7; v <= vez; v++) {          // refaz as últimas vezes para saber o que de fato passou
-      este = sorteio(v);
-      if (este === antes) este = NOMES_FUNDO[(NOMES_FUNDO.indexOf(este) + 1) % NOMES_FUNDO.length];
-      antes = este;
-    }
-    return este;
+    return semRepetir(NOMES_FUNDO, extra, Math.floor(Date.now() / FUNDO_MS));
   }
   function desenharNeon(n) {
     const nome = fundoDaVez();
@@ -295,11 +286,263 @@
   const [janela, jc] = novaTela(JAN.l, JAN.a);
   let semente = 7;
   const fixo = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
-  const PREDIOS = [];
-  for (let x = 0; x < JAN.l;) { const l = 9 + (fixo() * 13 | 0); PREDIOS.push({ x, l, a: 14 + (fixo() * 30 | 0), antena: fixo() < 0.3, dano: 0 }); x += l; }
-  const LUZES = [];
-  for (const p of PREDIOS) for (let x = 2; x < p.l - 3; x += 4) for (let y = 3; y < p.a - 2; y += 5)
-    if (fixo() < 0.4) LUZES.push({ p, x: p.x + x, y: JAN.a - p.a + y, fase: fixo() });
+  // ---------- Bairros de São Paulo: um por hora ----------
+  // Cada bairro é uma fila de prédios (os monstros derrubam qualquer um). Os prédios
+  // comuns são retângulos; os marcos têm forma própria, desenhada a partir do topo
+  // (um prédio danificado afunda). Enfeites ficam na frente e não caem.
+  const PREDIOS = [], LUZES = [];
+  let enfeites = [], bairro = '';
+  const predio = (x, l, a, extra) => { const p = { x, l, a, antena: false, dano: 0, ...extra }; PREDIOS.push(p); return p; };
+  function encher(x0, x1, amin, amax) {
+    for (let x = x0; x < x1;) {
+      const l = x1 - x < 14 ? x1 - x : 8 + (fixo() * 9 | 0);
+      predio(x, l, amin + (fixo() * (amax - amin) | 0), { antena: fixo() < 0.25 });
+      x += l;
+    }
+  }
+  const pisca = (n, periodo, fase = 0) => (n + fase) % periodo < periodo / 2;
+  // Torre de TV em treliça, listrada de vermelho e branco, com luz de aviso
+  function torre(R, p, y, k) {
+    const listra = j => k.noite ? '#1a1e2a' : Math.floor(j / 8) % 2 ? '#7a3434' : '#8a929e';
+    for (let j = 0; j < p.a; j++) {
+      const w = Math.round(1 + (p.l - 2) * j / p.a), x = p.x + ((p.l - w) >> 1);
+      R(x, y + j, 1, 1, listra(j)); R(x + w, y + j, 1, 1, listra(j));
+      if (j % 6 === 0) R(x, y + j, w + 1, 1, listra(j));
+      if (j % 6 === 3) R(x + (w >> 1), y + j, 1, 1, listra(j));
+    }
+    const pl = Math.round(p.a * 0.3), wp = Math.round(1 + (p.l - 2) * 0.3);
+    R(p.x + ((p.l - wp) >> 1) - 2, y + pl, wp + 5, 2, listra(pl));            // plataforma
+    if (pisca(n, 24, p.x)) { R(p.x + (p.l >> 1), y - 1, 1, 1, '#e03a3a'); R(p.x + (p.l >> 1), y + pl - 1, 1, 1, '#a02030'); }
+  }
+  // MASP: caixa suspensa por dois pórticos vermelhos, com o vão livre embaixo
+  function masp(R, p, y, k) {
+    const vermelho = k.noite ? '#5a1418' : '#a8262a';
+    R(p.x + 3, y + 5, p.l - 6, 12, k.noite ? '#0c0e14' : '#2b3542');
+    R(p.x + 3, y + 9, p.l - 6, 1, k.noite ? '#141823' : '#3c4a5a'); R(p.x + 3, y + 13, p.l - 6, 1, k.noite ? '#141823' : '#3c4a5a');
+    if (k.noite) { for (let x = p.x + 5; x < p.x + p.l - 6; x += 4) if ((x * 7) % 5 < 3) R(x, y + 10, 2, 2, '#8a6a24'); R(p.x + 3, y + 17, p.l - 6, 1, '#4a3c1c'); }
+    R(p.x, y, 3, p.a, vermelho); R(p.x + p.l - 3, y, 3, p.a, vermelho); R(p.x, y, p.l, 3, vermelho);
+  }
+  // FIESP: pirâmide cortada com fachada quadriculada; à noite, a fachada de luzes muda de cor
+  const FACHADA = ['#4a1a5a', '#1a3a6a', '#1a5a5a', '#5a1a3a', '#5a4a1a'];
+  function fiesp(R, p, y, k) {
+    for (let j = 0; j < p.a; j++) {
+      const recuo = Math.round((1 - j / p.a) * 5), x = p.x + recuo, l = p.l - 2 * recuo;
+      R(x, y + j, l, 1, j % 3 === 0 ? k.lado : k.pred);
+      for (let i = 2; i < l - 1; i += 3) {
+        if (j % 3 === 0) continue;
+        R(x + i, y + j, 1, 1, k.noite ? FACHADA[(Math.floor(i / 3) + Math.floor(j / 3) + Math.floor(n / 8)) % FACHADA.length] : k.lado);
+      }
+    }
+  }
+  // Portal vermelho da Liberdade, com prédios baixos atrás
+  function portal(R, p, y, k) {
+    const vermelho = k.noite ? '#6a1c1a' : '#b0302a';
+    R(p.x + 2, y + 14, 16, p.a, k.pred); R(p.x + 30, y + 10, 16, p.a, k.pred);
+    if (k.noite) for (const [i, j] of [[5, 18], [9, 22], [33, 14], [41, 20], [37, 26]]) R(p.x + i, y + j, 2, 2, '#8a6a24');
+    R(p.x + 10, y + 4, 3, p.a, vermelho); R(p.x + p.l - 13, y + 4, 3, p.a, vermelho);
+    R(p.x + 1, y, p.l - 2, 3, vermelho); R(p.x + 2, y - 1, p.l - 4, 1, '#14121c');
+    R(p.x, y - 1, 2, 1, vermelho); R(p.x + p.l - 2, y - 1, 2, 1, vermelho);       // pontas viradas
+    R(p.x + 6, y + 8, p.l - 12, 2, vermelho);
+    R(p.x + (p.l >> 1) - 2, y + 3, 4, 5, vermelho);
+  }
+  // Poste de luminárias vermelho, com três lanternas
+  function poste(R, x, k) {
+    const vermelho = k.noite ? '#6a1c1a' : '#a8302a', luz = k.noite ? '#f0c870' : '#d8d0c0';
+    R(x, 66, 1, 24, vermelho); R(x - 3, 68, 7, 1, vermelho);
+    for (const [i, j] of [[-3, 69], [3, 69], [0, 63]]) {
+      if (k.noite) R(x + i - 2, j - 1, 5, 5, '#3a2814');
+      R(x + i - 1, j, 3, 3, luz);
+    }
+  }
+  // Varal de lanternas de papel entre dois postes
+  function varal(R, x0, x1, k) {
+    for (let x = x0 + 3; x < x1 - 2; x += 5) {
+      const y = 66 + Math.round(Math.sin((x - x0) / (x1 - x0) * Math.PI) * 5);
+      R(x, y, 2, 3, k.noite ? (pisca(n, 48, x * 5) ? '#e0603a' : '#c84a2a') : '#b8302a');
+    }
+  }
+  // Catedral da Sé: duas torres de agulha, cúpula de cobre e rosácea
+  function catedral(R, p, y, k) {
+    const pedra = k.noite ? '#0c0d12' : '#4e505a', luz = k.noite ? '#16171e' : '#62646e', cx = p.x + (p.l >> 1);
+    const agulha = (x0, l, topo, base) => {
+      for (let j = 0; j < base - topo; j++) { const w = Math.max(1, Math.round(l * (j + 1) / (base - topo))); R(x0 + ((l - w) >> 1), y + topo + j, w, 1, pedra); }
+    };
+    for (const x0 of [p.x + 2, p.x + p.l - 14]) {
+      agulha(x0, 12, 0, 20); R(x0, y + 20, 12, p.a, pedra); R(x0, y + 20, 1, p.a, luz);
+      for (const i of [0, 10]) agulha(x0 + i, 2, 14, 21);                       // pináculos
+      R(x0 + 4, y + 26, 4, 7, k.noite ? '#2a2010' : '#2a2c36');
+    }
+    const cupula = k.noite ? '#0e1a18' : '#3e6a5e';
+    for (let j = -13; j <= 0; j++) { const w = Math.round(Math.sqrt(169 - j * j)); R(cx - w, y + 30 + j, w * 2, 1, j < -9 ? (k.noite ? '#16221f' : '#5a8a7a') : cupula); }
+    R(cx - 1, y + 9, 3, 8, cupula); R(cx, y + 5, 1, 4, cupula);
+    R(p.x + 14, y + 38, p.l - 28, p.a, pedra);
+    agulha(p.x + 14, p.l - 28, 28, 38);
+    for (let j = -3; j <= 3; j++) { const w = Math.round(Math.sqrt(9 - j * j)); R(cx - w, y + 46 + j, w * 2 + 1, 1, k.noite ? '#a07a30' : '#22303a'); }
+    R(cx - 3, y + 60, 7, p.a, k.noite ? '#3a2c14' : '#1a1c24'); agulha(cx - 3, 7, 56, 60);
+  }
+  // Palmeira da praça
+  function palmeira(R, x, k) {
+    const tronco = k.noite ? '#0e0c0a' : '#3a2e24', folha = k.noite ? '#0a120c' : '#2a4a30';
+    for (let j = 0; j < 22; j++) R(x + Math.round(Math.sin(j / 9) * 2), 90 - j, 2, 1, tronco);
+    const tx = x + Math.round(Math.sin(21 / 9) * 2), ty = 68;
+    for (const [dx, dy] of [[-7, 2], [-5, -2], [0, -4], [5, -2], [7, 2], [-3, 4], [3, 4]])
+      for (let i = 1; i <= 4; i++) R(tx + Math.round(dx * i / 4), ty + Math.round(dy * i / 4 + (i > 2 ? i - 2 : 0)), 2, 1, folha);
+  }
+  // Torres de vidro da Faria Lima, com reflexo de dia e andares acesos à noite
+  function vidro(R, p, y, k) {
+    const corpo = k.noite ? '#0a0e18' : '#24405e', reflexo = k.noite ? '#111827' : '#3a6088', linha = k.noite ? '#121a2a' : '#1c3450';
+    let y0 = y;
+    if (p.topo === 'chanfro') { for (let j = 0; j < 8; j++) { const w = Math.round(p.l * (j + 1) / 8); R(p.inv ? p.x : p.x + p.l - w, y + j, w, 1, corpo); } y0 = y + 8; }
+    if (p.topo === 'coroa') {
+      R(p.x + 3, y, p.l - 6, 4, corpo); R(p.x + (p.l >> 1), y - 7, 1, 7, k.topo);
+      if (pisca(n, 24, p.x)) R(p.x + (p.l >> 1), y - 8, 1, 1, '#e03a3a');
+      y0 = y + 4;
+    }
+    const h = p.a - (y0 - y);
+    R(p.x, y0, p.l, h, corpo);
+    if (!k.noite) R(p.inv ? p.x + p.l - 4 : p.x + 1, y0 + 1, 3, h * 0.6 | 0, reflexo);
+    for (let j = y0 + 3; j < y + p.a; j += 3) R(p.x, j, p.l, 1, linha);
+    for (let i = 4; i < p.l; i += 4) R(p.x + i, y0, 1, h, linha);
+    if (k.noite) for (let j = y0 + 1; j < y + p.a - 1; j += 3) {
+      const s = Math.imul(j - y + 7, 2654435761 + p.x) >>> 16;
+      if (s % 3 === 0) R(p.x + 1 + s % 5, j, 2 + (s >> 4) % (p.l - 6), 2, '#36425c');
+    }
+  }
+  // Centro: Banespa em degraus, Martinelli com a casinha no topo, Copan ondulado e Itália
+  function banespa(R, p, y, k) {
+    const pedra = k.noite ? '#0a0a10' : '#3e3c48';
+    R(p.x + (p.l >> 1) - 1, y, 2, 14, pedra); R(p.x + 6, y + 14, p.l - 12, 10, pedra);
+    R(p.x + 3, y + 24, p.l - 6, 16, pedra); R(p.x, y + 40, p.l, p.a, pedra);
+    R(p.x + (p.l >> 1), y - 6, 1, 6, k.topo);
+    if (pisca(n, 24, 5)) R(p.x + (p.l >> 1), y - 7, 1, 1, '#e03a3a');
+  }
+  function martinelli(R, p, y, k) {
+    const corpo = k.noite ? '#140e10' : '#5e423c', escuro = k.noite ? '#0a0708' : '#3e2a28';
+    R(p.x + 8, y + 3, p.l - 16, 5, corpo);
+    for (let j = 0; j < 3; j++) R(p.x + 7 + j, y + 2 - j, p.l - 14 - j * 2, 1, escuro);   // telhado
+    R(p.x + 3, y + 8, p.l - 6, 6, corpo); R(p.x, y + 14, p.l, p.a, corpo);
+    for (let j = y + 17; j < y + p.a - 2; j += 4) for (let i = 2; i < p.l - 2; i += 3) R(p.x + i, j, 1, 2, escuro);
+  }
+  function copan(R, p, y, k) {
+    const tons = k.noite ? ['#07080c', '#0e1018', '#161a24'] : ['#3a4452', '#55616f', '#717e8e'];
+    for (let i = 0; i < p.l; i += 2) R(p.x + i, y, 2, p.a, tons[Math.round(1 + Math.sin(i / p.l * Math.PI * 2.4))]);
+    jc.globalAlpha = k.noite ? 0.5 : 0.45;
+    for (let j = 1; j < p.a; j += 2) R(p.x, y + j, p.l, 1, '#05070a');            // brises
+    jc.globalAlpha = 1;
+  }
+  function italia(R, p, y, k) {
+    R(p.x, y, p.l, p.a, k.pred);
+    for (let i = 3; i < p.l; i += 3) R(p.x + i, y + 5, 1, p.a, k.lado);
+    R(p.x, y, p.l, 4, k.noite ? '#4a3a1a' : '#3a4656');                         // terraço
+    R(p.x + 3, y - 5, 1, 5, k.topo);
+  }
+  // Ponte Estaiada: mastro em X, cabos em leque e o rio embaixo
+  const CORES_PONTE = ['#7a2a6a', '#2a5a8a', '#2a7a5a', '#8a5a2a'];
+  function ponte(R, p, y, k) {
+    R(p.x, y + 62, 14, p.a, k.pred); R(p.x + 16, y + 56, 12, p.a, k.pred); R(p.x + p.l - 26, y + 58, 12, p.a, k.pred); R(p.x + p.l - 12, y + 52, 12, p.a, k.pred);
+    const cx = p.x + (p.l >> 1), deck = y + 66, mastro = k.noite ? CORES_PONTE[Math.floor(n / 60) % 4] : '#b9c0cc', cabo = k.noite ? '#2a2f40' : '#56606e';
+    const abertura = yy => yy < deck ? 10 * (deck - yy) / (deck - y) : 12 * (yy - deck) / (y + p.a - deck);   // X cruzando na pista
+    for (let c = 0; c < 8; c++) {                                                // cabos, pontilhados, saindo dos braços
+      const ty = y + 3 + c * 4, w = abertura(ty);
+      for (const lado of [-1, 1]) {
+        const x0 = cx + lado * w, dx = lado * (16 + c * 6) - lado * w, passos = Math.max(Math.abs(dx), deck - ty);
+        for (let s = 0; s < passos; s += 2) R(x0 + dx * s / passos, ty + (deck - ty) * s / passos, 1, 1, cabo);
+      }
+    }
+    R(p.x, deck, p.l, 2, k.noite ? '#1a1c26' : '#6f7684'); R(p.x, deck + 2, p.l, 1, k.noite ? '#0a0b10' : '#3a3f4c');
+    for (let j = 0; j < p.a; j++) {
+      const w = Math.round(abertura(y + j));
+      R(cx - w - 1, y + j, 2, 1, mastro); R(cx + w - 1, y + j, 2, 1, mastro);
+    }
+  }
+  function rio(R, k) {
+    R(0, 85, JAN.l, 5, k.noite ? '#050c14' : '#1c3a52');
+    for (let i = 0; i < 14; i++) R((i * 29 + n / 3) % JAN.l, 86 + i % 3, 4, 1, k.noite ? '#1a2a3a' : '#3a6080');
+  }
+  const BAIRROS = {
+    se() {
+      encher(0, 44, 22, 40);
+      predio(44, 76, 74, { forma: catedral, janelas: false });
+      encher(120, 170, 24, 44);
+      return [(R, k) => { for (const x of [36, 124, 150]) palmeira(R, x, k); }];
+    },
+    farialima() {
+      encher(0, 10, 30, 40);
+      predio(10, 16, 70, { forma: vidro, topo: 'chanfro', janelas: false });
+      predio(28, 20, 56, { forma: vidro, janelas: false });
+      encher(48, 60, 20, 34);
+      predio(60, 18, 82, { forma: vidro, topo: 'coroa', janelas: false });
+      predio(80, 24, 48, { forma: vidro, janelas: false });
+      predio(106, 16, 74, { forma: vidro, topo: 'chanfro', inv: true, janelas: false });
+      encher(122, 134, 26, 40);
+      predio(134, 18, 64, { forma: vidro, topo: 'coroa', janelas: false });
+      encher(152, 170, 24, 38);
+      return [];
+    },
+    centro() {
+      predio(2, 20, 84, { forma: banespa, janelas: false });
+      encher(22, 30, 30, 40);
+      predio(30, 24, 56, { forma: martinelli, janelas: false });
+      encher(54, 60, 26, 34);
+      predio(60, 48, 52, { forma: copan });
+      predio(110, 14, 80, { forma: italia });
+      encher(124, 170, 22, 46);
+      return [];
+    },
+    estaiada() {
+      encher(0, 30, 20, 42);
+      predio(30, 110, 84, { forma: ponte, janelas: false });
+      encher(140, 170, 20, 40);
+      return [rio];
+    },
+    paulista() {
+      predio(0, 12, 46, { antena: true });
+      predio(13, 11, 82, { forma: torre, janelas: false });
+      encher(24, 44, 30, 46);
+      predio(44, 50, 28, { forma: masp, janelas: false });
+      predio(96, 22, 50, { forma: fiesp, janelas: false });
+      predio(118, 14, 60, { antena: true });
+      predio(133, 9, 72, { forma: torre, janelas: false });
+      encher(142, 170, 28, 44);
+      return [];
+    },
+    liberdade() {
+      encher(0, 58, 24, 46);
+      predio(58, 48, 38, { forma: portal, janelas: false });
+      encher(106, 170, 22, 48);
+      for (const p of PREDIOS) if (!p.forma && p.l > 8 && p.a > 28 && fixo() < 0.7) p.placa = { dx: 2 + (fixo() * (p.l - 6) | 0), cor: fixo() < 0.5 ? 0 : 1 };
+      return [
+        (R, k) => { varal(R, 8, 40, k); varal(R, 116, 144, k); varal(R, 144, 166, k); },
+        (R, k) => { for (const x of [8, 40, 116, 144, 166]) poste(R, x, k); },
+      ];
+    },
+  };
+  const NOMES_BAIRRO = Object.keys(BAIRROS);
+  function montarBairro(nome) {
+    semente = 7 + nome.length * 101 + nome.charCodeAt(0);
+    PREDIOS.length = LUZES.length = 0;
+    enfeites = BAIRROS[nome]();
+    for (const p of PREDIOS) if (p.janelas !== false) for (let x = 2; x < p.l - 3; x += 4) for (let y = 3; y < p.a - 2; y += 5)
+      if (fixo() < 0.4 && !(p.placa && x >= p.placa.dx - 3 && x <= p.placa.dx + 3)) LUZES.push({ p, x: p.x + x, y: JAN.a - p.a + y, fase: fixo() });
+    bairro = nome;
+  }
+  // Sorteio pelo relógio que nunca repete a vez anterior (serve para bairros e fundos)
+  function semRepetir(nomes, extra, vez) {
+    const lista = [...nomes, ...extra];
+    const sorteio = v => lista[(Math.imul(v, 2654435761) >>> 8) % lista.length];
+    let antes = sorteio(vez - 8), este = antes;
+    for (let v = vez - 7; v <= vez; v++) {          // refaz as últimas vezes para saber o que de fato passou
+      este = sorteio(v);
+      if (este === antes) este = nomes[(nomes.indexOf(este) + 1) % nomes.length];
+      antes = este;
+    }
+    return este;
+  }
+  function bairroDaVez() {
+    if (comDebug && BAIRROS[qs.get('bairro')]) return qs.get('bairro');
+    return semRepetir(NOMES_BAIRRO, [], Math.floor(Date.now() / 3600000));
+  }
+  montarBairro(bairroDaVez());
   const ESTRELAS = Array.from({ length: 26 }, () => ({ x: fixo() * JAN.l | 0, y: fixo() * 50 | 0, fase: fixo() * 60 | 0 }));
   const GOTAS = Array.from({ length: 70 }, () => ({ x: fixo() * JAN.l, y: fixo() * JAN.a, v: 0.8 + fixo() * 0.4 }));
   const NUVENS = Array.from({ length: 5 }, (_, i) => ({ x: i * 46, y: 6 + (fixo() * 22 | 0), v: 0.03 + fixo() * 0.05, l: 30 + (fixo() * 16 | 0) }));
@@ -318,17 +561,19 @@
       '....RRRRR....', '..RRYYRYYRR..', '.RRYYRRRYYRR.', '.RRYYRRRYYRR.', '.RRYYRRRYYRR.', '..RRYYRYYRR..', '...RRYRYRR...', '....RRRRR....', '....G...G....', '.....G.G.....', '.....BBB.....', '.....BBB.....'] },
     disco: { v: 0.8, y: [8, 26], des: [
       '......CCCCC......', '.....CCcPcCC.....', '....CCCPPPCCC....', '..GGGGGGGGGGGGG..', 'GGWGGGWGGGWGGGWGG', '..GGGGGGGGGGGGG..', '....kkkkkkkkk....'] },
+    helicoptero: { v: 1.1, y: [6, 22], des: [
+      '...HHHHHHHHHHHH...', '..........G.......', '........GGGGGG....', 'GGGGGGGGGGGGGccG..', 'G.......GGGGGGGG..', '.........k...k....', '.......kkkkkkkk...'] },
     heroi: { v: 1.8, y: [8, 26], des: [
       '..VVVVVV............', 'VVVVVVVVV..SS.......', '.VVVVVVVTTSSSS......', '..VVTTTTTTTSS..TTTS.', 'YYTTTTTTTTTTTTTTT...', 'YYTT..TTTT..........'] },
   };
-  const CORES_V = { W: '#b9c0cc', G: '#6f7684', k: '#2a3a52', R: '#b03a4a', Y: '#d9a53a', B: '#7a5230', C: '#5f9fb0', c: '#8fd0dc', P: '#4fae6a', V: '#7a3fb0', T: '#2f8f7a', S: '#a8744a' };
+  const CORES_V = { H: '#8a929e', W: '#b9c0cc', G: '#6f7684', k: '#2a3a52', R: '#b03a4a', Y: '#d9a53a', B: '#7a5230', C: '#5f9fb0', c: '#8fd0dc', P: '#4fae6a', V: '#7a3fb0', T: '#2f8f7a', S: '#a8744a' };
   let voador = null, voadorEm = seg(comDebug ? 4 : 40);
   function cuidarDoVoador(c, R) {
     if (!voador && n >= voadorEm && !dormindo() && !foco) {
       const ruim = ['chuva', 'tempestade'].includes(c.tipo);      // com chuva forte, só disco e herói
       const nomes = Object.keys(VOADORES).filter(k => !ruim || k === 'disco' || k === 'heroi');
       const pedido = comDebug && qs.get('voador');
-      const nome = VOADORES[pedido] ? pedido : nomes[Math.random() * nomes.length | 0];
+      const nome = VOADORES[pedido] ? pedido : bairro === 'farialima' && Math.random() < 0.6 ? 'helicoptero' : nomes[Math.random() * nomes.length | 0];
       const t = VOADORES[nome], dir = Math.random() < 0.5 ? 1 : -1, l = t.des[0].length;
       voador = { nome, dir, l, x: dir > 0 ? -l - 20 : JAN.l + 20, y: Math.round(entre(...t.y)), ini: n, pausa: 0 };
     }
@@ -350,9 +595,12 @@
         if (letra === '.') continue;
         let cor = CORES_V[letra];
         if (voador.nome === 'disco' && j === 4 && letra === 'W') cor = ['#e0369a', '#f0d040', '#3fb6c8'][(Math.floor(n / 4) + i) % 3];
+        if (letra === 'H' && (i + n) % 3 === 0) continue;                    // hélice girando
+        if (voador.nome === 'helicoptero' && c.noite && letra === 'G') cor = '#3a4152';
         R(x0 + (voador.dir > 0 ? i : voador.l - 1 - i), y + j, 1, 1, cor);
       }
     });
+    if (voador.nome === 'helicoptero' && n % 12 < 4) R(x0 + (voador.dir > 0 ? 9 : voador.l - 10), y + 6, 1, 1, '#e03a3a');
     if (voador.nome === 'aviao' && n % 12 < 4) R(x0 + (voador.dir > 0 ? 3 : voador.l - 4), y - 1, 1, 1, '#e03a3a');
     if (voador.nome === 'balao' && n % 24 < 8) R(x0 + 6, y + 9, 1, 1, '#f0b040');
     if (voador.x < -60 || voador.x > JAN.l + 60) { voador = null; voadorEm = n + seg(comDebug ? 4 : entre(60, 240)); }
@@ -462,6 +710,7 @@
   function desenharJanela(c) {
     const tipo = c.tipo || 'nublado', chove = ['garoa', 'chuva', 'tempestade'].includes(tipo);
     const R = (x, y, l, a, cor) => { jc.fillStyle = cor; jc.fillRect(x | 0, y | 0, l, a); };
+    if (!briga && n % QPS === 0) { const nome = bairroDaVez(); if (nome !== bairro) montarBairro(nome); }
     const ceu = CEUS[c.noite ? 'noite' : tipo];
     for (let i = 0; i < 4; i++) {
       const y = Math.round(i * JAN.a / 4);
@@ -494,18 +743,27 @@
     }
     cuidarDaBriga(); desenharBriga(R);
     const [pred, topo, lado] = c.noite ? ['#06070b', '#141823', '#10131c'] : ['#151b24', '#2b3542', '#222b36'];
+    const k = { pred, topo, lado, noite: c.noite };
+    const PLACAS = c.noite ? [['#7a2a3a', '#e0708a'], ['#7a5a1a', '#f0c060']] : [['#5a2030', '#8a3a4a'], ['#5a4418', '#8a6a2a']];
     for (const p of PREDIOS) {
       const alt = Math.round(p.a * (1 - p.dano)), y = JAN.a - alt + (n < tremor ? n % 2 : 0);
       if (p.dano > 0.05) {                           // topo quebrado e, durante a briga, um foguinho
         for (let x = 0; x < p.l; x += 3) R(p.x + x, y - (x * 7 + p.x) % 5, 2, 5, pred);
         if (briga && p.dano > 0.5) for (let x = 2; x < p.l - 2; x += 4) R(p.x + x, y - 2 - (n + x * 3) % 4, 2, 3, (n + x >> 2) % 2 ? '#d9682a' : '#e0a030');
       }
+      if (p.forma) { p.forma(R, p, y, k); continue; }
       R(p.x, y, p.l, p.a, pred); R(p.x, y, p.l, 1, topo); R(p.x, y, 1, p.a, lado);
       if (p.antena && p.dano < 0.05) { R(p.x + (p.l >> 1), y - 8, 1, 8, topo); if (n % 24 < 12) R(p.x + (p.l >> 1), y - 9, 1, 1, '#a02030'); }
+      if (p.placa) {                                 // letreiro vertical
+        const [fundo, letra] = PLACAS[p.placa.cor], h = Math.min(16, p.a - 8);
+        R(p.x + p.placa.dx - 1, y + 4, 4, h, fundo);
+        for (let j = 1; j < h - 1; j += 3) R(p.x + p.placa.dx, y + 4 + j, 2, 2, letra);
+      }
     }
     // Janelas acesas: trocam aos poucos, para não marcar a tela
     const acesas = c.noite ? 0.55 : tipo === 'tempestade' ? 0.25 : chove ? 0.1 : 0;
     for (const l of LUZES) if (l.y > JAN.a - l.p.a * (1 - l.p.dano) && (l.fase + n / 9000) % 1 < acesas) R(l.x, l.y, 2, 2, c.noite ? '#8a6a24' : '#4a3c1c');
+    for (const e of enfeites) e(R, k);
     for (const q of poeira) R(q.x, q.y, 2, 2, q.cor);
     if (chove) {
       const garoa = tipo === 'garoa', qtd = garoa ? 26 : tipo === 'chuva' ? 48 : 70, v = garoa ? 2.5 : 7;
@@ -1303,7 +1561,6 @@
     ctx.drawImage(cenario, 0, 0);
     desenharRelogio();
     ctx.drawImage(janela, JAN.x, JAN.y);
-    ctx.fillStyle = '#141a28'; ctx.fillRect(89, 17, 1, 90);      // divisão da janela
     if (alerta) { ctx.fillStyle = '#000'; ctx.fillRect(129, 330, 1, 44); }   // o alerta usa a largura toda
     ctx.drawImage(letreiro, LET.x, LET.y);
     ctx.save();
