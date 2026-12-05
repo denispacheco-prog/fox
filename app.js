@@ -279,6 +279,18 @@
     pose.bracos = ac === 'susto' || ac === 'festa' || n < felizAte ? 1 + Math.floor(n / 4) % 2 : ac === 'levantar' ? 1 + Math.floor(n / 12) % 2 : 0;
     pose.boca = ac === 'dormir' ? (n % 48 < 24 ? 3 : 0) : ac === 'agua' || ac === 'olhos' || dormindo() ? 0 : alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
     pose.antena = [0, 1, 0, -1][Math.floor(n / (humor() === 'animado' ? 3 : 7)) % 4];
+    if (objeto && !alerta && !dormindo()) poseDoObjeto(objeto);
+  }
+  // Olhos, boca e braços durante as ações do dia a dia
+  function poseDoObjeto(o) {
+    if (o.tipo === 'jornal') { pose.dx = [-3, -1, 1, 3][Math.floor(n / 9) % 4]; pose.dy = 2; }
+    else if (o.tipo === 'celular') {
+      if (o.selfie) { pose.dx = 3; pose.dy = -2; pose.boca = 0; } else { pose.dx = 0; pose.dy = 3; }
+      if (n < o.riso) { pose.boca = [1, 2, 3, 2][Math.floor(n / 2) % 4]; pose.abertura = 0.5; }
+    } else if (o.tipo === 'cafe') { if (o.gole > 0.9) { pose.abertura = 0.5; pose.dx = pose.dy = 0; } }
+    else if (o.tipo === 'comida') { pose.dy = 2; if (n < o.mastiga) pose.boca = Math.floor(n / 3) % 2; }
+    else if (o.tipo === 'chiclete') { if (n < o.susto) { pose.susto = 1; pose.abertura = 1; } else pose.dy = 1; }
+    else if (o.tipo === 'alongar') { pose.bracos = 1; if (o.bocejo) { pose.boca = 2; pose.abertura = 0; } }
   }
 
   // ---------- Janela: o tempo lá fora ----------
@@ -1207,7 +1219,93 @@
     { nome: 'ANTENA TURBO', linhas: ['Pega até os canais', 'de outra galáxia!'] },
     { nome: 'ALFINETÃO', linhas: ['Fura tudo,', 'menos o seu estilo!'] },
   ];
+  // Capa do jornal: manchete de verdade (das que o Reader publica) ou uma inventada
+  const MANCHETES_FOX = ['Fox é eleito o mais punk da TV', 'Moicano bate recorde de altura', 'Antena do Fox pega 900 canais', 'Alienígena adota planta e ela cresce'];
+  function dobrar(texto, col, max) {
+    const linhas = [];
+    for (const p of texto.toUpperCase().split(' ')) {
+      const u = linhas.length - 1;
+      if (u >= 0 && linhas[u].length + 1 + p.length <= col) linhas[u] += ' ' + p; else linhas.push(p.slice(0, col));
+    }
+    if (linhas.length > max) { linhas.length = max; linhas[max - 1] = linhas[max - 1].slice(0, col - 3) + '...'; }
+    return linhas;
+  }
+  function capaDoJornal() {
+    const real = Noticias.umaManchete();
+    return dobrar(real && Math.random() < 0.75 ? real : MANCHETES_FOX[Math.random() * MANCHETES_FOX.length | 0], 10, 3);
+  }
+  // Café só de manhã e comida só no almoço; no seu horário, aparecem com o dobro da chance
+  const QUANDO = { cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco' };
   const PASSEIOS = {
+    *jornal() {
+      objeto = { tipo: 'jornal', linhas: capaDoJornal(), vira: -1 };
+      for (let k = 2 + (Math.random() * 2 | 0); k > 0; k--) {
+        yield* espera(entre(3, 5));
+        for (let i = 0; i < 8; i++) { objeto.vira = i; yield; }               // vira a página
+        objeto.vira = -1; objeto.linhas = capaDoJornal();
+      }
+      yield* espera(2);
+      objeto = null;
+    },
+    *celular() {
+      objeto = { tipo: 'celular', riso: 0, selfie: false, flash: 0 };
+      for (let i = seg(entre(6, 10)); i > 0; i--) {
+        if (Math.random() < 0.012 && n > objeto.riso + seg(3)) objeto.riso = n + seg(1.5);   // achou graça
+        yield;
+      }
+      if (Math.random() < 0.4 || (comDebug && qs.has('selfie'))) {
+        objeto.selfie = true; yield* espera(1.5);
+        objeto.flash = n + 3; yield* espera(1.5);
+        objeto.selfie = false;
+      }
+      yield* espera(1);
+      objeto = null;
+    },
+    *cafe() {
+      objeto = { tipo: 'cafe', gole: 0 };
+      for (let k = 0; k < 3; k++) {
+        yield* espera(entre(2, 3.5));
+        while (objeto.gole < 1) { objeto.gole = Math.min(1, objeto.gole + 0.15); yield; }
+        yield* espera(1.2);
+        while (objeto.gole > 0) { objeto.gole = Math.max(0, objeto.gole - 0.15); yield; }
+      }
+      falar('Ahh, um cafezinho!'); falaEm = n + seg(45);
+      yield* espera(1.5);
+      objeto = null;
+    },
+    *comida() {
+      const qual = Math.random() < 0.5 ? 'coxinha' : 'pastel';
+      objeto = { tipo: 'comida', qual, resto: 1, leva: 0, mastiga: 0, migalhas: [] };
+      for (let k = 0; k < 4; k++) {
+        yield* espera(entre(1.5, 2.5));
+        while (objeto.leva < 1) { objeto.leva = Math.min(1, objeto.leva + 0.2); yield; }
+        objeto.resto -= 0.25; objeto.mastiga = n + seg(1.6);
+        for (let i = 0; i < 4; i++) objeto.migalhas.push({ x: 46 + Math.random() * 8, y: 90, v: 1 + Math.random() });
+        yield* espera(0.4);
+        while (objeto.leva > 0) { objeto.leva = Math.max(0, objeto.leva - 0.2); yield; }
+      }
+      falar(qual === 'coxinha' ? 'Coxinha de bar. Patrimônio de SP!' : 'Pastel de feira. Melhor almoço!'); falaEm = n + seg(45);
+      yield* espera(2);
+      objeto = null;
+    },
+    *chiclete() {
+      objeto = { tipo: 'chiclete', r: 0, mancha: 0, susto: 0 };
+      for (let v = Math.random() < 0.5 ? 1 : 2; v > 0; v--) {
+        yield* espera(1);
+        while (objeto.r < 14) { objeto.r += 0.25; yield; }
+        yield* espera(0.4);
+        objeto.r = 0; objeto.mancha = n + seg(2.5); objeto.susto = n + seg(1);   // ploft
+        yield* espera(3);
+      }
+      objeto = null;
+    },
+    *alongar() {
+      objeto = { tipo: 'alongar', bocejo: false };
+      for (let i = 0; i < seg(4); i++) { vista.x = Math.round(Math.sin(i / 7) * 8); yield; }
+      vista.x = 0; objeto.bocejo = true; yield* espera(1.8);
+      objeto.bocejo = false; yield* espera(0.6);
+      objeto = null;
+    },
     *fantasma() {
       fantasma = true;
       for (let i = 0; i < seg(9); i++) { vista.x = Math.round(Math.sin(i / 16) * 30); vista.y = Math.round(Math.sin(i / 9) * 8) - 6; yield; }
@@ -1321,7 +1419,8 @@
     if (alerta || n < felizAte || n < passeioEm || dormindo() || foco) return;
     const teste = comDebug && qs.get('passeio');
     const raro = Math.random() < 0.03;
-    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro);
+    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro && (!QUANDO[k] || QUANDO[k]()));
+    nomes.push(...nomes.filter(k => QUANDO[k]));
     ultimoPasseio = PASSEIOS[teste] ? teste : nomes[Math.random() * nomes.length | 0];
     passeio = PASSEIOS[ultimoPasseio]();
   }
@@ -1455,6 +1554,70 @@
       P(x, y, 4, 24, '#6f7684'); P(x - 3, y - 6, 4, 8, '#b9c0cc'); P(x + 3, y - 6, 4, 8, '#b9c0cc'); P(x - 2, y, 8, 3, '#b9c0cc');
       P(x - 4, y + 16, 11, 9, '#4fae6a');
       if (bate) for (const [i, j] of [[8, -8], [11, -2], [7, 4], [13, -11]]) P(x + i, y + j, 2, 2, '#f0d040');
+    } else desenharDiaADia(objeto, P, x0, y0);
+  }
+  function desenharDiaADia(o, P, x0, y0) {
+    const mao = paleta.pele, sombra = paleta.peleSombra;
+    if (o.tipo === 'jornal') {
+      const jx = x0 + 14, jy = y0 + 76, jl = 68, ja = 56, meio = jx + jl / 2;
+      P(jx, jy, jl, ja, '#cfcabb'); P(meio, jy, 1, ja, '#a8a294');
+      Sprites.texto(tc, 'GAZETA FOX', jx + 4, jy + 1, '#23212e', 1);
+      P(jx + 2, jy + 12, jl - 4, 1, '#23212e');
+      o.linhas.forEach((l, i) => Sprites.texto(tc, l, jx + 4, jy + 13 + i * 10, '#8a1c2a', 1));
+      for (let y = jy + 46; y < jy + ja - 2; y += 3) { P(jx + 4, y, 26, 1, '#9a9488'); P(jx + 38, y, 26, 1, '#9a9488'); }
+      if (o.vira >= 0) {                              // folha virando da direita para a esquerda
+        const f = o.vira < 4 ? 1 - o.vira / 4 : (o.vira - 4) / 4, l = Math.round(jl / 2 * f);
+        P(o.vira < 4 ? meio : meio - l, jy - 2, l, ja + 2, '#bdb8a8');
+      }
+      P(jx - 4, jy + 18, 6, 10, mao); P(jx + jl - 2, jy + 18, 6, 10, mao);
+    } else if (o.tipo === 'celular') {
+      const [px, py] = o.selfie ? [x0 + 78, y0 + 50] : [x0 + 42, y0 + 104];
+      if (o.selfie) {                                                           // braço erguido, do ombro até o celular
+        for (let j = 0; j < 48; j++) P(x0 + 70 + j * 0.25, y0 + 116 - j, 7, 1, j % 12 === 0 ? paleta.jaquetaSombra : paleta.jaquetaLuz);
+        P(px + 1, py + 13, 10, 7, mao);
+      }
+      else { tc.globalAlpha = 0.12; P(x0 + 28, y0 + 60, 40, 36, '#5ad0ff'); tc.globalAlpha = 1; }   // luz da tela no rosto
+      P(px - 1, py - 1, 14, 19, '#07040c'); P(px, py, 12, 17, '#2a2438');
+      if (o.selfie) {
+        P(px + 2, py + 2, 3, 3, '#56606e');                                       // câmera de trás
+        if (n < o.flash) { P(px + 1, py - 3, 5, 11, '#f4f0e0'); P(px - 2, py + 1, 11, 5, '#f4f0e0'); tc.globalAlpha = 0.12; P(0, 0, TV.l, TV.a, '#ffffff'); tc.globalAlpha = 1; }
+      } else {
+        P(px + 1, py + 2, 10, 12, '#2a6a8a');
+        for (let k = 0; k < 4; k++) { const yy = py + 3 + (k * 4 + Math.floor(n / 3)) % 12; if (yy < py + 13) P(px + 2, yy, 8 - (k % 3) * 2, 2, '#8fd0dc'); }
+        P(px + 3 + (n % 8 < 4 ? 0 : 4), py + 12, 3, 4, mao);                      // polegar digitando
+      }
+      P(px - 4, py + 6, 5, 10, mao); P(px + 11, py + 6, 5, 10, mao);
+    } else if (o.tipo === 'cafe') {
+      const t = o.gole, mx = Math.round(x0 + 62 - 12 * t), my = Math.round(y0 + 108 - 24 * t);
+      if (t < 0.1) for (let k = 0; k < 3; k++) for (let s = 0; s < 6; s++) {       // fumaça
+        tc.globalAlpha = 0.7 - s * 0.1;
+        P(mx + 2 + k * 4 + Math.sin(s / 2 + n / 4 + k) * 1.5, my - 3 - s * 2, 1, 2, '#9aa2ae');
+      }
+      tc.globalAlpha = 1;
+      P(mx, my, 12, 12, '#c0283a'); P(mx, my, 12, 2, '#e05060'); P(mx + 1, my + 1, 10, 1, '#3a1a10');
+      P(mx + 12, my + 3, 3, 1, '#c0283a'); P(mx + 14, my + 3, 1, 6, '#c0283a'); P(mx + 12, my + 8, 3, 1, '#c0283a');   // asa
+      P(mx - 3, my + 4, 6, 8, mao);
+    } else if (o.tipo === 'comida') {
+      const t = o.leva, cx = Math.round(x0 + 60 - 14 * t), cy = Math.round(y0 + 104 - 18 * t);
+      if (o.qual === 'coxinha') {
+        const linhas = [2, 4, 6, 8, 10, 10, 10, 8], come = Math.round((1 - o.resto) * linhas.length);
+        linhas.forEach((l, j) => { if (j >= come) P(cx - l / 2, cy + j * 2, l, 2, j === come && o.resto < 1 ? '#f0d090' : j < 3 ? '#e0a040' : '#c8862a'); });
+      } else {
+        const l = Math.round(20 * o.resto);                                       // meia-lua que encurta a cada mordida
+        for (let j = 0; j < 9; j++) { const w = Math.max(1, Math.round(Math.sqrt(1 - ((j - 9) / 9.5) ** 2) * l)); P(cx - (w >> 1), cy + j, w, 1, j < 3 ? '#e8c070' : '#d8a850'); }
+        for (let i = 0; i < l - 1; i += 3) P(cx - (l >> 1) + i, cy + 8, 2, 1, '#b88a3a');              // borda apertada
+      }
+      P(cx - 6, cy + 10, 7, 7, mao);
+      o.migalhas = o.migalhas.filter(m => { m.y += m.v; m.v += 0.3; P(x0 + m.x, y0 + m.y, 2, 2, '#d8a850'); return m.y < 132; });
+    } else if (o.tipo === 'chiclete') {
+      const cx = x0 + 48, cy = y0 + 86;
+      if (o.r > 0) {
+        const r = Math.round(o.r + Math.sin(n / 3) * 0.6);
+        bola(cx, cy + Math.round(r / 3), r + 1, r + 1, '#c04a8a'); bola(cx, cy + Math.round(r / 3), r, r, '#ff7fca');
+        P(cx - Math.round(r / 2), cy - Math.round(r / 3), 2, 2, '#ffd0ec');
+      }
+      if (n < o.mancha) for (const [i, j, l, a] of [[-14, -6, 6, 3], [-8, -2, 4, 4], [4, -4, 8, 3], [10, 2, 5, 4], [-4, 4, 10, 3], [-18, 2, 4, 3], [16, -2, 4, 3], [0, 8, 5, 2]])
+        P(cx + i, cy + j, l, a, '#ff7fca');
     }
   }
   function bola(cx, cy, rx, ry, cor) {

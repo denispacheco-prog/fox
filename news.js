@@ -74,6 +74,12 @@ const Noticias = (() => {
     const fonte = limpar(String(i.source || '').split(/ [—-] | \(/)[0]);
     return { tema: i.category, texto: encurtar(limpar(i.title), 110) + (fonte ? ' Fonte: ' + encurtar(fonte, 24) : '') };
   }
+  // Uma manchete qualquer do dia, para a capa do jornal (não conta como vista)
+  function umaManchete() {
+    const op = itens.filter(i => temas.includes(i.category) && Date.now() - Date.parse(i.date) < 24 * HORA);
+    const i = op[Math.random() * op.length | 0];
+    return i ? limpar(i.title) : null;
+  }
   return {
     iniciar() {
       verificar();
@@ -81,7 +87,7 @@ const Noticias = (() => {
       document.addEventListener('visibilitychange', verificar);
       window.addEventListener('online', () => { proxima = 0; verificar(); });
     },
-    proximaManchete, feriado, amanha,
+    proximaManchete, umaManchete, feriado, amanha,
     temas: () => [...new Set([...itens.map(i => i.category), ...temas])],
     escolhidos: () => temas,
     escolher(l) { temas = l; gravar('temas', l); },
