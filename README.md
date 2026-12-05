@@ -17,6 +17,9 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 - **Dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções).
 - **Deslizar para o lado:** troca de canal (visual). Volta ao automático no dia seguinte.
 - **Segurar o dedo:** painel de lembretes e horários.
+- **Botão de cima da TV:** liga ou desliga o modo trabalho (traço verde aceso). Segue a
+  rotina de dias úteis, mostra o bloco da agenda no letreiro, desliga os plantões de
+  notícia e se desliga sozinho às 15h30.
 
 Notícias: manchetes do [Reader](https://denispacheco-prog.github.io/reader/). Feriados: [BrasilAPI](https://brasilapi.com.br/).
 

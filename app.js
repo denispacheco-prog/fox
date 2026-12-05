@@ -297,6 +297,7 @@
     else if (o.tipo === 'guarda') { pose.dx = 2; pose.dy = -2; }
     else if (o.tipo === 'aviao' && o.voo >= 0) { const [x, y] = rotaDoAviao(o.voo); pose.dx = x < 70 ? -3 : x > 100 ? 3 : 0; pose.dy = y < 50 ? -2 : 0; }
     else if (o.tipo === 'parafuso') { pose.dx = 3; pose.dy = 3; }
+    else if (o.tipo === 'livro') { pose.dx = [-2, 0, 2][Math.floor(n / 10) % 3]; pose.dy = 3; }
   }
   const rotaDoAviao = t => [96 - 200 * t, 70 - 50 * Math.sin(t * Math.PI) + Math.sin(t * 14) * 4];
 
@@ -1047,6 +1048,70 @@
     felizAte = alerta.ate;
   }
 
+  // ---------- Modo trabalho: botão da TV; segue a rotina de dias úteis de 2027 ----------
+  // Liga com um toque no botão de cima da TV e desliga sozinho às 15h30. No modo trabalho,
+  // o letreiro mostra o bloco da agenda, cada bloco é anunciado ao começar, não há
+  // plantão de notícia nem eventos raros, e o Fox fala e passeia menos.
+  const FIM_TRABALHO = 930;
+  const AGENDA = [
+    { de: 400, nome: 'CHEGADA', texto: 'Bom dia de trabalho! O expediente começa às 6h50.' },
+    { de: 410, nome: 'TRABALHO', texto: 'Revisar o Monitor USP.', tarefas: { 1: 'Segunda: agendar a newsletter do USP News.' } },
+    { de: 450, nome: 'NEWSLETTER', texto: 'Newsletters e Disco da Semana.', passeio: 'fone' },
+    { de: 540, nome: 'USP NEWS', texto: 'Revisar, diagramar e postar o texto.', tarefas: { 2: 'Terça: selecionar matérias para tradução.' } },
+    { de: 580, nome: 'CIDADE', texto: 'Momento Cidade e Pautas em Áudio.' },
+    { de: 650, nome: 'PAUSA', texto: '' },
+    { de: 670, nome: 'ALMOÇO', texto: 'Almoço e séries. Bom apetite!', passeio: 'comida' },
+    { de: 690, nome: 'LEITURA', texto: 'Leitura ao ar livre.', passeio: 'livro' },
+    { de: 720, nome: 'PAUSA', texto: '' },
+    { de: 730, nome: 'JORNAL', texto: 'Jornal e Jornal da USP.', passeio: 'jornal' },
+    { de: 750, nome: 'REUNIÃO', texto: 'Reunião de trabalho.' },
+    { de: 800, nome: 'PAUSA', texto: '' },
+    { de: 810, nome: 'LEITURA', texto: 'Poesia e não-ficção.', passeio: 'livro' },
+    { de: 830, nome: 'PAUSA', texto: '' },
+    { de: 840, nome: 'LANCHE', texto: 'Banana e castanhas. Último café do dia!', passeio: 'lanche' },
+    { de: 850, nome: 'BIBLIOTECA', texto: 'Especial Bibliotecas e pendências.' },
+  ];
+  let trabalhoDia = comDebug ? (qs.has('trabalho') ? Clima.dia() : '') : (Clima.ler('trabalho') || '');
+  let anunciado = '';                              // bloco já anunciado: dia + minuto de início
+  const emTrabalho = () => trabalhoDia === Clima.dia() && Clima.minutos() < FIM_TRABALHO;
+  function blocoAtual() {
+    if (!emTrabalho()) return null;
+    const m = Clima.minutos();
+    let b = null;
+    for (const x of AGENDA) if (m >= x.de) b = x;
+    return b;
+  }
+  const fimDoBloco = b => (AGENDA[AGENDA.indexOf(b) + 1] || { de: FIM_TRABALHO }).de;
+  function textoDoBloco(b) {
+    const dia = new Date(Clima.dia() + 'T12:00:00Z').getUTCDay();
+    return [b.texto, (b.tarefas || {})[dia]].filter(Boolean).join(' ');
+  }
+  function gravarTrabalho() { if (!comDebug) Clima.gravar('trabalho', trabalhoDia); }
+  function alternarTrabalho() {
+    cancelarPasseio();
+    if (emTrabalho()) { trabalhoDia = ''; falar('Modo trabalho desligado.'); }
+    else if (Clima.minutos() >= FIM_TRABALHO) falar('O expediente já acabou. Descansa!');
+    else { trabalhoDia = Clima.dia(); anunciado = ''; falar('Modo trabalho ligado. Bom trabalho!'); }
+    falaEm = n + seg(20);
+    gravarTrabalho();
+  }
+  // Anuncia o bloco que começou (ou o atual, logo depois de ligar) e encerra o expediente
+  function avisoDoTrabalho() {
+    if (trabalhoDia === Clima.dia() && Clima.minutos() >= FIM_TRABALHO) {
+      trabalhoDia = ''; gravarTrabalho();
+      iniciarAlerta('Fim do expediente! Bom descanso.', 'festa', ['FIM DO', 'EXPEDIENTE']);
+      felizAte = alerta.ate;
+      return true;
+    }
+    const b = blocoAtual();
+    if (!b || anunciado === Clima.dia() + b.de) return false;
+    const recente = anunciado === '' || Clima.minutos() - b.de < 10;
+    anunciado = Clima.dia() + b.de;
+    if (!b.texto || !recente) return false;
+    iniciarAlerta(textoDoBloco(b), 'programa', ['AGORA', b.nome]);
+    return true;
+  }
+
   // ---------- Programação do dia: uma vez por dia, dentro da janela de horário ----------
   const NOMES = { sol: 'sol', nublado: 'nublado', garoa: 'garoa', chuva: 'chuva', tempestade: 'tempestade' };
   function resumoCurto() {
@@ -1122,6 +1187,7 @@
       return;
     }
     if (foco) return;                              // no foco, só a bateria fala
+    if (avisoDoTrabalho()) return;
     if (comDebug) {                                // no modo de teste, só o que for pedido
       if (testeFeito) return;
       testeFeito = true;
@@ -1137,8 +1203,8 @@
     const p = proximoPrograma();
     if (p) return iniciarAlerta(p.texto(), p.acao, p.titulo);
     const l = proximoLembrete();
-    if (l) return iniciarAlerta(LEMBRETES[l][1], l, null);
-    if (!config.noticias || silencio() || madrugada()) return;
+    if (l) return iniciarAlerta(l === 'levantar' && emTrabalho() ? 'Hora de levantar! Água, banheiro ou escada.' : LEMBRETES[l][1], l, null);
+    if (!config.noticias || silencio() || madrugada() || emTrabalho()) return;   // no trabalho, sem plantão
     const noticia = Noticias.proximaManchete();
     if (noticia) iniciarAlerta(noticia.texto, 'noticia', ['NOTÍCIA', noticia.tema]);
   }
@@ -1174,14 +1240,16 @@
   }
   function desenharLetreiro(c) {
     if (!alerta) {
-      if (n >= falaEm && !dormindo() && !foco) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? 45 : 12); }
+      if (n >= falaEm && !dormindo() && !foco) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? (emTrabalho() ? 90 : 45) : 12); }
       if (n - fala.ini > seg(30)) fala.linhas = [];   // descansa a tela
     }
     const temp = c.tipo ? Math.round(c.temp) + '°' : '--°', b = Bateria.estado();
     const visiveis = Math.min(fala.total, Math.floor((n - fala.ini) * 1.5));
     const pagina = alerta ? (n - alerta.ini < alerta.vinheta ? -1 : Math.floor((n - alerta.ini - alerta.vinheta) / PAGINA) % alerta.paginas.length) : 0;
     const restam = foco && !alerta && !fala.linhas.length ? Math.max(1, Math.ceil((foco.fim - Date.now()) / 60000)) : 0;
-    const marca = [restam, alerta ? 'A' + alerta.ini + '/' + pagina : '', fala.ini, fala.linhas.length, visiveis, temp, b ? b.nivel + '' + b.carregando : ''].join('|');
+    const bloco = !alerta && !restam && !fala.linhas.length ? blocoAtual() : null;
+    const falta = bloco ? Math.max(1, fimDoBloco(bloco) - Clima.minutos()) : 0;
+    const marca = [restam, bloco ? bloco.nome + falta : '', alerta ? 'A' + alerta.ini + '/' + pagina : '', fala.ini, fala.linhas.length, visiveis, temp, b ? b.nivel + '' + b.carregando : ''].join('|');
     if (marca === marcaLetreiro) return;
     marcaLetreiro = marca;
     lc.clearRect(0, 0, LET.l, LET.a);
@@ -1193,6 +1261,10 @@
     if (restam) {
       Sprites.texto(lc, 'FOCO', 0, 0, '#6fd08a', 2);
       Sprites.texto(lc, restam + ' MIN', 0, 20, COR_FALA, 2);
+    }
+    if (bloco) {                                     // agenda do modo trabalho
+      Sprites.texto(lc, bloco.nome, 0, 0, '#f0b040', 2);
+      Sprites.texto(lc, falta >= 60 ? Math.floor(falta / 60) + 'H' + String(falta % 60).padStart(2, '0') : falta + ' MIN', 0, 20, COR_FALA, 2);
     }
     let resta = visiveis;
     fala.linhas.forEach((l, i) => {
@@ -1243,13 +1315,29 @@
     return dobrar(real && Math.random() < 0.75 ? real : MANCHETES_FOX[Math.random() * MANCHETES_FOX.length | 0], 10, 3);
   }
   // Café só de manhã e comida só no almoço; no seu horário, aparecem com o dobro da chance
+  // Quatro mordidas, com migalhas e boca mastigando (almoço ou lanche)
+  const COMENTARIO = { coxinha: 'Coxinha de bar. Patrimônio de SP!', pastel: 'Pastel de feira. Melhor almoço!', banana: 'Banana e castanhas. Energia!' };
+  function* comer(qual) {
+    objeto = { tipo: 'comida', qual, resto: 1, leva: 0, mastiga: 0, migalhas: [] };
+    for (let k = 0; k < 4; k++) {
+      yield* espera(entre(1.5, 2.5));
+      while (objeto.leva < 1) { objeto.leva = Math.min(1, objeto.leva + 0.2); yield; }
+      objeto.resto -= 0.25; objeto.mastiga = n + seg(1.6);
+      for (let i = 0; i < 4; i++) objeto.migalhas.push({ x: 46 + Math.random() * 8, y: 90, v: 1 + Math.random() });
+      yield* espera(0.4);
+      while (objeto.leva > 0) { objeto.leva = Math.max(0, objeto.leva - 0.2); yield; }
+    }
+    falar(COMENTARIO[qual]); falaEm = n + seg(45);
+    yield* espera(2);
+    objeto = null;
+  }
   // Guarda-chuva só com chuva lá fora; flutuar, aviãozinho e parafuso só com a roupa certa;
   // a pipoca nunca é sorteada: começa sozinha quando os monstros aparecem.
   const QUANDO = {
     cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco',
     guarda: () => ['garoa', 'chuva', 'tempestade'].includes(Clima.agora().tipo),
     flutuar: () => pose.roupa.includes('a'), aviao: () => pose.roupa.includes('p'), parafuso: () => pose.roupa.includes('k'),
-    pipoca: () => false,
+    pipoca: () => false, lanche: () => false,       // o lanche só vem pela agenda do trabalho
   };
   const PASSEIOS = {
     *fone() {
@@ -1342,19 +1430,16 @@
       yield* espera(1.5);
       objeto = null;
     },
-    *comida() {
-      const qual = Math.random() < 0.5 ? 'coxinha' : 'pastel';
-      objeto = { tipo: 'comida', qual, resto: 1, leva: 0, mastiga: 0, migalhas: [] };
-      for (let k = 0; k < 4; k++) {
-        yield* espera(entre(1.5, 2.5));
-        while (objeto.leva < 1) { objeto.leva = Math.min(1, objeto.leva + 0.2); yield; }
-        objeto.resto -= 0.25; objeto.mastiga = n + seg(1.6);
-        for (let i = 0; i < 4; i++) objeto.migalhas.push({ x: 46 + Math.random() * 8, y: 90, v: 1 + Math.random() });
-        yield* espera(0.4);
-        while (objeto.leva > 0) { objeto.leva = Math.max(0, objeto.leva - 0.2); yield; }
+    *comida() { yield* comer(Math.random() < 0.5 ? 'coxinha' : 'pastel'); },
+    *lanche() { yield* comer('banana'); },
+    *livro() {
+      objeto = { tipo: 'livro', vira: -1, capa: ['#2a5a8a', '#8a2a3a', '#2a6a4a'][Math.random() * 3 | 0] };
+      for (let k = 2 + (Math.random() * 2 | 0); k > 0; k--) {
+        yield* espera(entre(4, 6));
+        for (let i = 0; i < 6; i++) { objeto.vira = i; yield; }
+        objeto.vira = -1;
       }
-      falar(qual === 'coxinha' ? 'Coxinha de bar. Patrimônio de SP!' : 'Pastel de feira. Melhor almoço!'); falaEm = n + seg(45);
-      yield* espera(2);
+      yield* espera(1.5);
       objeto = null;
     },
     *chiclete() {
@@ -1480,17 +1565,18 @@
   function cancelarPasseio() {
     passeio = null; mini = null; objeto = null; anuncio = null; visita = null; pretoBranco = false; fantasma = false; pose.costas = 0;
     Object.assign(vista, { x: 0, y: 0, zoom: 1, larg: 1 });
-    passeioEm = n + seg(humor() === 'animado' ? entre(10, 20) : entre(20, 45));
+    passeioEm = n + seg((humor() === 'animado' ? entre(10, 20) : entre(20, 45)) * (emTrabalho() ? 1.5 : 1));
   }
   function passear() {
     if (dormindo() && passeio) cancelarPasseio();
     if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
     if (alerta || n < felizAte || n < passeioEm || dormindo() || foco) return;
     const teste = comDebug && qs.get('passeio');
-    const raro = Math.random() < 0.03;
+    const raro = !emTrabalho() && Math.random() < 0.03;          // no trabalho, nada de eventos raros
     const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro && (!QUANDO[k] || QUANDO[k]()));
     nomes.push(...nomes.filter(k => QUANDO[k]));
-    ultimoPasseio = PASSEIOS[teste] ? teste : nomes[Math.random() * nomes.length | 0];
+    const doBloco = (blocoAtual() || {}).passeio;                 // metade das vezes, a ação do bloco da agenda
+    ultimoPasseio = PASSEIOS[teste] ? teste : doBloco && Math.random() < 0.5 ? doBloco : nomes[Math.random() * nomes.length | 0];
     passeio = PASSEIOS[ultimoPasseio]();
   }
 
@@ -1668,7 +1754,11 @@
       P(mx - 3, my + 4, 6, 8, mao);
     } else if (o.tipo === 'comida') {
       const t = o.leva, cx = Math.round(x0 + 60 - 14 * t), cy = Math.round(y0 + 104 - 18 * t);
-      if (o.qual === 'coxinha') {
+      if (o.qual === 'banana') {                                                  // banana curva que encurta a cada mordida
+        const l = Math.round(16 * o.resto);
+        for (let s = 0; s < l; s++) { const yy = cy + Math.round(((s - 8) / 8) ** 2 * 5); P(cx - 8 + s, yy, 1, 4, s === 0 ? '#6a4a1a' : s % 5 ? '#f0d040' : '#d8b830'); P(cx - 8 + s, yy + 3, 1, 1, '#b8901c'); }
+        if (o.resto < 1) P(cx - 9 + l, cy + Math.round(((l - 9) / 8) ** 2 * 5), 1, 3, '#f4ecd0');
+      } else if (o.qual === 'coxinha') {
         const linhas = [2, 4, 6, 8, 10, 10, 10, 8], come = Math.round((1 - o.resto) * linhas.length);
         linhas.forEach((l, j) => { if (j >= come) P(cx - l / 2, cy + j * 2, l, 2, j === come && o.resto < 1 ? '#f0d090' : j < 3 ? '#e0a040' : '#c8862a'); });
       } else {
@@ -1687,6 +1777,16 @@
       }
       if (n < o.mancha) for (const [i, j, l, a] of [[-14, -6, 6, 3], [-8, -2, 4, 4], [4, -4, 8, 3], [10, 2, 5, 4], [-4, 4, 10, 3], [-18, 2, 4, 3], [16, -2, 4, 3], [0, 8, 5, 2]])
         P(cx + i, cy + j, l, a, '#ff7fca');
+    } else if (o.tipo === 'livro') {
+      const bx = x0 + 26, by = y0 + 98;
+      P(bx - 2, by - 1, 48, 26, o.capa);
+      P(bx, by, 21, 23, '#e8e4d4'); P(bx + 23, by, 21, 23, '#e8e4d4'); P(bx + 21, by, 2, 23, '#bdb8a8');
+      for (let y = by + 3; y < by + 21; y += 3) { P(bx + 3, y, 15, 1, '#9a9488'); P(bx + 26, y, 15, 1, '#9a9488'); }
+      if (o.vira >= 0) {                                                       // página virando
+        const f = o.vira < 3 ? 1 - o.vira / 3 : (o.vira - 3) / 3, l = Math.round(21 * f);
+        P(o.vira < 3 ? bx + 23 : bx + 21 - l, by - 1, l, 24, '#d8d4c4');
+      }
+      P(bx - 5, by + 8, 6, 9, mao); P(bx + 43, by + 8, 6, 9, mao);
     } else if (o.tipo === 'fone') {
       for (let j = 0; j < 16; j++) { P(x0 + 13 + j, y0 + 57 - j, 3, 2, '#23212e'); P(x0 + 80 - j, y0 + 57 - j, 3, 2, '#23212e'); }   // arco, some atrás do moicano
       for (const cx of [x0 + 14, x0 + 82]) { P(cx - 5, y0 + 57, 10, 15, '#23212e'); P(cx - 3, y0 + 59, 6, 11, '#c0283a'); P(cx - 2, y0 + 60, 2, 3, '#e05060'); }
@@ -1898,6 +1998,10 @@
     ctx.translate(dx, dy);
     ctx.drawImage(cenario, 0, 0);
     desenharRelogio();
+    if (emTrabalho()) {                              // botão do modo trabalho aceso
+      ctx.fillStyle = '#0a1412'; ctx.fillRect(129, 297, 10, 10);
+      ctx.fillStyle = LED; ctx.fillRect(133, 298, 2, 6);
+    }
     ctx.drawImage(janela, JAN.x, JAN.y);
     if (alerta) { ctx.fillStyle = '#000'; ctx.fillRect(129, 330, 1, 44); }   // o alerta usa a largura toda
     ctx.drawImage(letreiro, LET.x, LET.y);
@@ -1983,7 +2087,8 @@
     const r = tela.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * ALT, x = (e.clientX - r.left) / r.width * LARG;
     acordadoAte = n + seg(30);
     registrarToque();
-    if (alerta) { alerta = null; falaEm = n + seg(3); }      // tocar fecha o aviso
+    if (x >= 122 && x < 146 && y >= 290 && y < 316) alternarTrabalho();   // botão de cima da TV
+    else if (alerta) { alerta = null; falaEm = n + seg(3); }      // tocar fecha o aviso
     else if (x >= TV.x && x < TV.x + TV.l && y >= TV.y && y < TV.y + TV.a) {
       const agora = performance.now();
       if (agora - toqueEm < 400) { toqueEm = 0; alternarFoco(); }
