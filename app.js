@@ -291,7 +291,14 @@
     else if (o.tipo === 'comida') { pose.dy = 2; if (n < o.mastiga) pose.boca = Math.floor(n / 3) % 2; }
     else if (o.tipo === 'chiclete') { if (n < o.susto) { pose.susto = 1; pose.abertura = 1; } else pose.dy = 1; }
     else if (o.tipo === 'alongar') { pose.bracos = 1; if (o.bocejo) { pose.boca = 2; pose.abertura = 0; } }
+    else if (o.tipo === 'fone') { if (n % 24 < 12) pose.abertura = 0.5; if (Math.floor(n / 48) % 3 === 0) pose.boca = [1, 2, 1, 0][Math.floor(n / 4) % 4]; }
+    else if (o.tipo === 'videogame') { pose.dx = Math.floor(n / 6) % 2 ? 1 : -1; pose.dy = 0; }
+    else if (o.tipo === 'pipoca') { pose.dx = 0; pose.dy = -3; if (n < o.mastiga) pose.boca = Math.floor(n / 3) % 2; }
+    else if (o.tipo === 'guarda') { pose.dx = 2; pose.dy = -2; }
+    else if (o.tipo === 'aviao' && o.voo >= 0) { const [x, y] = rotaDoAviao(o.voo); pose.dx = x < 70 ? -3 : x > 100 ? 3 : 0; pose.dy = y < 50 ? -2 : 0; }
+    else if (o.tipo === 'parafuso') { pose.dx = 3; pose.dy = 3; }
   }
+  const rotaDoAviao = t => [96 - 200 * t, 70 - 50 * Math.sin(t * Math.PI) + Math.sin(t * 14) * 4];
 
   // ---------- Janela: o tempo lá fora ----------
   const JAN = { x: 5, y: 17, l: 170, a: 90 };
@@ -679,6 +686,7 @@
       b.passos = roteiroDaBriga(b);
       briga = b;
       falar('Monstros na cidade! Que programa!'); falaEm = n + seg(45);
+      if (!passeio) { passeio = PASSEIOS.pipoca(); ultimoPasseio = 'pipoca'; }   // assiste de pipoca na mão
     }
     if (briga && briga.passos.next().done) { briga = null; brigaEm = n + seg(comDebug ? 15 : entre(900, 2400)); }
     if (!briga) for (const p of PREDIOS) p.dano = Math.max(0, p.dano - 0.004);
@@ -1235,8 +1243,69 @@
     return dobrar(real && Math.random() < 0.75 ? real : MANCHETES_FOX[Math.random() * MANCHETES_FOX.length | 0], 10, 3);
   }
   // Café só de manhã e comida só no almoço; no seu horário, aparecem com o dobro da chance
-  const QUANDO = { cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco' };
+  // Guarda-chuva só com chuva lá fora; flutuar, aviãozinho e parafuso só com a roupa certa;
+  // a pipoca nunca é sorteada: começa sozinha quando os monstros aparecem.
+  const QUANDO = {
+    cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco',
+    guarda: () => ['garoa', 'chuva', 'tempestade'].includes(Clima.agora().tipo),
+    flutuar: () => pose.roupa.includes('a'), aviao: () => pose.roupa.includes('p'), parafuso: () => pose.roupa.includes('k'),
+    pipoca: () => false,
+  };
   const PASSEIOS = {
+    *fone() {
+      objeto = { tipo: 'fone', ini: n };
+      for (let i = seg(entre(8, 12)); i > 0; i--) { vista.y = Math.floor(n / 4) % 2 * 2; yield; }   // cabeça no ritmo
+      vista.y = 0;
+      objeto = null;
+    },
+    *videogame() {
+      objeto = { tipo: 'videogame', aperta: 0 };
+      for (let i = seg(entre(7, 10)); i > 0; i--) { if (Math.random() < 0.25) objeto.aperta = Math.random() * 4 | 0; yield; }
+      if (Math.random() < 0.5) { felizAte = n + seg(2); falar('Zerei! Recorde do Fox!'); } else falar('Game over. Mais uma?');
+      falaEm = n + seg(45);
+      yield* espera(2);
+      objeto = null;
+    },
+    *pipoca() {
+      objeto = { tipo: 'pipoca', mao: 0, mastiga: 0 };
+      while (briga) {
+        yield* espera(entre(1.5, 3));
+        for (let i = 0; i <= 5; i++) { objeto.mao = i / 5; yield; }
+        objeto.mastiga = n + seg(1.2);
+        for (let i = 5; i >= 0; i--) { objeto.mao = i / 5; yield; }
+      }
+      objeto = null;
+    },
+    *guarda() {
+      objeto = { tipo: 'guarda', abre: 0 };
+      while (objeto.abre < 1) { objeto.abre = Math.min(1, objeto.abre + 0.1); yield; }
+      falar('Chove lá fora. Aqui dentro, por garantia.'); falaEm = n + seg(45);
+      yield* espera(entre(7, 10));
+      while (objeto.abre > 0) { objeto.abre = Math.max(0, objeto.abre - 0.1); yield; }
+      objeto = null;
+    },
+    *flutuar() {
+      falar('Gravidade zero! Uhuu!'); falaEm = n + seg(45);
+      for (let i = 0; i < seg(9); i++) { vista.y = Math.round(Math.sin(i / 10) * 10) - 6; vista.x = Math.round(Math.sin(i / 23) * 14); yield; }
+      yield* ir(0, 0, 2);
+    },
+    *aviao() {
+      objeto = { tipo: 'aviao', voo: -1 };          // -1: ainda na mão
+      yield* espera(1.5);
+      objeto.voo = 0;
+      while (objeto.voo < 1) { objeto.voo += 0.012; yield; }
+      objeto = null;
+    },
+    *parafuso() {
+      objeto = { tipo: 'parafuso', gira: 0, brilho: 0 };
+      yield* ir(-26, 0, 2);
+      for (let i = seg(4); i > 0; i--) { objeto.gira++; yield; }
+      objeto.brilho = n + seg(1);
+      yield* espera(1.5);
+      falar('Parafuso apertado. TV nova!'); falaEm = n + seg(45);
+      objeto = null;
+      yield* ir(0, 0, 2);
+    },
     *jornal() {
       objeto = { tipo: 'jornal', linhas: capaDoJornal(), vira: -1 };
       for (let k = 2 + (Math.random() * 2 | 0); k > 0; k--) {
@@ -1618,6 +1687,56 @@
       }
       if (n < o.mancha) for (const [i, j, l, a] of [[-14, -6, 6, 3], [-8, -2, 4, 4], [4, -4, 8, 3], [10, 2, 5, 4], [-4, 4, 10, 3], [-18, 2, 4, 3], [16, -2, 4, 3], [0, 8, 5, 2]])
         P(cx + i, cy + j, l, a, '#ff7fca');
+    } else if (o.tipo === 'fone') {
+      for (let j = 0; j < 16; j++) { P(x0 + 13 + j, y0 + 57 - j, 3, 2, '#23212e'); P(x0 + 80 - j, y0 + 57 - j, 3, 2, '#23212e'); }   // arco, some atrás do moicano
+      for (const cx of [x0 + 14, x0 + 82]) { P(cx - 5, y0 + 57, 10, 15, '#23212e'); P(cx - 3, y0 + 59, 6, 11, '#c0283a'); P(cx - 2, y0 + 60, 2, 3, '#e05060'); }
+      for (let k = 0; k < 3; k++) {                  // notas no ar, sem som
+        const f = ((n - o.ini) / 30 + k / 3) % 1, nx = (k % 2 ? 120 : 10) + Math.sin(f * 9) * 4, ny = 90 - f * 70, cor = ['#ff7fca', '#f0d040', '#5ad0ff'][k];
+        P(nx, ny, 4, 3, cor); P(nx + 3, ny - 7, 1, 8, cor); P(nx + 3, ny - 7, 4, 2, cor);
+      }
+    } else if (o.tipo === 'videogame') {
+      tc.globalAlpha = 0.1; P(x0 + 26, y0 + 50, 44, 46, ['#5ad0ff', '#ff7fca', '#f0d040'][Math.floor(n / 3) % 3]); tc.globalAlpha = 1;
+      const gx = x0 + 30, gy = y0 + 104;
+      P(gx - 1, gy - 1, 38, 12, '#07040c'); P(gx, gy, 36, 10, '#4a4858'); P(gx - 2, gy + 6, 10, 9, '#4a4858'); P(gx + 28, gy + 6, 10, 9, '#4a4858');
+      P(gx + 4, gy + 4, 7, 2, '#14121c'); P(gx + 6, gy + 2, 3, 6, '#14121c');                    // direcional
+      [['#c03a3a', 26, 4], ['#f0d040', 30, 2], ['#5ad0ff', 30, 6], ['#4fae6a', 34, 4]].forEach(([cor, i, j], k) =>
+        P(gx + i - 1, gy + j - 1, 3, 3, k === o.aperta && n % 4 < 2 ? '#f4f0e0' : cor));
+      P(gx - 4, gy + 8, 8, 8, mao); P(gx + 32, gy + 8, 8, 8, mao);
+    } else if (o.tipo === 'pipoca') {
+      const bx = x0 + 60, by = y0 + 106;
+      for (let j = 0; j < 20; j++) { const r = Math.round(j / 5); for (let i = r; i < 16 - r; i++) P(bx + i, by + j, 1, 1, Math.floor((i - r) / 3) % 2 ? '#e8e4dc' : '#c0283a'); }
+      for (const [i, j] of [[1, -2], [4, -4], [7, -3], [10, -4], [13, -2], [3, -1], [9, -1], [6, -6]]) { P(bx + i, by + j, 3, 3, '#f4ecd0'); P(bx + i + 1, by + j + 1, 1, 1, '#e0c070'); }
+      const t = o.mao, hx = Math.round(bx + 4 - 16 * t), hy = Math.round(by - 2 - 18 * t);
+      P(hx, hy, 6, 6, mao); if (t > 0 && t < 1) P(hx + 1, hy - 2, 3, 3, '#f4ecd0');
+      P(bx - 3, by + 8, 5, 8, mao);
+    } else if (o.tipo === 'guarda') {
+      const cx = x0 + 74, cy = y0 + 8, r = Math.round(40 * o.abre), H = Math.max(2, Math.round(20 * o.abre));
+      for (let j = 0; j <= H; j++) {
+        const w = Math.round(r * Math.sqrt(1 - ((H - j) / H) ** 2));
+        for (let i = -w; i < w; i += 2) P(cx + i, cy + j, 2, 1, j < 3 ? '#14121c' : Math.floor((i + 64) / 10) % 2 ? '#23212e' : '#c0283a');
+      }
+      for (let i = -r; i < r; i += 8) P(cx + i + 2, cy + H + 1, 4, 1, '#14121c');                 // pontas das varetas
+      P(cx, cy - 4, 1, 4, '#6f7684');
+      P(cx, cy + H, 1, 96 - H, '#6f7684'); P(cx - 3, cy + 96, 4, 1, '#6f7684'); P(cx - 3, cy + 94, 1, 2, '#6f7684');
+      P(cx - 3, cy + 82, 7, 8, mao);
+      if (o.abre === 1) for (let k = 0; k < 5; k++) {                                         // pingos batendo
+        const x = cx - 30 + k * 14, y = cy - 14 + (n * 3 + k * 7) % 14;
+        P(x, y, 1, 3, '#7fa9cc');
+        if ((n * 3 + k * 7) % 14 > 11) { P(x - 2, cy - 1, 1, 1, '#7fa9cc'); P(x + 2, cy - 1, 1, 1, '#7fa9cc'); }
+      }
+    } else if (o.tipo === 'aviao') {
+      const [ax, ay] = o.voo < 0 ? [x0 + 72, y0 + 86] : rotaDoAviao(o.voo);
+      ['......W', '....WWW', '..WWWWW', 'WWWWWWW', '...GGW.', '.....G.'].forEach((l, j) => {
+        for (let i = 0; i < l.length; i++) if (l[i] !== '.') P(ax + i, ay + j, 1, 1, l[i] === 'W' ? '#e8e4c8' : '#9a9488');
+      });
+      if (o.voo < 0) P(x0 + 74, y0 + 92, 7, 7, mao);
+    } else if (o.tipo === 'parafuso') {
+      const sx = 140, sy = 118, k = Math.floor(o.gira / 3) % 4;
+      bola(sx, sy, 3, 3, '#56606e'); bola(sx, sy, 2, 2, '#9aa2ae');
+      const [[a, b], [c2, d]] = [[[-2, 0], [2, 0]], [[-1, -1], [1, 1]], [[0, -2], [0, 2]], [[-1, 1], [1, -1]]][k];
+      for (let s = 0; s <= 4; s++) P(sx + a + (c2 - a) * s / 4, sy + b + (d - b) * s / 4, 1, 1, '#23212e');   // fenda girando
+      if (!o.brilho) { P(sx - 16, sy - 1, 13, 2, '#b9c0cc'); P(sx - 28, sy - 3, 12, 6, '#e0b020'); P(sx - 32, sy - 4, 6, 8, mao); }
+      if (n < o.brilho) for (const [i, j] of [[0, -6], [0, 5], [-6, 0], [5, 0], [4, -4]]) P(sx + i, sy + j, 2, 2, '#f0d040');
     }
   }
   function bola(cx, cy, rx, ry, cor) {
