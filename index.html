@@ -11,7 +11,7 @@
 </head>
 <body>
 <div id="palco"><canvas id="tela" width="180" height="390" role="img" aria-label="Fox dentro de uma TV de tubo"></canvas></div>
-<form id="painel" hidden>
+<form id="painel" class="caixa" hidden>
   <h1>Fox</h1>
   <label>Silêncio das <input type="time" name="ini" required></label>
   <label>até <input type="time" name="fim" required></label>
@@ -23,6 +23,14 @@
   <label><input type="checkbox" name="noticias"> Notícias (1 por hora)</label>
   <details><summary>Assuntos das notícias</summary><section id="temas"></section></details>
   <div><button type="button" id="fechar">Cancelar</button><button type="submit">Salvar</button></div>
+</form>
+<form id="tarefas" class="caixa" hidden autocomplete="off">
+  <h1>Tarefas de hoje</h1>
+  <p>Até três. Marque quando terminar.</p>
+  <label class="tarefa"><input type="checkbox" name="f0" aria-label="Feita"><input type="text" name="t0" maxlength="40" placeholder="Tarefa 1" enterkeyhint="next"></label>
+  <label class="tarefa"><input type="checkbox" name="f1" aria-label="Feita"><input type="text" name="t1" maxlength="40" placeholder="Tarefa 2" enterkeyhint="next"></label>
+  <label class="tarefa"><input type="checkbox" name="f2" aria-label="Feita"><input type="text" name="t2" maxlength="40" placeholder="Tarefa 3" enterkeyhint="done"></label>
+  <div><button type="button" id="fecharTarefas">Cancelar</button><button type="submit">Salvar</button></div>
 </form>
 <pre id="debug" hidden></pre>
 <script src="sprites.js"></script>

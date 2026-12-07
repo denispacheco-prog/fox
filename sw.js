@@ -1,6 +1,6 @@
 'use strict';
 // Mudar a versão a cada publicação.
-const CACHE = 'fox-v21';
+const CACHE = 'fox-v22';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'sprites.js', 'weather.js', 'news.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -13,8 +13,20 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 
 ## Gestos
 
-- **Tocar no Fox:** resumo do momento. Durante um aviso, o toque fecha o aviso.
-- **Dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções).
+- **Tocar no Fox:** resumo do momento. Durante um aviso, o toque fecha o aviso; durante
+  um lembrete (água, olhos, levantar), marca como feito e o Fox conta quantos foram no dia.
+- **Dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções). O
+  Fox trabalha junto num notebook; depois de cada foco vem uma pausa de 5 minutos (15 a
+  cada quatro focos), e dois toques na pausa começam o próximo foco.
+- **Botão de baixo da TV:** menu "O que vamos fazer?": trabalhar, estudar, comer,
+  descansar, jogar, ver vídeo, vou sair e tarefas do dia (até três; o que ficou de
+  ontem já aparece). O Fox entra no clima e mostra a atividade no letreiro; escolher a
+  mesma de novo encerra. Em "vou sair", a tela escurece até você voltar.
+- **Duas batidinhas na mesa:** o Fox acena. Uma pancada forte assusta; tirar o celular
+  do lugar também. Só usa o acelerômetro (nada de câmera ou microfone). Para calibrar,
+  abra com `?debug` e veja a força em "sensor"; `&limiar=` muda a sensibilidade.
+- **Sozinho:** depois de 2 horas sem toque nem batidinha, de dia, o Fox cochila; quando
+  você volta, ele comemora.
 - **Deslizar para o lado:** troca de canal (visual). Volta ao automático no dia seguinte.
 - **Segurar o dedo:** painel de lembretes e horários.
 - **Botão de cima da TV:** liga ou desliga o modo trabalho (traço verde aceso). Segue a
