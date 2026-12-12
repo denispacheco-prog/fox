@@ -27,3 +27,4 @@ html, body { background: #000; overflow: hidden; overscroll-behavior: none; touc
 .caixa .tarefa input[type=checkbox] { flex: none; width: 26px; height: 26px; }
 .caixa .tarefa input[type=text] { flex: 1; min-width: 0; }
 .caixa .tarefa input:checked + input { text-decoration: line-through; color: #6fd08a; }
+.caixa .link { display: block; padding: 10px 0; color: #3fb6c8; }

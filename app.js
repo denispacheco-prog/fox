@@ -593,15 +593,22 @@
       '..VVVVVV............', 'VVVVVVVVV..SS.......', '.VVVVVVVTTSSSS......', '..VVTTTTTTTSS..TTTS.', 'YYTTTTTTTTTTTTTTT...', 'YYTT..TTTT..........'] },
   };
   const CORES_V = { H: '#8a929e', W: '#b9c0cc', G: '#6f7684', k: '#2a3a52', R: '#b03a4a', Y: '#d9a53a', B: '#7a5230', C: '#5f9fb0', c: '#8fd0dc', P: '#4fae6a', V: '#7a3fb0', T: '#2f8f7a', S: '#a8744a' };
-  let voador = null, voadorEm = seg(comDebug ? 4 : 40);
+  let voador = null, voadorEm = seg(comDebug ? 4 : 40), heliFalouEm = 0;
   function cuidarDoVoador(c, R) {
     if (!voador && n >= voadorEm && !dormindo() && !foco) {
       const ruim = ['chuva', 'tempestade'].includes(c.tipo);      // com chuva forte, só disco e herói
       const nomes = Object.keys(VOADORES).filter(k => !ruim || k === 'disco' || k === 'heroi');
       const pedido = comDebug && qs.get('voador');
-      const nome = VOADORES[pedido] ? pedido : bairro === 'farialima' && Math.random() < 0.6 ? 'helicoptero' : nomes[Math.random() * nomes.length | 0];
+      // Helicóptero de verdade por perto (ADS-B, via Cidade): ele aparece na janela
+      const real = !ruim && !pedido && Cidade.heliPerto();
+      const nome = VOADORES[pedido] ? pedido : real && Math.random() < 0.7 ? 'helicoptero'
+        : bairro === 'farialima' && Math.random() < 0.6 ? 'helicoptero' : nomes[Math.random() * nomes.length | 0];
       const t = VOADORES[nome], dir = Math.random() < 0.5 ? 1 : -1, l = t.des[0].length;
       voador = { nome, dir, l, x: dir > 0 ? -l - 20 : JAN.l + 20, y: Math.round(entre(...t.y)), ini: n, pausa: 0 };
+      if (nome === 'helicoptero' && real && !alerta && Date.now() - heliFalouEm > 10 * 60000) {
+        const texto = `Esse é de verdade: ${real.nome}${real.alt ? ` a ${real.alt} m` : ''}!`;
+        if (cabe(quebrar(texto))) { heliFalouEm = Date.now(); falar(texto); falaEm = n + seg(45); }
+      }
     }
     if (!voador) return;
     const t = VOADORES[voador.nome], idade = n - voador.ini;
@@ -888,6 +895,11 @@
     if (c.velho && Math.random() < 0.5) return `Sem sinal novo. Clima das ${c.hora}.`;
     const pessoal = falaPessoal();
     if (pessoal && pessoal !== ultimaFala) return pessoal;
+    // A cidade ao vivo (metrô e céu, as mesmas fontes do Monitor SP), de vez em quando
+    if (Math.random() < 0.12 || (comDebug && qs.has('cidade'))) {
+      const cid = Cidade.fala();
+      if (cid && cid !== ultimaFala && cabe(quebrar(cid))) return cid;
+    }
     // Mistura: clima 40%, horário 20%, roupa 15%, bairro 15%, dia da semana ou curiosidade 10%
     const sorte = Math.random();
     let op = sorte < 0.4 ? null
@@ -1037,7 +1049,7 @@
   const acao = () => alerta ? alerta.acao : '';
 
   // ---------- Configuração (painel do toque longo) ----------
-  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30', noticias: true, feriados: true };
+  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30', noticias: true, feriados: true, metro: true };
   let config = { ...PADRAO, ...Clima.ler('config') };
   for (const k of ['ini', 'fim', 'dormir']) if (!/^\d\d:\d\d$/.test(config[k])) config[k] = PADRAO[k];
   const emMin = h => { const [x, y] = h.split(':').map(Number); return x * 60 + y; };
@@ -1323,6 +1335,7 @@
       const p = PROGRAMAS[qs.get('programa')], l = LEMBRETES[qs.get('lembrete')];
       if (p) iniciarAlerta(p.texto(), p.acao, p.titulo);
       else if (l) { iniciarAlerta(l[1], qs.get('lembrete'), null); alerta.lembrete = qs.get('lembrete'); }
+      else if (qs.has('metro')) { const m = Cidade.proximoAviso(true); iniciarAlerta(m.texto, 'noticia', m.titulo); }
       else if (qs.has('noticia')) {
         const m = Noticias.proximaManchete(true);
         if (m) iniciarAlerta(m.texto, 'noticia', ['NOTÍCIA', m.tema]); else testeFeito = false;
@@ -1337,7 +1350,10 @@
       alerta.lembrete = l;
       return;
     }
-    if (!config.noticias || silencio() || madrugada() || emTrabalho() || quieta()) return;   // no trabalho e no descanso, sem plantão
+    if (silencio() || madrugada() || emTrabalho() || quieta()) return;   // no trabalho e no descanso, sem plantão
+    const metro = config.metro && Cidade.proximoAviso();   // linha de metrô ou trem que entrou em problema
+    if (metro) return iniciarAlerta(metro.texto, 'noticia', metro.titulo);
+    if (!config.noticias) return;
     const noticia = Noticias.proximaManchete();
     if (noticia) iniciarAlerta(noticia.texto, 'noticia', ['NOTÍCIA', noticia.tema]);
   }
@@ -1349,7 +1365,9 @@
     if (c.tipo) {
       linhas.push(resumoCurto().trim());
       linhas.push(c.velho ? `Clima das ${c.hora}.` : `Sensação ${Math.round(c.sens)}°.`);
-      if (Number.isFinite(c.umid)) linhas.push(`Umidade ${Math.round(c.umid)}%.`);
+      const metro = Cidade.resumo();
+      if (metro) linhas.push(metro);
+      else if (Number.isFinite(c.umid)) linhas.push(`Umidade ${Math.round(c.umid)}%.`);
     } else linhas.push('Ainda sem clima.');
     if (b) linhas.push(`Bateria ${b.nivel}%.`);
     fala = { linhas, ini: n, total: linhas.join('').length };
@@ -2407,7 +2425,7 @@
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
 
-  Clima.iniciar(); Noticias.iniciar(); quadro(); ligar(); manterAcesa();
+  Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar(); quadro(); ligar(); manterAcesa();
 
   // ---------- Service worker: o aparelho fica 24h ligado, então procura versão nova de hora em hora ----------
   if ('serviceWorker' in navigator) {

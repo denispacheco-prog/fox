@@ -35,5 +35,11 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 
 Notícias: manchetes do [Reader](https://denispacheco-prog.github.io/reader/). Feriados: [BrasilAPI](https://brasilapi.com.br/).
 
+Cidade ao vivo, das mesmas fontes do [Monitor SP](https://denispacheco-prog.github.io/monitor-sp/):
+situação das linhas do Metrô (1–5, 15, 17) e da CPTM (10), com plantão quando uma linha
+entra em problema (desligável no painel, "Avisos do metrô"), e helicópteros reais por
+perto (ADS-B do [adsb.lol](https://adsb.lol/)), que aparecem na janela. Testes:
+`?debug&metro=17` (plantão), `?debug&heli` (helicóptero de verdade), `?debug&cidade` (fala da cidade).
+
 Dados do clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). A localização fica
 no aparelho e vai, arredondada (cerca de 1 km), só para o Open-Meteo.
