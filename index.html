@@ -22,6 +22,12 @@
   <label><input type="checkbox" name="feriados"> Feriados</label>
   <label><input type="checkbox" name="noticias"> Notícias (1 por hora)</label>
   <label><input type="checkbox" name="metro"> Avisos do metrô</label>
+  <label><input type="checkbox" name="onibus"> Ônibus chegando</label>
+  <details><summary>Horários do ônibus</summary>
+    <label>Ida <input type="time" name="idaIni" required> às <input type="time" name="idaFim" required></label>
+    <label>Volta <input type="time" name="voltaIni" required> às <input type="time" name="voltaFim" required></label>
+    <label>Avisar <input type="number" name="onibusMin" min="2" max="30" required> min antes</label>
+    <p id="onibusSituacao"></p></details>
   <details><summary>Assuntos das notícias</summary><section id="temas"></section></details>
   <a class="link" href="../monitor-sp/" target="_blank" rel="noopener">Abrir o Monitor SP ↗</a>
   <div><button type="button" id="fechar">Cancelar</button><button type="submit">Salvar</button></div>
@@ -39,6 +45,7 @@
 <script src="weather.js"></script>
 <script src="news.js"></script>
 <script src="cidade.js"></script>
+<script src="onibus.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

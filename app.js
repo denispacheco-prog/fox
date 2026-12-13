@@ -895,6 +895,9 @@
     if (c.velho && Math.random() < 0.5) return `Sem sinal novo. Clima das ${c.hora}.`;
     const pessoal = falaPessoal();
     if (pessoal && pessoal !== ultimaFala) return pessoal;
+    // Ônibus a caminho (só nas janelas de ida e volta)
+    const bus = Math.random() < 0.4 && Onibus.fala();
+    if (bus && bus !== ultimaFala && cabe(quebrar(bus))) return bus;
     // A cidade ao vivo (metrô e céu, as mesmas fontes do Monitor SP), de vez em quando
     if (Math.random() < 0.12 || (comDebug && qs.has('cidade'))) {
       const cid = Cidade.fala();
@@ -1049,9 +1052,10 @@
   const acao = () => alerta ? alerta.acao : '';
 
   // ---------- Configuração (painel do toque longo) ----------
-  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30', noticias: true, feriados: true, metro: true };
+  const PADRAO = { ini: '22:00', fim: '07:00', levantar: true, agua: true, olhos: true, dormirOn: true, dormir: '21:30', noticias: true, feriados: true, metro: true,
+    onibus: true, idaIni: '05:20', idaFim: '06:20', voltaIni: '15:20', voltaFim: '16:30', onibusMin: '10' };
   let config = { ...PADRAO, ...Clima.ler('config') };
-  for (const k of ['ini', 'fim', 'dormir']) if (!/^\d\d:\d\d$/.test(config[k])) config[k] = PADRAO[k];
+  for (const k of ['ini', 'fim', 'dormir', 'idaIni', 'idaFim', 'voltaIni', 'voltaFim']) if (!/^\d\d:\d\d$/.test(config[k])) config[k] = PADRAO[k];
   const emMin = h => { const [x, y] = h.split(':').map(Number); return x * 60 + y; };
   function silencio() {
     const m = Clima.minutos(), i = emMin(config.ini), f = emMin(config.fim);
@@ -1328,6 +1332,9 @@
       return;
     }
     if (foco || saiu() || menu) return;            // no foco e com você fora, só a bateria fala
+    // Ônibus chegando: só nas janelas que você escolheu; por isso vale até no silêncio e no trabalho
+    const bus = Onibus.proximoAviso();
+    if (bus) return iniciarAlerta(bus.texto, 'noticia', bus.titulo);
     if (avisoDoTrabalho()) return;
     if (comDebug) {                                // no modo de teste, só o que for pedido
       if (testeFeito) return;
@@ -1365,7 +1372,7 @@
     if (c.tipo) {
       linhas.push(resumoCurto().trim());
       linhas.push(c.velho ? `Clima das ${c.hora}.` : `Sensação ${Math.round(c.sens)}°.`);
-      const metro = Cidade.resumo();
+      const metro = Onibus.resumo() || Cidade.resumo();
       if (metro) linhas.push(metro);
       else if (Number.isFinite(c.umid)) linhas.push(`Umidade ${Math.round(c.umid)}%.`);
     } else linhas.push('Ainda sem clima.');
@@ -2368,6 +2375,7 @@
       cx.type = 'checkbox'; cx.value = t; cx.checked = Noticias.escolhidos().includes(t);
       l.append(cx, ' ' + t); lista.append(l);
     }
+    document.getElementById('onibusSituacao').textContent = Onibus.situacao();
     painel.hidden = false;
   }
   palco.addEventListener('pointerdown', e => {
@@ -2425,7 +2433,7 @@
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
 
-  Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar(); quadro(); ligar(); manterAcesa();
+  Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar(); Onibus.iniciar(() => config); quadro(); ligar(); manterAcesa();
 
   // ---------- Service worker: o aparelho fica 24h ligado, então procura versão nova de hora em hora ----------
   if ('serviceWorker' in navigator) {

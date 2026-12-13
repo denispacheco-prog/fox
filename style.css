@@ -19,7 +19,7 @@ html, body { background: #000; overflow: hidden; overscroll-behavior: none; touc
 .caixa p { color: #7c84a8; font-size: 14px; }
 .caixa label { display: block; padding: 10px 0; }
 .caixa input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; }
-.caixa input[type=time], .caixa input[type=text], .caixa button { font: inherit; background: #161220; color: inherit; border: 1px solid #4a4060; padding: 8px; }
+.caixa input[type=time], .caixa input[type=text], .caixa input[type=number], .caixa button { font: inherit; background: #161220; color: inherit; border: 1px solid #4a4060; padding: 8px; }
 .caixa div { display: flex; justify-content: space-between; margin-top: 12px; }
 .caixa button { min-width: 110px; min-height: 44px; }
 .caixa summary { padding: 10px 0; color: #3fb6c8; }

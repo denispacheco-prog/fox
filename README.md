@@ -41,5 +41,10 @@ entra em problema (desligável no painel, "Avisos do metrô"), e helicópteros r
 perto (ADS-B do [adsb.lol](https://adsb.lol/)), que aparecem na janela. Testes:
 `?debug&metro=17` (plantão), `?debug&heli` (helicóptero de verdade), `?debug&cidade` (fala da cidade).
 
+Ônibus chegando: com os pontos escolhidos na aba Ônibus do Monitor SP (no mesmo
+navegador), o Fox avisa quando um ônibus está perto, de segunda a sexta, nas janelas de
+ida e volta do painel. Nessas janelas o aviso vale até no silêncio e no modo trabalho.
+Previsão da SPTrans (Olho Vivo). Teste: `?debug&onibus`.
+
 Dados do clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). A localização fica
 no aparelho e vai, arredondada (cerca de 1 km), só para o Open-Meteo.
