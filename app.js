@@ -62,14 +62,55 @@
 
   const CONS = { y: 314, botao: { x: 96, y: 341 }, menu: { x: 128, y: 330, l: 42, a: 16 } };
   const [cenario, cc] = novaTela(LARG + 8, 84);  // com sobra em volta, porque a cena anda até 2 pixels
-  (function desenharConsole() {
-    cc.translate(4, -CONS.y);
-    const ret = (x, y, l, a, cor) => { cc.fillStyle = cor; cc.fillRect(x, y, l, a); };
-    ret(-4, 314, 188, 84, '#1b1728'); ret(-4, 314, 188, 1, '#05040a'); ret(-4, 315, 188, 2, '#3f3758'); ret(-4, 317, 188, 1, '#2a2440');
-    for (const x of [5, 173]) { ret(x, 321, 3, 3, '#0b0912'); ret(x, 322, 3, 1, '#4a4060'); }     // parafusos
-    ret(11, 327, 58, 18, '#3a3450'); ret(12, 328, 56, 16, '#020504');                             // visor do relógio
-    for (let i = 0; i < 6; i++) ret(141 + i * 5, 354, 2, 10, '#0b0912');                          // alto-falante
-  })();
+  // Plástico transparente, como nos consoles do começo dos anos 2000: primeiro as peças
+  // de dentro, depois a cor do casco por cima e, no fim, os brilhos.
+  const CASCOS = {                                 // [cor do plástico, opacidade, borda clara, brilho, nome]
+    roxo: ['100,40,190', 0.54, '#8a5ad0', '190,150,255', 'ROXO'], turquesa: ['0,120,140', 0.5, '#3aa6b4', '150,240,250', 'TURQUESA'],
+    rosa: ['205,30,120', 0.62, '#d05a9c', '255,170,215', 'ROSA'],
+  };
+  function desenharConsole(nome) {
+    const [tom, opaco, borda, luz] = CASCOS[nome] || CASCOS.roxo;
+    cc.setTransform(1, 0, 0, 1, 4, -CONS.y);
+    const R = (x, y, l, a, cor) => { cc.fillStyle = cor; cc.fillRect(x, y, l, a); };
+    const trilha = (cor, ...ps) => {               // só trechos retos
+      for (let k = 1; k < ps.length; k++) { const [x0, y0] = ps[k - 1], [x1, y1] = ps[k]; R(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) + 1, Math.abs(y1 - y0) + 1, cor); }
+    };
+    const chip = (x, y, l, a, t) => {
+      for (let k = 2; k < l - 1; k += 3) { R(x + k, y - 2, 1, a + 4, '#b9c0cc'); }
+      R(x, y, l, a, '#101018'); R(x, y, l, 1, '#34364a'); R(x + 2, y + 2, 1, 1, '#8a92a0');
+      if (t) Sprites.texto(cc, t, x + ((l - t.length * 6 + 1) >> 1), y, '#9aa2b4', 1);
+    };
+    R(-4, 314, 188, 84, '#0c0b14');
+    // Placa, com recortes e furos de solda
+    R(3, 321, 174, 74, '#1f7a4a'); R(3, 321, 174, 1, '#48b878'); R(74, 321, 44, 4, '#0c0b14');
+    const T = '#49b878';
+    trilha(T, [8, 349], [72, 349], [72, 372], [60, 372]); trilha(T, [8, 365], [66, 365], [66, 376], [60, 376]);
+    trilha(T, [6, 324], [6, 388], [20, 388]); trilha(T, [70, 324], [70, 345]);
+    trilha(T, [120, 324], [120, 366], [112, 366], [112, 374]); trilha(T, [123, 326], [123, 370], [116, 370], [116, 374]);
+    trilha(T, [126, 352], [174, 352], [174, 326], [126, 326]); trilha(T, [104, 378], [122, 378]); trilha(T, [104, 382], [122, 382]);
+    trilha(T, [152, 368], [152, 372], [172, 372], [172, 366]); trilha(T, [60, 380], [68, 380]);
+    for (const [x, y] of [[8, 349], [8, 365], [70, 324], [120, 324], [123, 326], [126, 352], [72, 360], [66, 370], [174, 340], [112, 366], [56, 324], [30, 324], [150, 324]]) { R(x - 1, y - 1, 3, 3, '#e0b040'); R(x, y, 1, 1, '#0c0b14'); }
+    chip(22, 370, 38, 13, 'FOX-85'); chip(68, 375, 36, 11, 'SP-011'); chip(122, 374, 24, 11, '');
+    // Cristal, capacitores e resistores
+    R(152, 376, 18, 7, '#b9c0cc'); R(152, 376, 18, 1, '#eef0f4'); R(152, 382, 18, 1, '#6f7684');
+    for (const [x, y, cor] of [[58, 353, '#2f7de0'], [9, 372, '#e0801c'], [14, 372, '#e0801c'], [148, 378, '#2f7de0']]) { R(x, y, 4, 8, cor); R(x, y, 4, 2, '#d8d4c8'); }
+    for (const [x, y] of [[78, 367], [106, 372], [56, 366]]) { R(x - 1, y + 1, 9, 1, '#b9c0cc'); R(x, y, 7, 3, '#d8b880'); R(x + 1, y, 1, 3, '#c0283a'); R(x + 3, y, 1, 3, '#23212e'); R(x + 5, y, 1, 3, '#e0801c'); }
+    // Fita do visor e ímã do alto-falante
+    for (let k = 0; k < 6; k++) R(28 + k * 4, 344, 3, 26, k % 2 ? '#c87a2a' : '#e09a40');
+    for (let y = -8; y <= 8; y++) { const l = Math.floor(Math.sqrt(70 - y * y)); R(154 - l, 359 + y, l * 2 + 1, 1, '#8a92a0'); }
+    for (let y = -5; y <= 5; y++) { const l = Math.floor(Math.sqrt(30 - y * y)); R(154 - l, 359 + y, l * 2 + 1, 1, '#34364a'); }
+    // O plástico: cor, luz entrando por cima e sombra embaixo
+    R(-4, 314, 188, 84, `rgba(${tom},${opaco})`); R(-4, 314, 188, 84, 'rgba(5,4,12,.24)');
+    for (let k = 0; k < 4; k++) R(-4, 317, 188, 10 - k * 2, `rgba(${luz},.06)`);
+    for (let k = 0; k < 4; k++) R(-4, 380 + k * 4, 188, 18 - k * 4, 'rgba(0,0,0,.12)');
+    for (const [x, l] of [[22, 12], [38, 4]]) for (let y = 0; y < 66; y++) R(x + 44 - (y >> 1), 318 + y, l, 1, `rgba(${luz},.09)`);   // reflexo na diagonal
+    R(-4, 314, 188, 1, '#05040a'); R(-4, 315, 188, 1, borda); R(-4, 316, 188, 1, `rgba(${luz},.35)`);
+    for (const x of [4, 171]) {                    // parafusos nos pinos do casco
+      R(x, 319, 5, 5, `rgba(${luz},.35)`); R(x + 1, 320, 3, 3, '#b9c0cc'); R(x + 1, 321, 3, 1, '#34364a');
+    }
+    R(10, 326, 60, 20, `rgba(${luz},.4)`); R(11, 327, 58, 18, '#14121c'); R(12, 328, 56, 16, '#020504');   // visor do relógio
+    for (let k = 0; k < 6; k++) R(141 + k * 5, 354, 2, 10, '#05040a');                                  // alto-falante
+  }
   // Caixa com os cantos cortados
   function caixa(g, x, y, l, a, fundo, borda) {
     g.fillStyle = borda; g.fillRect(x + 1, y, l - 2, a); g.fillRect(x, y + 1, l, a - 2);
@@ -1456,8 +1497,8 @@
     const [placa, ponto, tempo] = situacao();
     textoComSombra('FOX', 10, 17, '#e8e4c8', 2);
     ctx.fillStyle = '#4fae6a'; ctx.fillRect(46, 31, 3, 3);
-    const linha = n < nomeAte ? 'ROUPA: ' + CANAIS[visual.canal].nome : tempo || 'HUMOR: ' + (Bateria.fome() ? 'FAMINTO' : dormindo() ? 'COM SONO' : NOMES_HUMOR[humor()] || 'TRANQUILO');
-    textoComSombra(linha, 10, 37, n < nomeAte ? '#6fd08a' : '#8a93b8');
+    const linha = n < cascoNomeAte ? 'CONSOLE: ' + CASCOS[cascoAtual][4] : n < nomeAte ? 'ROUPA: ' + CANAIS[visual.canal].nome : tempo || 'HUMOR: ' + (Bateria.fome() ? 'FAMINTO' : dormindo() ? 'COM SONO' : NOMES_HUMOR[humor()] || 'TRANQUILO');
+    textoComSombra(linha, 10, 37, n < Math.max(nomeAte, cascoNomeAte) ? '#6fd08a' : '#8a93b8');
     const l = placa.length * 6 + 17;
     caixa(ctx, 171 - l, 19, l, 15, '#0b0912', '#3a3450');
     ctx.fillStyle = ponto; ctx.fillRect(176 - l, 25, 4, 4);
@@ -1472,7 +1513,8 @@
   let apertadoAte = 0;                             // o botão principal afunda quando é tocado
   function mostrarConsole() {
     const R = (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(x, y, l, a); };
-    const T = (t, x, y, cor) => Sprites.texto(ctx, t, x, y, cor, 1);
+    const T = (t, x, y, cor) => textoComSombra(t, x, y, cor);
+    cuidarDoCasco();
     ctx.drawImage(cenario, -4, CONS.y);
     desenharRelogio();
     const b = Bateria.estado();
@@ -1481,7 +1523,7 @@
       caixa(ctx, 12, 353, 12, 9, '#0b0912', '#56606e'); R(24, 356, 1, 3, '#56606e');
       R(14, 355, Math.max(1, Math.round(b.nivel / 100 * 8)), 5, cor);
       if (b.carregando) for (const [i, j, l] of [[6, 1, 2], [5, 2, 2], [4, 3, 2], [4, 4, 4], [6, 5, 2], [5, 6, 2], [4, 7, 2]]) R(12 + i, 353 + j, l, 1, '#e8e4c8');
-      T(b.nivel + '%', 29, 351, cor);
+      T(b.nivel + '%', 29, 351, b.nivel > 50 ? '#8af0b0' : b.nivel > 20 ? '#f0c060' : '#ff7a7a');
     }
     // Botão principal: começa ou para o foco
     const { x, y } = CONS.botao, f = n < apertadoAte ? 3 : 0;
@@ -1491,7 +1533,7 @@
     if (foco) R(x - 4, y - 7 + f, 9, 9, '#e8f4e4');
     else for (let i = 0; i < 9; i++) R(x - 4, y - 8 + f + i, 1 + Math.min(i, 8 - i) * 2, 1, '#ffe6f6');
     const nome = foco ? minutosDoFoco() + ' MIN' : 'FOCO';
-    T(nome, x - nome.length * 3, 359, foco ? '#6fd08a' : '#b9a8d0');
+    T(nome, x - nome.length * 3, 359, foco ? '#8af0b0' : '#f0e6ff');
     // Menu (afunda quando está aberto) e a luz do modo trabalho
     const m = CONS.menu, g = menu ? 2 : 0;
     caixa(ctx, m.x, m.y + 3, m.l, m.a, '#05040a', '#05040a'); caixa(ctx, m.x, m.y + g, m.l, m.a, '#2f2945', menu || atividade ? '#b8801c' : '#4a4060');
@@ -1876,6 +1918,28 @@
     if (brilho < 6) r = r.replace('v', 'v' + brilho);
     pose.roupa = r;
   }
+  // O casco do console também muda: um por dia, sorteado pela data e nunca igual ao de
+  // ontem. Deslizar o dedo no console escolhe outro, que vale até o fim do dia.
+  const NOMES_CASCO = Object.keys(CASCOS);
+  let casco = Clima.ler('casco'), cascoAtual = '', cascoNomeAte = 0;
+  if (!casco || !CASCOS[casco.nome]) casco = { nome: '', dia: '' };
+  function cascoDaVez() {
+    if (casco.nome && casco.dia === Clima.dia()) return casco.nome;
+    if (comDebug && CASCOS[qs.get('casco')]) return qs.get('casco');
+    return semRepetir(NOMES_CASCO, [], emDias(Clima.dia()));
+  }
+  function cuidarDoCasco() {
+    if (cascoAtual && n % QPS) return;             // confere uma vez por segundo
+    const nome = cascoDaVez();
+    if (nome !== cascoAtual) desenharConsole(cascoAtual = nome);
+  }
+  function trocarCasco(passo) {
+    const i = NOMES_CASCO.indexOf(cascoDaVez());
+    casco = { nome: NOMES_CASCO[(i + passo + NOMES_CASCO.length) % NOMES_CASCO.length], dia: Clima.dia() };
+    if (!comDebug) Clima.gravar('casco', casco);
+    desenharConsole(cascoAtual = casco.nome);
+    acordadoAte = n + seg(30); cascoNomeAte = n + seg(3); nomeAte = 0;
+  }
   function trocarCanal(passo) {
     if (alerta) return;
     visual = { canal: (visual.canal + passo + CANAIS.length) % CANAIS.length, dia: Clima.dia() };
@@ -1883,7 +1947,7 @@
     cancelarPasseio();
     vestidoEm = -1;
     acordadoAte = n + seg(30);
-    chiadoAte = n + 7; nomeAte = n + seg(3);
+    chiadoAte = n + 7; nomeAte = n + seg(3); cascoNomeAte = 0;
     glitch = { tipo: 'corte', ini: n, ate: n + 12 };
   }
 
@@ -2451,7 +2515,10 @@
   palco.addEventListener('pointerup', e => {
     if (!inicioToque || foiLongo) return;
     const dx = e.clientX - inicioToque[0], dy = e.clientY - inicioToque[1];
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; registrarToque(); trocarCanal(dx < 0 ? 1 : -1); }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; registrarToque();
+      const r = tela.getBoundingClientRect(), noConsole = (inicioToque[1] - r.top) / r.height * ALT >= CONS.y;
+      (noConsole ? trocarCasco : trocarCanal)(dx < 0 ? 1 : -1);
+    }
   });
   for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => { clearTimeout(segurando); Mexida.dedo(); });
   document.getElementById('fechar').addEventListener('click', () => { painel.hidden = true; });
