@@ -1,7 +1,7 @@
 # Fox
 
-Um ETzinho punk dos anos 80, em pixel art, que transmite de dentro de uma TV de
-tubo. Companheiro de mesa para um celular em pé, ligado na tomada.
+Um ETzinho punk dos anos 80, em pixel art, que mora num console portátil, com
+São Paulo ao fundo. Companheiro de mesa para um celular em pé, ligado na tomada.
 
 Feito em HTML, CSS e JavaScript puros, sem build.
 
@@ -11,26 +11,32 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 2. Menu ⋮ → **Adicionar à tela inicial** → **Instalar**.
 3. Abra o Fox pelo ícone e toque na tela uma vez.
 
+## Tela
+
+Em cima, o humor do Fox, o que ele está fazendo e a temperatura. Atrás dele, um bairro de
+São Paulo por hora, que desliza devagar. A fala aparece numa caixa e some sozinha. Embaixo,
+o console: relógio, bateria, botão de foco e MENU.
+
 ## Gestos
 
 - **Tocar no Fox:** resumo do momento. Durante um aviso, o toque fecha o aviso; durante
   um lembrete (água, olhos, levantar), marca como feito e o Fox conta quantos foram no dia.
-- **Dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções). O
+- **Botão redondo, ou dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções). O
   Fox trabalha junto num notebook; depois de cada foco vem uma pausa de 5 minutos (15 a
   cada quatro focos), e dois toques na pausa começam o próximo foco.
-- **Botão de baixo da TV:** menu "O que vamos fazer?": trabalhar, estudar, comer,
+- **MENU:** "O que vamos fazer?": trabalhar, estudar, comer,
   descansar, jogar, ver vídeo, vou sair e tarefas do dia (até três; o que ficou de
-  ontem já aparece). O Fox entra no clima e mostra a atividade no letreiro; escolher a
+  ontem já aparece). O Fox entra no clima e mostra a atividade no topo; escolher a
   mesma de novo encerra. Em "vou sair", a tela escurece até você voltar.
 - **Duas batidinhas na mesa:** o Fox acena. Uma pancada forte assusta; tirar o celular
   do lugar também. Só usa o acelerômetro (nada de câmera ou microfone). Para calibrar,
   abra com `?debug` e veja a força em "sensor"; `&limiar=` muda a sensibilidade.
 - **Sozinho:** depois de 2 horas sem toque nem batidinha, de dia, o Fox cochila; quando
   você volta, ele comemora.
-- **Deslizar para o lado:** troca de canal (visual). Volta ao automático no dia seguinte.
+- **Deslizar para o lado:** troca de roupa. Volta ao automático no dia seguinte.
 - **Segurar o dedo:** painel de lembretes e horários.
-- **Botão de cima da TV:** liga ou desliga o modo trabalho (traço verde aceso). Segue a
-  rotina de dias úteis, mostra o bloco da agenda no letreiro, desliga os plantões de
+- **Modo trabalho (no MENU):** liga ou desliga (luz verde do console acesa). Segue a
+  rotina de dias úteis, mostra o bloco da agenda no topo, desliga os plantões de
   notícia e se desliga sozinho às 15h30.
 
 Notícias: manchetes do [Reader](https://denispacheco-prog.github.io/reader/). Feriados: [BrasilAPI](https://brasilapi.com.br/).

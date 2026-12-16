@@ -244,7 +244,7 @@ const Sprites = (() => {
   function vestirAstronauta(m, deCostas) {
     semTachinhas(m);
     for (let y = 0; y < 96; y++) for (let x = 0; x < W; x++) {
-      const d = ((x - 48) / 45) ** 2 + ((y - 50) / 50) ** 2;
+      const d = ((x - 48) / 41) ** 2 + ((y - 50) / 49) ** 2;
       if (d > 1) continue;
       const c = m[y][x];
       if (d > 0.9) { if (!ANTENA.includes(c)) m[y][x] = 'vidroBorda'; continue; }
