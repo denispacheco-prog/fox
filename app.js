@@ -1046,6 +1046,7 @@
     const lista = tarefasDeHoje().itens, faltam = lista.filter(i => !i.feita);
     for (const i of faltam) if (cabe(quebrar('Na lista: ' + i.t))) op.push('Na lista: ' + i.t);
     if (lista.length && !faltam.length) op.push('Tarefas do dia: todas feitas!');
+    if (!emTrabalho() && Jogos.marca('palavra', Clima.ler('jogos') || {}, Clima.dia()) === 'NOVA') op.push('Já jogou a palavra do dia? Está no MENU.');
     if (!lista.length && Clima.minutos() < 720 && !emTrabalho()) op.push('Sem tarefas hoje? Anote pelo MENU.');
     return op.length ? op[Math.random() * op.length | 0] : null;
   }
@@ -1227,6 +1228,8 @@
     mini: (x, y, passo) => Sprites.mini(ctx, x, y, passo, paleta, pose.roupa),
     briga: b => { briga = b; poeira = []; if (b) vistaX = 40; else brigaEm = Math.max(brigaEm, n + seg(600)); },
     estourar: (...p) => estourar(...p), demolir: (...p) => demolir(...p), tremer: () => { tremor = n + 4; },
+    dia: () => Clima.dia(), minutos: () => Clima.minutos(),
+    forcada: () => comDebug && /^[a-zà-ú]{5}$/i.test(qs.get('palavra') || '') ? qs.get('palavra') : '',   // teste: ?debug&jogo=palavra&palavra=banco
     recordes: () => Clima.ler('jogos') || {},
     recorde: (nome, v) => { if (!comDebug) Clima.gravar('jogos', { ...(Clima.ler('jogos') || {}), [nome]: v }); },
   };
@@ -1548,6 +1551,7 @@
     const I = (i, j, l, a) => R(x + i, y - 3 + f + j, l, a, bt.apagado ? '#6a6484' : '#ffe6f6');
     if (bt && bt.desenho === 'bandeira') { I(-4, -6, 1, 12); I(-3, -6, 7, 2); I(-3, -4, 6, 2); I(-3, -2, 3, 1); I(-6, 6, 6, 1); }
     else if (bt && bt.desenho === 'pa') { I(-3, -7, 7, 1); I(0, -6, 1, 6); I(-3, 0, 7, 4); I(-2, 4, 5, 2); I(-1, 6, 3, 1); }
+    else if (bt && bt.desenho === 'ok') for (let d = 0; d < 12; d++) I(-6 + d, d < 4 ? d : 6 - d, 1, 3);
     else if (bt && bt.desenho === 'raio') { I(0, -7, 5, 3); I(-2, -4, 5, 3); I(-5, -1, 10, 3); I(-1, 2, 4, 3); I(-3, 5, 4, 2); }
     else if (foco) R(x - 4, y - 7 + f, 9, 9, '#e8f4e4');
     else for (let i = 0; i < 9; i++) R(x - 4, y - 8 + f + i, 1 + Math.min(i, 8 - i) * 2, 1, '#ffe6f6');
@@ -2221,6 +2225,8 @@
         const s = feitas.filter(t => t.feita).length + '/' + feitas.length;
         Sprites.texto(tc, s, TV.l - 8 - s.length * 6, y + 7, '#6fd08a', 1);
       }
+      const m = menu.jogos && Jogos.marca(id, Clima.ler('jogos') || {}, Clima.dia());
+      if (m) Sprites.texto(tc, m, TV.l - 8 - m.length * 6, y + 7, m === 'FEITA' ? '#6fd08a' : '#ff7fca', 1);
       if (id === 'jogos') for (let j = 0; j < 7; j++) P(TV.l - 14, y + 9 + j, 1 + Math.min(j, 6 - j), 1, '#ff7fca');
     });
   }

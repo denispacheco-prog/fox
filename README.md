@@ -26,12 +26,16 @@ o console: relógio, bateria, botão de foco e MENU.
   cada quatro focos), e dois toques na pausa começam o próximo foco.
 - **MENU:** modo trabalho, tarefas do dia (até três; o que ficou de ontem já aparece) e jogos.
 - **Jogos:** SAIR volta ao Fox. Na partida, só bateria e ônibus interrompem, e o jogo espera.
+  - **Palavra do dia:** cinco letras, seis tentativas, uma por dia. Os acentos entram sozinhos;
+    o botão redondo envia; segurar o apagar limpa a linha. Guarda a partida do dia, os acertos
+    e os dias seguidos. Palavras em `palavras.js`, com dicionário de
+    [fserb/pt-br](https://github.com/fserb/pt-br) (MIT).
   - **Campo minado:** 8 x 10, com 10 alfinetes. O botão redondo alterna entre cavar e
     marcar; segurar o dedo também marca. Tocar num número já completo abre os vizinhos.
   - **Duelo de monstros:** você é o besouro, o Fox é o polvo. Golpe vence raio, raio vence
     escudo, escudo vence golpe. A provocação dele às vezes entrega o golpe. Com duas vidas,
     o botão redondo libera a fúria, que dobra o próximo acerto.
-  - Testes: `?debug&jogo=minado` e `?debug&jogo=duelo`.
+  - Testes: `?debug&jogo=palavra&palavra=banco`, `?debug&jogo=minado` e `?debug&jogo=duelo`.
 - **Duas batidinhas na mesa:** o Fox acena. Uma pancada forte assusta; tirar o celular
   do lugar também. Só usa o acelerômetro (nada de câmera ou microfone). Para calibrar,
   abra com `?debug` e veja a força em "sensor"; `&limiar=` muda a sensibilidade.

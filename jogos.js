@@ -282,7 +282,152 @@ const Jogos = (() => {
     };
   }
 
-  const criadores = { minado, duelo };
-  return { LISTA: [['minado', 'CAMPO MINADO'], ['duelo', 'DUELO DE MONSTROS']], criar: (id, k) => criadores[id](k) };
+  // ---------- Palavra do dia: cinco letras, seis tentativas, uma por dia ----------
+  // Os acentos não contam no palpite e aparecem sozinhos. Verde: letra no lugar certo.
+  // Rosa, com um pontinho: existe, mas em outro lugar. O que foi feito no dia fica guardado.
+  const semAcento = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  let aceitas = null;                              // palpite sem acento -> com acento, montado no primeiro uso
+  function dicionario() {
+    if (!aceitas) { aceitas = new Map(); for (let i = 0; i < Palavras.ACEITAS.length; i += 5) { const w = Palavras.ACEITAS.slice(i, i + 5); aceitas.set(semAcento(w), w.toUpperCase()); } }
+    return aceitas;
+  }
+  // 2: lugar certo, 1: existe em outro lugar, 0: não tem (letra repetida só conta o que sobra)
+  function corrigir(palpite, certa) {
+    const r = [0, 0, 0, 0, 0], sobra = {};
+    for (let i = 0; i < 5; i++) if (palpite[i] === certa[i]) r[i] = 2; else sobra[certa[i]] = (sobra[certa[i]] || 0) + 1;
+    for (let i = 0; i < 5; i++) if (!r[i] && sobra[palpite[i]]) { r[i] = 1; sobra[palpite[i]]--; }
+    return r;
+  }
+  const diaDe = s => Math.round(Date.parse(s + 'T12:00:00Z') / 86400000);
+  function palavraDe(dia) {
+    const q = Palavras.DO_DIA.length, i = diaDe(dia) - diaDe(Palavras.INICIO);
+    return Palavras.DO_DIA[(i % q + q) % q].toUpperCase();
+  }
+  function palavra(k) {
+    const X = 45, Y = 128, L = 18, TY = 247, TL = 22, MAX = 6;
+    const TECLAS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<'];   // <: apagar
+    const CORES = ['#1c1828', '#e0369a', '#2a7a4a'], CLARAS = ['#2a2438', '#ff7fca', '#4fae6a'];   // rosa do moicano
+    const um = l => l[Math.floor(Math.random() * l.length)];
+    let dia, certa, alvo, palpites, notas, atual, fase, recado, recadoAte, viraEm, tecla = '', teclaAte = 0, t = 0, fimEm = -999, susto = 0, feliz = 0;
+    const guardado = () => ({ jogos: 0, vitorias: 0, seq: 0, melhor: 0, ganhou: 0, dia: '', p: [], ...(k.recordes().palavra || {}) });
+    const teclaX = (l, i) => l === 2 ? 10 + i * 18 : l === 1 ? 10 + i * 18 : 1 + i * 18;
+    let st;
+    function dizer(s, tempo = 60) { recado = s; recadoAte = t + tempo; }
+    function carregar() {
+      dia = k.dia(); certa = (k.forcada() || palavraDe(dia)).toUpperCase(); alvo = semAcento(certa);
+      st = guardado();
+      if (st.dia !== dia) { st.dia = dia; st.p = []; }
+      palpites = [...st.p]; notas = palpites.map(p => corrigir(p, alvo));
+      atual = ''; viraEm = -999; fase = palpites.includes(alvo) ? 'ganhou' : palpites.length >= MAX ? 'perdeu' : 'joga';
+      fimEm = -999; recadoAte = 0; recado = '';
+      if (fase === 'joga') dizer(palpites.length ? 'CONTINUANDO DE ONDE PAROU.' : 'QUAL É A PALAVRA DE HOJE?', 80);
+    }
+    const virando = () => t - viraEm < 18;           // as letras viram uma a uma
+    function enviar() {
+      if (atual.length < 5) return dizer('FALTAM LETRAS.');
+      if (palpites.includes(atual)) return dizer('ESSA VOCÊ JÁ TENTOU.');
+      if (!dicionario().has(atual) && atual !== alvo) { susto = t + 12; return dizer(um(['NÃO CONHEÇO ESSA PALAVRA.', 'ISSO É DO SEU PLANETA?'])); }
+      const nota = corrigir(atual, alvo), certas = nota.filter(v => v === 2).length, meias = nota.filter(v => v === 1).length;
+      palpites.push(atual); notas.push(nota); atual = ''; viraEm = t;
+      st.p = [...palpites];
+      if (certas === 5) {
+        fase = 'ganhou'; st.jogos++; st.vitorias++;
+        st.seq = st.ganhou === diaDe(dia) - 1 ? st.seq + 1 : 1;
+        st.ganhou = diaDe(dia); st.melhor = Math.max(st.melhor, st.seq);
+      } else if (palpites.length >= MAX) { fase = 'perdeu'; st.jogos++; st.seq = 0; }
+      if (fase !== 'joga') fimEm = t + 18;
+      else {
+        dizer(certas === 4 ? um(['FALTA UMA! SÓ UMA!', 'QUASE! ESTOU NERVOSO.']) : certas >= 2 ? um(['ESTÁ ESQUENTANDO!', 'BOM PALPITE!'])
+          : certas + meias >= 3 ? um(['AS LETRAS ESTÃO AÍ!', 'AGORA É SÓ ARRUMAR.']) : certas + meias ? um(['JÁ É ALGUMA COISA.', 'HUM... UMA PISTA.', 'VAMOS COM CALMA.'])
+          : um(['NADINHA. CORAGEM!', 'ERROU TUDO. COM ESTILO!']), 90);
+        if (certas >= 3) feliz = t + 42; else if (!certas && !meias) susto = t + 36;
+      }
+      k.recorde('palavra', st);
+    }
+    const seqAtual = () => st.ganhou >= diaDe(dia) - 1 ? st.seq : 0;
+    carregar();
+    return {
+      placa: 'PALAVRA',
+      estado: () => ({ fase, palpites, notas, atual, certa, recado, st }),
+      linha: () => fase === 'joga' ? `TENTATIVA ${palpites.length + 1} DE ${MAX}` : 'ATÉ AMANHÃ!',
+      botao: () => fase === 'joga' ? { nome: 'ENVIAR', desenho: 'ok', apagado: atual.length < 5 } : { nome: 'AMANHÃ', desenho: 'ok', apagado: true },
+      apertar() { if (fase === 'joga' && !virando()) enviar(); },
+      toque(x, y) {
+        if (fase !== 'joga' || y < TY - 2) return;   // dá para digitar enquanto as letras viram
+        const l = Math.max(0, Math.min(2, Math.floor((y - TY) / TL))), i = Math.floor((x - teclaX(l, 0)) / 18);
+        const c = l === 2 && i >= 7 ? '<' : TECLAS[l][i];
+        if (!c) return;
+        tecla = c; teclaAte = t + 3;
+        if (c === '<') atual = atual.slice(0, -1); else if (atual.length < 5) atual += c;
+      },
+      segurar(x, y) {                                // segurar o apagar limpa a linha
+        const antes = atual; this.toque(x, y);
+        if (tecla === '<' && antes !== atual) atual = '';
+      },
+      passo() { t++; if (t % 12 === 0 && fase !== 'joga' && k.dia() !== dia) carregar(); },
+      pose(p) {
+        p.costas = p.boca = p.susto = p.bracos = 0;
+        const acabou = fase !== 'joga' && t >= fimEm;
+        if (acabou && fase === 'ganhou') { p.boca = t - fimEm < 48 ? [1, 2, 3, 2][Math.floor(t / 2) % 4] : 0; p.dx = p.dy = 0; }
+        else if (acabou) { p.dx = 0; p.dy = 3; if (p.abertura === 1) p.abertura = 0.5; }
+        else if (t < susto && !virando()) { p.susto = 1; p.abertura = 1; p.dx = 0; p.dy = 3; }
+        else { p.dy = 3; p.dx = virando() ? Math.floor((t - viraEm) / 18 * 5) - 2 : atual.length - 2; }   // acompanha as letras
+      },
+      desenhar() {
+        const { R, T } = k, festa = t < feliz && !virando() || fase === 'ganhou' && t >= fimEm && t - fimEm < 48;
+        k.fox(42, 50 + (festa ? -Math.abs(3 - t % 6) : 0));
+        k.caixa(X - 3, Y - 3, 5 * L + 5, MAX * L + 5, '#0b0912', '#4a4060');
+        const mao = k.cor('pele'), dedo = k.cor('peleSombra');
+        for (const x of [X + 2, X + 74]) { R(x, Y - 7, 14, 8, mao); for (let d = 4; d < 13; d += 5) R(x + d, Y - 7, 1, 8, dedo); }
+        const abertas = {};                          // melhor nota de cada letra, para pintar o teclado
+        for (let l = 0; l < MAX; l++) for (let i = 0; i < 5; i++) {
+          const x = X + i * L, y = Y + l * L, p = palpites[l], passou = l < palpites.length - 1 || t - viraEm > 2 + i * 3;
+          if (p && passou) {
+            const v = notas[l][i], bonita = p === alvo ? certa : dicionario().get(p) || p;
+            R(x, y, L - 1, L - 1, CORES[v]); R(x, y, L - 1, 1, CLARAS[v]);
+            if (v === 1) R(x + 14, y + 2, 2, 2, '#ffd6f2');
+            T(bonita[i], x + 6, y + 3, v ? '#ffffff' : '#8a84a4');
+            abertas[p[i]] = Math.max(abertas[p[i]] ?? -1, v);
+          } else {
+            const letra = p ? p[i] : l === palpites.length && fase === 'joga' ? atual[i] : '', vez = l === palpites.length && fase === 'joga' && i === atual.length;
+            R(x, y, L - 1, L - 1, vez && t % 12 < 6 ? '#8f1c6b' : letra ? '#5e5488' : '#2a2438'); R(x + 1, y + 1, L - 3, L - 3, '#120f1c');
+            if (letra) T(letra, x + 6, y + 3, '#e8e4c8');
+          }
+        }
+        if (fase !== 'joga' && t >= fimEm) {
+          const falta = 1440 - k.minutos(), tempo = falta >= 60 ? Math.floor(falta / 60) + 'H' + String(falta % 60).padStart(2, '0') : falta + ' MIN';
+          const ganhou = fase === 'ganhou', cor = ganhou ? '#6fd08a' : '#ff7fca';
+          k.caixa(8, 242, 164, 69, '#0b0912', cor);
+          const q = palpites.length;
+          [[ganhou ? ['DE PRIMEIRA! COMO ASSIM?', 'DE SEGUNDA! GENIAL!', 'EM TRÊS! MUITO BOM!', 'EM QUATRO! MANDOU BEM!', 'EM CINCO! NA RAÇA!', 'NA ÚLTIMA! QUE SUFOCO!'][q - 1] : 'A PALAVRA ERA ' + certa, cor],
+            [`SEGUIDAS ${seqAtual()}   RECORDE ${st.melhor}`, '#e8e4c8'], [`ACERTOS ${st.vitorias} DE ${st.jogos}`, '#b9c0cc'], ['PRÓXIMA EM ' + tempo, '#f0b040']]
+            .forEach(([s, c], i) => T(s, (180 - s.length * 6 + 1) >> 1, 247 + i * 15, c));
+          return;
+        }
+        if (t < recadoAte && !virando()) {
+          const l = recado.length * 6 + 7, x = (180 - l) >> 1;
+          R(x, 235, l, 12, '#8f1c6b'); R(x + 1, 236, l - 2, 10, '#0b0912'); T(recado, x + 4, 235, '#5ccbd9');
+        }
+        TECLAS.forEach((linha, l) => [...linha].forEach((c, i) => {
+          const x = teclaX(l, i), y = TY + l * TL, v = abertas[c], apaga = c === '<', larg = apaga ? 35 : 17, f = tecla === c && t < teclaAte ? 1 : 0;
+          R(x, y + 1, larg, 20, '#05040a');
+          R(x, y + f, larg, 19, v === undefined ? apaga ? '#56506e' : '#3a3458' : CORES[v]); R(x, y + f, larg, 1, v === undefined ? apaga ? '#8a84a4' : '#5e5488' : CLARAS[v]);
+          if (apaga) { for (let d = 0; d < 5; d++) R(x + 11 + d, y + 9 - d + f, 1, 1 + d * 2, '#ffe6f6'); R(x + 16, y + 8 + f, 8, 3, '#ffe6f6'); }
+          else T(c, x + 6, y + 4 + f, v === 0 ? '#5a5474' : '#ffffff');
+        }));
+      },
+      sair() {},
+    };
+  }
+  // O que aparece ao lado do nome no menu
+  function marca(id, recordes, dia) {
+    if (id !== 'palavra') return '';
+    const p = recordes.palavra;
+    if (!p || p.dia !== dia || !p.p.length) return 'NOVA';
+    return p.p.length >= 6 || p.ganhou === diaDe(dia) ? 'FEITA' : p.p.length + '/6';
+  }
+
+  const criadores = { palavra, minado, duelo };
+  return { marca, corrigir, semAcento, palavraDe, LISTA: [['palavra', 'PALAVRA DO DIA'], ['minado', 'CAMPO MINADO'], ['duelo', 'DUELO DE MONSTROS']], criar: (id, k) => criadores[id](k) };
 })();
 if (typeof module !== 'undefined') module.exports = Jogos;
