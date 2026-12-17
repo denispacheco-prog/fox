@@ -120,11 +120,11 @@
   // Cada combinação de olhos e antenas é desenhada na primeira vez e guardada.
   const guardados = new Map();
   function fox(p, tinta) {
-    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, corRoupa, tinta || ''].join();
+    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, p.estilo, corRoupa, tinta || ''].join();
     let c = guardados.get(chave);
     if (!c) {
       let g; [c, g] = novaTela(Sprites.W, Sprites.H);
-      Sprites.desenhar(g, Sprites.quadro(p), 0, 0, paleta);
+      Sprites.desenhar(g, (Estilos[p.estilo] || Sprites).quadro(p), 0, 0, paleta);
       if (tinta) { g.globalCompositeOperation = 'source-in'; g.fillStyle = tinta; g.fillRect(0, 0, Sprites.W, Sprites.H); }
       if (guardados.size > 250) guardados.clear();
       guardados.set(chave, c);
@@ -268,12 +268,12 @@
   };
   const NOMES_FUNDO = Object.keys(FUNDOS);
   // Um fundo a cada 20 minutos, sorteado pelo horário e nunca igual ao anterior.
-  // Astronauta puxa estrelas e planeta; piloto puxa a cabine.
+  // Astronauta puxa estrelas e planeta.
   const FUNDO_MS = 20 * 60000;
   let fundoAtual = '';
   function fundoDaVez() {
     if (comDebug && FUNDOS[qs.get('fundo')]) return qs.get('fundo');
-    const extra = pose.roupa.includes('a') ? ['estrelas', 'planeta'] : pose.roupa.includes('p') ? ['cabine', 'cabine'] : [];
+    const extra = pose.roupa.includes('a') ? ['estrelas', 'planeta'] : [];
     return semRepetir(NOMES_FUNDO, extra, Math.floor(Date.now() / FUNDO_MS));
   }
   function desenharNeon(n) {
@@ -289,7 +289,7 @@
   const entre = (a, b) => a + Math.random() * (b - a);
   const PISCADA = [0.5, 0, 0.5];
   const OLHARES = [[-3, 0], [3, 0], [0, -2], [-2, -2], [2, -2]];
-  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '' };
+  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '', estilo: '' };
   let n = 0;
   let piscaEm = seg(3), piscaPasso = -1;
   let olhaEm = seg(6), olhaAte = 0;
@@ -923,14 +923,9 @@
   };
   const FALAS_ROUPA = {       // pelo nome do canal, sem acento
     astronauta: ['Traje espacial pronto. Volto para casa?', 'Aqui dentro do capacete o ar é meu.', 'Houston, aqui é o Fox. Tudo certo.'],
-    piloto: ['Piloto em serviço. Destino: Congonhas.', 'Óculos de voo na testa. Pronto para decolar.', 'Torre, aqui é o Fox. Pedindo pista.'],
-    visor: ['Visor ligado. Vejo tudo em rosa.', 'Escaneando a cidade... tudo normal.', 'Modo ciborgue ativado.'],
-    motoqueiro: ['Capacete na cabeça. Segurança primeiro!', 'Motoqueiro do espaço na área.', 'Cuidado no corredor, motoqueiros!'],
     mecanico: ['Hoje eu conserto qualquer coisa.', 'Chave inglesa no bolso. Algo quebrado aí?', 'Graxa no rosto é sinal de trabalho.'],
-    havaiana: ['Camisa florida: modo praia ligado.', 'Hoje é dia de sombra e água fresca.'],
     couro: ['Jaqueta de couro, tachinhas e atitude.', 'Punk de raiz, todo dia.'],
-    vinil: ['Vinil roxo. Brilho é tudo.'],
-    jeans: ['Jaqueta jeans: clássico nunca sai de moda.'],
+    anime: ['Hoje acordei em outro episódio.', 'Meus olhos estão maiores ou é impressão?', 'Cabelo com brilho próprio. Literalmente.'],
   };
   const FALAS_BAIRRO = {
     paulista: ['Vista da Paulista hoje. O MASP segue de pé.', 'As torres de TV piscando. Família!', 'Dá para ver a FIESP daqui.'],
@@ -1621,12 +1616,12 @@
     yield* espera(2);
     objeto = null;
   }
-  // Guarda-chuva só com chuva lá fora; flutuar, aviãozinho e parafuso só com a roupa certa;
+  // Guarda-chuva só com chuva lá fora; flutuar e parafuso só com a roupa certa;
   // a pipoca nunca é sorteada: começa sozinha quando os monstros aparecem.
   const QUANDO = {
     cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco',
     guarda: () => ['garoa', 'chuva', 'tempestade'].includes(Clima.agora().tipo),
-    flutuar: () => pose.roupa.includes('a'), aviao: () => pose.roupa.includes('p'), parafuso: () => pose.roupa.includes('k'),
+    flutuar: () => pose.roupa.includes('a'), aviao: () => !/[ak]/.test(pose.roupa), parafuso: () => pose.roupa.includes('k'),
     pipoca: () => false, lanche: () => false,       // o lanche só vem pela agenda do trabalho
   };
   const PASSEIOS = {
@@ -1878,14 +1873,14 @@
     laranja: ['#f0801c', '#9a4410', '#ffc060'], roxo: ['#8a3fe0', '#4f1c8f', '#c08fff'],
   };
   const paleta = { ...Sprites.PALETA };
-  let corMoicano = 'rosa';
+  let corMoicano = 'rosa', estiloMoicano = '';
   function pintarMoicano(c) {
     let cor = ['garoa', 'chuva', 'tempestade'].includes(c.tipo) ? 'azul' : c.sens >= 32 ? 'laranja' : c.noite ? 'roxo' : 'rosa';
     if (acao() === 'susto' && Math.floor(n / 6) % 2) cor = cor === 'laranja' ? 'rosa' : 'laranja';   // pisca devagar
     if (n < felizAte) cor = Object.keys(MOICANOS)[Math.floor(n / 5) % 4];
-    if (cor === corMoicano) return;
-    corMoicano = cor;
-    [paleta.moicano, paleta.moicanoSombra, paleta.moicanoLuz] = MOICANOS[cor];
+    if (cor === corMoicano && pose.estilo === estiloMoicano) return;
+    corMoicano = cor; estiloMoicano = pose.estilo;
+    [paleta.moicano, paleta.moicanoSombra, paleta.moicanoLuz] = (Estilos[pose.estilo] || { moicanos: MOICANOS }).moicanos[cor];
   }
 
   // ---------- Visuais: deslizar o dedo troca de canal ----------
@@ -1893,20 +1888,13 @@
   const CANAIS = [
     { nome: 'AUTOMÁTICO' },
     { nome: 'COURO', roupa: '' },
-    { nome: 'HAVAIANA', roupa: 'h' },
-    { nome: 'PISCA-PISCA', roupa: 'n' },
-    { nome: 'CACHECOL', roupa: 'c' },
-    { nome: 'VINIL', roupa: '', cores: ['#4a1238', '#7a2060', '#2a0a20', '#0f4a52'] },
-    { nome: 'JEANS', roupa: '', cores: ['#1c3350', '#2f527a', '#11213a', '#8a8f98'] },
     { nome: 'ASTRONAUTA', roupa: 'a', cores: Sprites.TRAJES.astronauta },
-    { nome: 'PILOTO', roupa: 'p', cores: Sprites.TRAJES.piloto },
-    { nome: 'VISOR', roupa: 'v' },
-    { nome: 'MOTOQUEIRO', roupa: 'm' },
     { nome: 'MECÂNICO', roupa: 'k', cores: Sprites.TRAJES.mecanico },
+    { nome: 'ANIME', roupa: '', estilo: 'anime' },   // estilos: o Fox por outro artista (estilos.js)
   ];
-  // No automático, cada dia tem a sua roupa, sorteada pela data e nunca igual à de ontem.
-  // Sexta é dia de havaiana; dezembro põe o pisca-pisca e o frio, o cachecol.
-  const DO_DIA = ['COURO', 'VINIL', 'JEANS', 'ASTRONAUTA', 'PILOTO', 'VISOR', 'MOTOQUEIRO', 'MECÂNICO'].map(nome => CANAIS.findIndex(k => k.nome === nome));
+  // No automático, cada dia tem o seu visual, sorteado pela data e nunca igual ao de ontem.
+  // Dezembro põe o pisca-pisca e o frio, o cachecol.
+  const DO_DIA = CANAIS.map((_, i) => i).slice(1);
   const sorteioDoDia = d => (Math.imul(d, 2654435761) >>> 8) % DO_DIA.length;
   function canalDoDia(hoje) {
     if (comDebug && CANAIS[qs.get('roupa')]) return +qs.get('roupa');
@@ -1925,20 +1913,20 @@
       if (visual.canal && visual.dia !== hoje) visual = { canal: 0, dia: hoje };
       let canal = CANAIS[visual.canal];
       if (!visual.canal) {
-        const sexta = new Date(hoje + 'T12:00:00Z').getUTCDay() === 5;
-        canal = CANAIS[sexta ? 2 : canalDoDia(hoje)];
-        const quente = /[ap]/.test(canal.roupa);         // traje espacial e gola de pelo dispensam cachecol
+        canal = CANAIS[canalDoDia(hoje)];
+        const quente = canal.roupa === 'a';              // o traje espacial dispensa cachecol
         roupaBase = canal.roupa + (hoje.slice(5, 7) === '12' ? 'n' : '') + (c.tipo && c.temp <= 15 && !quente ? 'c' : '');
       } else roupaBase = canal.roupa;
-      if (foco && !roupaBase.includes('v')) roupaBase += 'o';
+      if (foco) roupaBase += 'o';
       corRoupa = canal.cores ? canal.nome : '';
       roupaDaFala = canal.nome.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');   // MECÂNICO → mecanico
-      CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : Sprites.PALETA[k]; });
+      pose.estilo = canal.estilo || '';
+      const tons = { ...Sprites.PALETA, ...(Estilos[pose.estilo] || {}).paleta };
+      for (const k of ['pele', 'peleSombra', 'peleLuz']) paleta[k] = tons[k];
+      CHAVES.forEach((k, i) => { paleta[k] = canal.cores ? canal.cores[i] : tons[k]; });
     }
     let r = roupaBase;
     if (Math.floor(n / QPS) % 2) r = r.replace('n', 'N');       // as luzes alternam a cada segundo
-    const brilho = Math.floor(n / 2) % 36;                      // o brilho cruza o visor a cada 6 s
-    if (brilho < 6) r = r.replace('v', 'v' + brilho);
     pose.roupa = r;
   }
   // O casco do console também muda: um por dia, sorteado pela data e nunca igual ao de
@@ -2007,7 +1995,7 @@
       if (objeto.cresce >= 50) { const fy = 126 - h; P(px - 3, fy - 4, 8, 8, '#ff7fca'); P(px - 5, fy - 2, 12, 4, '#ff7fca'); P(px - 1, fy - 2, 4, 4, '#f0d040'); }
       if (objeto.rega) {                             // regador e gotas
         P(80, 72, 16, 13, '#6f7684'); P(82, 68, 10, 3, '#56606e'); P(96, 75, 6, 3, '#6f7684'); P(101, 72, 4, 5, '#b9c0cc');
-        P(75, 74, 7, 9, '#4fae6a');
+        P(75, 74, 7, 9, paleta.pele);
         for (let k = 0; k < 5; k++) P(102 + k * 3, 79 + (n * 3 + k * 11) % 50, 1, 3, '#5aa8e0');
       }
     } else if (objeto.tipo === 'guitarra') {
@@ -2015,7 +2003,7 @@
       P(x0 + 94, y0 + 80, 9, 7, '#d8d4c8');
       for (const [x, y, l, a] of [[26, 108, 30, 18], [22, 112, 38, 10], [28, 104, 10, 4], [44, 103, 9, 5]]) P(x0 + x, y0 + y, l, a, '#c0283a');
       P(x0 + 34, y0 + 112, 16, 9, '#e8e4c8'); P(x0 + 36, y0 + 114, 3, 5, '#23212e'); P(x0 + 44, y0 + 114, 3, 5, '#23212e');
-      P(x0 + 38, y0 + 108 + n % 4 * 3, 9, 8, '#4fae6a'); P(x0 + 74 + Math.floor(n / 5) % 3 * 4, y0 + 92 - Math.floor(n / 5) % 3 * 2, 8, 9, '#4fae6a');
+      P(x0 + 38, y0 + 108 + n % 4 * 3, 9, 8, paleta.pele); P(x0 + 74 + Math.floor(n / 5) % 3 * 4, y0 + 92 - Math.floor(n / 5) % 3 * 2, 8, 9, paleta.pele);
       for (let k = 0; k < 3; k++) {                  // notas no ar: o som é só desenho
         const f = ((n - objeto.ini) / 30 + k / 3) % 1, nx = 36 + k * 5 + Math.sin(f * 9) * 3, ny = 90 - f * 80, cor = ['#ff7fca', '#f0d040', '#5ad0ff'][k];
         P(nx, ny, 4, 3, cor); P(nx + 3, ny - 7, 1, 8, cor); P(nx + 3, ny - 7, 4, 2, cor);
@@ -2024,7 +2012,7 @@
       const bate = n < (objeto.bate || 0) ? -7 : 0;
       const x = x0 + 78 + bate * -1, y = y0 + 84;
       P(x, y, 4, 24, '#6f7684'); P(x - 3, y - 6, 4, 8, '#b9c0cc'); P(x + 3, y - 6, 4, 8, '#b9c0cc'); P(x - 2, y, 8, 3, '#b9c0cc');
-      P(x - 4, y + 16, 11, 9, '#4fae6a');
+      P(x - 4, y + 16, 11, 9, paleta.pele);
       if (bate) for (const [i, j] of [[8, -8], [11, -2], [7, 4], [13, -11]]) P(x + i, y + j, 2, 2, '#f0d040');
     } else desenharDiaADia(objeto, P, x0, y0);
   }
@@ -2271,13 +2259,13 @@
       tc.fillStyle = '#6f7684'; tc.fillRect(x, y, 9, 9);
       tc.fillStyle = '#b9c0cc'; for (let j = 0; j < 9; j += 2) for (let i = j / 2 % 2; i < 9; i += 2) tc.fillRect(x + i, y + j, 1, 1);
       tc.fillStyle = '#2a2438'; tc.fillRect(x + 2, y + 9, 5, 24);
-      tc.fillStyle = '#4fae6a'; tc.fillRect(x - 2, y + 18, 13, 10);
+      tc.fillStyle = paleta.pele; tc.fillRect(x - 2, y + 18, 13, 10);
     }
     if (acao() === 'agua') {                          // copo que vai à boca e volta
       const y = FOX.y + 84 + Math.round(Math.abs(Math.sin(n / 14)) * 12), x = FOX.x + 41;
       tc.fillStyle = '#b9c0cc'; tc.fillRect(x, y, 14, 18);
       tc.fillStyle = '#2f7de0'; tc.fillRect(x + 2, y + 4, 10, 12);
-      tc.fillStyle = '#4fae6a'; tc.fillRect(x - 3, y + 8, 4, 8); tc.fillRect(x + 13, y + 8, 4, 8);
+      tc.fillStyle = paleta.pele; tc.fillRect(x - 3, y + 8, 4, 8); tc.fillRect(x + 13, y + 8, 4, 8);
     }
     if (dormindo() || acao() === 'dormir') for (let k = 0; k < 3; k++) {     // Z Z Z
       const f = (n / 60 + k / 3) % 1;
@@ -2310,6 +2298,11 @@
       const x = Math.max(0, Math.min(JAN.l - 94, vistaX - 2));
       ctx.drawImage(janela, x, 0, 94, JAN.a + JAN.ceu, -4, JAN.y, 188, (JAN.a + JAN.ceu) * 2);
       R(-4, JAN.y, 188, base - JAN.y, c.noite ? 'rgba(40,50,110,.18)' : 'rgba(6,6,20,.2)');
+      for (const [modo, cima, baixo] of pose.estilo ? Estilos[pose.estilo].cidade(c.noite) : []) {   // a cidade no clima do estilo
+        const luz = ctx.createLinearGradient(0, JAN.y, 0, base);
+        luz.addColorStop(0, cima); luz.addColorStop(1, baixo);
+        ctx.globalCompositeOperation = modo; R(-4, JAN.y, 188, base - JAN.y, luz); ctx.globalCompositeOperation = 'source-over';
+      }
       // Mureta do terraço de onde o Fox transmite
       R(-4, base, 188, 60, '#12101c'); R(-4, base, 188, 3, '#3a3450'); R(-4, base + 3, 188, 1, '#05040a');
       for (let y = base + 14; y < CENA.fim; y += 12) { R(-4, y, 188, 1, '#0a0912'); for (let k = (y - base) % 24 === 14 ? 2 : 14; k < 184; k += 24) R(k, y - 11, 1, 11, '#0a0912'); }

@@ -417,7 +417,7 @@ if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { 
       for (let x = 0; x < W;) {
         const c = m[y][x]; let f = x + 1;
         while (f < W && m[y][f] === c) f++;
-        if (c) { ctx.fillStyle = paleta[c]; ctx.fillRect(x0 + x, y0 + y, f - x, 1); }
+        if (c) { ctx.fillStyle = paleta[c] || c; ctx.fillRect(x0 + x, y0 + y, f - x, 1); }
         x = f;
       }
     }
