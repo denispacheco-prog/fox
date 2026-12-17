@@ -120,7 +120,7 @@
   // Cada combinação de olhos e antenas é desenhada na primeira vez e guardada.
   const guardados = new Map();
   function fox(p, tinta) {
-    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, p.estilo, corRoupa, tinta || ''].join();
+    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, p.estilo, p.ocupado, p.brilho, p.aberto, corRoupa, tinta || ''].join();
     let c = guardados.get(chave);
     if (!c) {
       let g; [c, g] = novaTela(Sprites.W, Sprites.H);
@@ -289,7 +289,8 @@
   const entre = (a, b) => a + Math.random() * (b - a);
   const PISCADA = [0.5, 0, 0.5];
   const OLHARES = [[-3, 0], [3, 0], [0, -2], [-2, -2], [2, -2]];
-  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '', estilo: '' };
+  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '', estilo: '', ocupado: 0, brilho: 0, aberto: 0 };
+  let abertoAte = 0;
   let n = 0;
   let piscaEm = seg(3), piscaPasso = -1;
   let olhaEm = seg(6), olhaAte = 0;
@@ -925,6 +926,10 @@
     astronauta: ['Traje espacial pronto. Volto para casa?', 'Aqui dentro do capacete o ar é meu.', 'Houston, aqui é o Fox. Tudo certo.'],
     mecanico: ['Hoje eu conserto qualquer coisa.', 'Chave inglesa no bolso. Algo quebrado aí?', 'Graxa no rosto é sinal de trabalho.'],
     couro: ['Jaqueta de couro, tachinhas e atitude.', 'Punk de raiz, todo dia.'],
+    aventura: ['Pelo poder do alfinete gigante!', 'Todo portal de volta para casa fecha na minha vez.', 'Hoje o vilão se deu mal. No próximo episódio tem mais.'],
+    artdeco: ['Hoje eu sou só linha reta e mistério.', 'A noite é elegante. Eu também.', 'Meu moicano tem vinte andares.'],
+    detetive: ['A cidade tem mil segredos. Anotei três.', 'Era uma tarde quente. O café, frio.', 'Siga o alfinete. Sempre siga o alfinete.'],
+    armadura: ['Sistemas ligados. Moicano em 100%.', 'O visor abre. Só falo olhando no olho.', 'Armadura polida. Dá para se ver no meu ombro.'],
     anime: ['Hoje acordei em outro episódio.', 'Meus olhos estão maiores ou é impressão?', 'Cabelo com brilho próprio. Literalmente.'],
   };
   const FALAS_BAIRRO = {
@@ -1890,7 +1895,12 @@
     { nome: 'COURO', roupa: '' },
     { nome: 'ASTRONAUTA', roupa: 'a', cores: Sprites.TRAJES.astronauta },
     { nome: 'MECÂNICO', roupa: 'k', cores: Sprites.TRAJES.mecanico },
-    { nome: 'ANIME', roupa: '', estilo: 'anime' },   // estilos: o Fox por outro artista (estilos.js)
+    // Estilos: o Fox por outro artista (estilos.js)
+    { nome: 'ANIME', roupa: '', estilo: 'anime' },
+    { nome: 'AVENTURA 80', roupa: '', estilo: 'aventura' },
+    { nome: 'ART DÉCO', roupa: '', estilo: 'deco' },
+    { nome: 'DETETIVE', roupa: '', estilo: 'detetive' },
+    { nome: 'ARMADURA', roupa: '', estilo: 'armadura' },
   ];
   // No automático, cada dia tem o seu visual, sorteado pela data e nunca igual ao de ontem.
   // Dezembro põe o pisca-pisca e o frio, o cachecol.
@@ -2459,6 +2469,12 @@
     cuidarDaMexida(); cuidarDosAlertas(); pintarMoicano(c); vestir(c); desenharLetreiro(c); desenharJanela(c);
     passear(); atuar(); sortearGlitch();
     if (jogo) { if (!alerta && !menu) jogo.passo(); jogo.pose(pose); }
+    if (pose.estilo) {                               // só os estilos usam: mãos ocupadas, aviso na tela e visor aberto
+      pose.ocupado = objeto || foco || jogo || briga || ['agua', 'noticia'].includes(acao()) ? 1 : 0;
+      pose.brilho = alerta && n % 12 < 6 ? 1 : 0;
+      if (pose.boca || pose.susto || pose.bracos || falando() || acao() === 'agua' || objeto && ['cafe', 'comida', 'chiclete', 'pipoca', 'lanche'].includes(objeto.tipo)) abertoAte = n + seg(1);
+      pose.aberto = n < abertoAte ? 1 : 0;
+    }
     // "trava": congela o Fox e depois solta
     if (!jogo && !(glitch && glitch.tipo === 'trava' && !alerta)) desenharTV();
     desenharJanelinha(); deslizar();
