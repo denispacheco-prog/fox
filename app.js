@@ -120,7 +120,7 @@
   // Cada combinação de olhos e antenas é desenhada na primeira vez e guardada.
   const guardados = new Map();
   function fox(p, tinta) {
-    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, p.estilo, p.ocupado, p.brilho, p.aberto, corRoupa, tinta || ''].join();
+    const chave = [p.abertura, p.dx, p.dy, p.antena, p.boca, p.susto, p.bracos, p.costas, corMoicano, p.roupa, p.estilo, p.ocupado, p.brilho, p.aberto, p.rindo, corRoupa, tinta || ''].join();
     let c = guardados.get(chave);
     if (!c) {
       let g; [c, g] = novaTela(Sprites.W, Sprites.H);
@@ -289,7 +289,7 @@
   const entre = (a, b) => a + Math.random() * (b - a);
   const PISCADA = [0.5, 0, 0.5];
   const OLHARES = [[-3, 0], [3, 0], [0, -2], [-2, -2], [2, -2]];
-  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '', estilo: '', ocupado: 0, brilho: 0, aberto: 0 };
+  const pose = { abertura: 1, dx: 0, dy: 0, antena: 0, boca: 0, susto: 0, bracos: 0, costas: 0, roupa: '', estilo: '', ocupado: 0, brilho: 0, aberto: 0, rindo: 0 };
   let abertoAte = 0;
   let n = 0;
   let piscaEm = seg(3), piscaPasso = -1;
@@ -1006,7 +1006,8 @@
     if (comDebug && qs.has('humor')) return qs.get('humor');
     const t = Date.now(), parado = t - lembra.toques[lembra.toques.length - 1];
     if (lembra.toques.filter(x => t - x < 20 * 60000).length >= 3) return 'animado';
-    return parado > 4 * 3600000 ? 'carente' : parado > 90 * 60000 ? 'entediado' : 'normal';
+    const carinho = lembra.reacoes && lembra.reacoes.dia === Clima.dia() && lembra.reacoes.q >= 3;   // três reações no dia deixam o Fox animado
+    return parado > 4 * 3600000 ? 'carente' : parado > 90 * 60000 ? 'entediado' : carinho ? 'animado' : 'normal';
   }
   let coracoesAte = 0;
   // Qualquer sinal de gente: toque, batidinha ou celular no colo. Depois de muito
@@ -1127,7 +1128,7 @@
   const cochilo = () => comDebug ? qs.has('cochilo') : !madrugada() && !emTrabalho() && !atividade && Date.now() - lembra.toques[lembra.toques.length - 1] > 2 * 3600000;
   const dormindo = () => (madrugada() || cochilo()) && n >= acordadoAte && !alerta && !foco && !menu && !jogo;
 
-  // ---------- Modo foco: botão redondo ou dois toques no Fox; 25 minutos de silêncio ----------
+  // ---------- Modo foco: no MENU ou com dois toques no Fox; 25 minutos de silêncio ----------
   // O Fox trabalha junto: no notebook. Depois de
   // cada foco vem uma pausa de 5 minutos; a cada quatro focos, uma de 15.
   const FOCO_MIN = 25;
@@ -1164,7 +1165,7 @@
   // ---------- Pausa depois do foco ----------
   // O Fox se alonga, fala menos e, no fim, chama para o próximo foco.
   const ATIVIDADES = {
-    pausa: { placa: 'PAUSA', min: 5, passeio: 'alongar', chance: 0.5, quieta: true, tchau: 'Fim da pausa! Mais um foco? Aperte o botão.' },
+    pausa: { placa: 'PAUSA', min: 5, passeio: 'alongar', chance: 0.5, quieta: true, tchau: 'Fim da pausa! Mais um foco? Está no MENU.' },
   };
   let atividade = Clima.ler('atividade');          // { id, ini, fim, tipo }
   if (!atividade || !ATIVIDADES[atividade.id] || !(atividade.fim > Date.now())) atividade = null;
@@ -1186,7 +1187,7 @@
     if (avisar && a && a.tchau) { falar(a.tchau); falaEm = n + seg(45); }
   }
   // ---------- Botão MENU do console ----------
-  const MENU = [['expediente', 'MODO TRABALHO'], ['tarefas', 'TAREFAS DO DIA'], ['jogos', 'JOGOS']];
+  const MENU = [['foco', 'MODO FOCO'], ['expediente', 'MODO TRABALHO'], ['tarefas', 'TAREFAS DO DIA'], ['jogos', 'JOGOS']];
   const MENU_JOGOS = [...Jogos.LISTA, ['voltar', 'VOLTAR']];
   const MENU_Y = 20, MENU_L = 28;
   const itensDoMenu = () => menu.jogos ? MENU_JOGOS : MENU;
@@ -1204,7 +1205,8 @@
     const id = item[0];
     if (id === 'jogos' || id === 'voltar') { menu = { ate: n + seg(20), jogos: id === 'jogos' }; return; }
     menu = null;
-    if (id === 'tarefas') abrirTarefas();
+    if (id === 'foco') alternarFoco();
+    else if (id === 'tarefas') abrirTarefas();
     else if (id === 'expediente') alternarTrabalho();
     else comecarJogo(id);
   }
@@ -1544,8 +1546,8 @@
       if (b.carregando) for (const [i, j, l] of [[6, 1, 2], [5, 2, 2], [4, 3, 2], [4, 4, 4], [6, 5, 2], [5, 6, 2], [4, 7, 2]]) R(12 + i, 353 + j, l, 1, '#e8e4c8');
       T(b.nivel + '%', 29, 351, b.nivel > 50 ? '#8af0b0' : b.nivel > 20 ? '#f0c060' : '#ff7a7a');
     }
-    // Botão principal: começa ou para o foco
-    const { x, y } = CONS.botao, f = n < apertadoAte ? 3 : 0;
+    // Botão principal: abre as reações (fica fundo enquanto estão abertas); no foco, para o foco
+    const { x, y } = CONS.botao, f = n < apertadoAte || barra ? 3 : 0;
     const bt = jogo && jogo.botao();
     const [base, meio, topo, luz] = bt && bt.apagado ? ['#1c1828', '#2f2945', '#3a3450', '#5a5474'] : bt && bt.aceso ? ['#5a2a08', '#b8601c', '#e0801c', '#ffd08a'] : foco ? ['#143a2a', '#256a48', '#2f7a50', '#6fd08a'] : ['#45102f', '#8a2468', '#a52e7c', '#e07ab8'];
     disco(x, y, 18, '#0b0912'); disco(x, y + 1, 15, base); disco(x, y - 2 + f, 15, meio); disco(x, y - 3 + f, 13, topo);
@@ -1556,8 +1558,8 @@
     else if (bt && bt.desenho === 'ok') for (let d = 0; d < 12; d++) I(-6 + d, d < 4 ? d : 6 - d, 1, 3);
     else if (bt && bt.desenho === 'raio') { I(0, -7, 5, 3); I(-2, -4, 5, 3); I(-5, -1, 10, 3); I(-1, 2, 4, 3); I(-3, 5, 4, 2); }
     else if (foco) R(x - 4, y - 7 + f, 9, 9, '#e8f4e4');
-    else for (let i = 0; i < 9; i++) R(x - 4, y - 8 + f + i, 1 + Math.min(i, 8 - i) * 2, 1, '#ffe6f6');
-    const nome = bt ? bt.nome : foco ? minutosDoFoco() + ' MIN' : 'FOCO';
+    else [[-5, 4], [1, 4]].forEach(([i, l]) => R(x + i, y - 8 + f, l, 1, '#ffe6f6')), [6, 6, 5, 4, 3, 2, 1, 0].forEach((m, j) => R(x - m, y - 7 + f + j, m * 2 + 1, 1, '#ffe6f6'));   // coração
+    const nome = bt ? bt.nome : foco ? minutosDoFoco() + ' MIN' : '';   // o coração já diz tudo
     T(nome, x - nome.length * 3, 359, foco ? '#8af0b0' : '#f0e6ff');
     // Menu (afunda quando está aberto) e a luz do modo trabalho
     const m = CONS.menu, g = menu ? 2 : 0;
@@ -1860,7 +1862,7 @@
   function passear() {
     if (dormindo() && passeio) cancelarPasseio();
     if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
-    if (alerta || fala.linhas.length || n < felizAte || n < passeioEm || dormindo() || foco || jogo || menu) return;
+    if (alerta || fala.linhas.length || n < felizAte || n < passeioEm || dormindo() || foco || jogo || menu || barra || gesto) return;
     const teste = comDebug && qs.get('passeio');
     const raro = !emTrabalho() && !atividade && Math.random() < 0.03;   // no trabalho e nas atividades, nada de eventos raros
     const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro && (!QUANDO[k] || QUANDO[k]()));
@@ -1870,6 +1872,116 @@
     const doBloco = at ? (typeof at.passeio === 'function' ? at.passeio() : at.passeio) : (blocoAtual() || {}).passeio;
     ultimoPasseio = PASSEIOS[teste] ? teste : doBloco && Math.random() < (at ? at.chance : 0.5) ? doBloco : nomes[Math.random() * nomes.length | 0];
     passeio = PASSEIOS[ultimoPasseio]();
+  }
+
+  // ---------- Reações: cinco ícones que aparecem ao tocar no Fox e somem sozinhos ----------
+  // O afago também é um gesto: esfregar o dedo no Fox, indo e voltando.
+  const ICONES = {                                 // y mão, b punho, r vermelho, l luz, k traço, w branco, p moicano
+    joinha: ['....yy.....', '....yy.....', '...yyy.....', '..yyyyyyy..', 'bbyyyyyyy..', 'bbyyyyyyy..', 'bbyyyyyyy..', 'bbyyyyyy...', 'bb.yyyyy...'],
+    coracao: ['.rr...rr.', 'rllr.rrrr', 'rlrrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '..rrrrr..', '...rrr...', '....r....'],
+    risada: ['...yyyyy...', '.yyyyyyyyy.', '.yykyyykyy.', 'yykykykykyy', 'yyyyyyyyyyy', 'yykkkkkkkyy', 'yykwwwwwkyy', '.yykrrrkyy.', '.yyykkkyyy.', '...yyyyy...'],
+    afago: ['..yyyyyyybb', '.yyyyyyyybb', 'yyyyyyyyybb', 'y.y.y.y....', '...........', '.p..p..p..p', '.pp.pp.pp.p', '.pppppppppp', '..pppppppp.'],
+    tchau: ['...y.y.....', '.y.y.y.y...', '.y.y.y.y...', '.y.y.y.y.y.', '.yyyyyyyyy.', '.yyyyyyyy..', '.yyyyyyy...', '..yyyyy....', '..bbbbb....'],
+  };
+  const COR_ICONE = { y: '#f6d06a', b: '#5ad0ff', r: '#ff4f7a', l: '#ffc0d4', k: '#3a1c14', w: '#ffffff', p: '#ff4fae' };
+  const REACOES = Object.keys(ICONES), BARRA = { x: 12, y: 223, l: 28, a: 27, passo: 32 };
+  const MAO = ['................bbbbb...', '...............bbbbbbb..', '..............bbbbbbbb..', '............yywwbbbbb...', '.........yyyyyyywwb.....', '......yyyyyyyyyyyy......', '...yyyyyyyyyyyyyyy......', '.yyyyyyyyyyyyyyyyy......', 'yyyyyyyyyyyyyyyyy.......', 'yysyyyysyyyysyyyy.......', 'yy.syyy.syyy.syyy.......', '.y..yyy..yyy..yyy.......', '.....y....y....y........'];
+  // O que ele responde. chuva e transito: quando a última fala era sobre isso. estilo: só naquele visual.
+  const RESPOSTAS = {
+    joinha: {
+      geral: ['Joinha para você também!', 'Aprovado? Vou pôr no currículo.', 'Tamo junto, terráqueo.', 'Isso! Dupla boa é assim.'],
+      chuva: ['Joinha para a chuva? Você é do contra. Gostei.', 'Combinado: guarda-chuva na mão.'], transito: ['Informação boa é informação útil.', 'De nada! Boa viagem.'],
+      estilo: { aventura: ['Juntos, ninguém vence a gente!'], detetive: ['Caso encerrado, parceiro.'], armadura: ['Confirmação recebida.'] },
+    },
+    coracao: {
+      geral: ['Ai, assim eu fico sem jeito.', 'Meu coração tem três câmaras. Todas suas.', 'Guardei esse no bolso da jaqueta.', 'Também gosto de você, viu?'],
+      chuva: ['Com você, até dia de chuva é bom.'], transito: ['Vai com calma. Eu espero aqui.'],
+      estilo: { anime: ['Meu coração fez doki-doki!'], deco: ['Que gesto elegante. Corei em linha reta.'], detetive: ['Eu não choro. É fumaça no olho.'], armadura: ['Alerta: temperatura do peito subindo.'] },
+    },
+    risada: {
+      geral: ['Hahaha! Eu sabia que essa era boa!', 'Kkkk! Para, que eu solto o moicano!', 'Sua risada é melhor que a minha.', 'Rir junto é bem melhor.'],
+      chuva: ['Está rindo de quê? Vai molhar!', 'Ri agora, quero ver sem guarda-chuva.'], transito: ['Rindo do transporte? Então é nervoso!', 'Melhor rir mesmo. Respira!'],
+      estilo: { anime: ['Kyahaha! Minha barriga!'], aventura: ['Hahaha! Até o vilão achou graça.'], armadura: ['Ha. Ha. Módulo de riso ativado.'] },
+    },
+    afago: {
+      geral: ['Hmmm... mais para a esquerda.', 'Cuidado com os alfinetes! Mas continua.', 'Assim eu durmo em pé.', 'O moicano agradece o carinho.'],
+      estilo: { deco: ['Cuidado, levei horas para alinhar.'], detetive: ['Por cima do chapéu também vale.'], armadura: ['Sensores de carinho: no máximo.'], aventura: ['Todo herói precisa de um descanso.'] },
+    },
+    tchau: {
+      manha: ['Tchau! Um bom dia por aí!', 'Vai lá! Eu cuido da mesa.'], almoco: ['Bom almoço! Traz sobremesa?', 'Tchau! Come direitinho.'], tarde: ['Até já! Fico de olho na cidade.', 'Tchau! Boa tarde por aí.'],
+      noite: ['Boa noite! Até amanhã.', 'Tchau! Descansa bem.'], geral: ['Tchau! Volta logo.', 'Até mais, terráqueo!'],
+      estilo: { aventura: ['Até o próximo episódio!'], detetive: ['Até mais. A cidade nunca dorme.'] },
+    },
+  };
+  let barra = null, gesto = null;                  // barra: { ini, ate, antes }; gesto: { tipo, ini, ate, dedo }
+  function alternarReacoes() {                     // botão redondo do console
+    if (barra) { barra = null; return; }
+    const antes = n - fala.ini < seg(40) && n >= resumoAte ? ultimaFala : '';   // a que ele estava reagindo, para a resposta fazer sentido
+    barra = { ini: n, ate: n + seg(6), antes };
+  }
+  const reacaoEm = (x, y) => {
+    const i = Math.floor((x - BARRA.x + 3) / BARRA.passo);
+    return barra && y >= BARRA.y - 4 && y < BARRA.y + BARRA.a + 3 && i >= 0 && i < REACOES.length ? REACOES[i] : '';
+  };
+  function resposta(tipo, antes) {
+    const r = RESPOSTAS[tipo], assunto = /chuv|garoa|tempestade|molha/i.test(antes) ? 'chuva' : /linha \d|metr[ôo]|trem|trens|[ôo]nibus/i.test(antes) ? 'transito' : '';
+    if (r[assunto]) return sorteio(r[assunto]);
+    const doEstilo = r.estilo[pose.estilo];
+    if (doEstilo && Math.random() < 0.4) return sorteio(doEstilo);
+    return sorteio(r[tipo !== 'tchau' ? 'geral' : madrugada() ? 'noite' : periodo()] || r.geral);
+  }
+  function reagir(tipo, dedo) {                    // dedo: afago feito com o próprio dedo na tela
+    const antes = barra ? barra.antes : '', hoje = Clima.dia();
+    barra = null; cancelarPasseio(); glitch = null; resumoAte = felizAte = acenoAte = 0;
+    gesto = { tipo, ini: n, ate: n + seg(tipo === 'afago' ? 3.5 : 4), dedo };
+    if (tipo === 'coracao') coracoesAte = gesto.ate;
+    if (tipo === 'tchau') acenoAte = n + seg(3);
+    falar(resposta(tipo, antes)); falaEm = n + seg(tipo === 'tchau' ? 90 : 45);
+    lembra.reacoes = { dia: hoje, q: (lembra.reacoes && lembra.reacoes.dia === hoje ? lembra.reacoes.q : 0) + 1 };   // só melhora o humor do dia
+    guardarMemoria();
+  }
+  function cuidarDasReacoes() {
+    if (barra && (n >= barra.ate || alerta || foco || jogo || menu)) barra = null;
+    if (gesto && (n >= gesto.ate || alerta || foco || jogo || menu)) gesto = null;
+    pose.rindo = 0;
+    if (!gesto) return;
+    const g = n - gesto.ini, fala = falando();
+    pose.susto = 0;
+    if (gesto.tipo === 'risada') { pose.rindo = 1; pose.abertura = g % 30 < 24 ? 0 : 1; pose.boca = [1, 2, 3, 2][Math.floor(n / 2) % 4]; pose.dx = pose.dy = 0; }
+    else if (gesto.tipo === 'afago') { pose.rindo = 1; pose.abertura = 0; pose.antena = [0, 1, 0, -1][n % 4]; if (!fala) pose.boca = 0; }
+    else if (gesto.tipo === 'coracao') { pose.dx = -2; pose.dy = 3; if (g % 24 < 10) pose.abertura = 0.5; }
+    else if (gesto.tipo === 'joinha') { pose.dx = pose.dy = 0; }
+  }
+  const saltinho = () => gesto && gesto.tipo === 'risada' ? -(Math.floor((n - gesto.ini) / 2) % 2) * 2 : 0;
+  const amasso = () => gesto && gesto.tipo === 'afago' ? Math.round(3 + 3 * Math.sin((n - gesto.ini) / 2.2)) : 0;   // quanto o moicano abaixa
+  function desenharGesto() {                       // na cena, junto do Fox
+    if (!gesto) return;
+    const x0 = FOX.x + vista.x, y0 = FOX.y + vista.y, g = n - gesto.ini, N = '#07040c', P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
+    if (gesto.tipo === 'joinha') {
+      const x = x0 + 64, y = y0 + 82 + Math.max(0, 5 - g) * 8 - (g > 8 && g < 12 ? 2 : 0), mao = paleta.pele, s = paleta.peleSombra;
+      P(x + 1, y + 20, 15, 30, N); P(x + 2, y + 21, 13, 29, paleta.jaquetaLuz); P(x + 2, y + 21, 13, 2, paleta.jaquetaSombra);   // manga
+      P(x - 1, y + 7, 19, 14, N); P(x + 3, y - 2, 8, 11, N);
+      P(x, y + 8, 17, 12, mao); P(x + 4, y - 1, 6, 10, mao); P(x + 8, y, 2, 8, s); P(x + 4, y - 1, 2, 2, paleta.peleLuz);          // punho e polegar
+      for (let k = 0; k < 3; k++) P(x + 8, y + 11 + k * 3, 9, 1, s);
+      if (g > 8 && g < 30) for (const [i, j] of [[-5, -3], [17, -4], [20, 4]]) { P(x + i - 1, y + j, 3, 1, '#ffe98a'); P(x + i, y + j - 1, 1, 3, '#ffe98a'); }
+    }
+    if (gesto.tipo === 'coracao' && pose.estilo !== 'anime') for (const x of [27, 62]) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P(x0 + x + i * 3 - (j >> 1), y0 + 75 + j, 1, 1, '#ff7f9c');   // sem jeito
+    if (gesto.tipo === 'afago' && !gesto.dedo) {   // a mão de quem está do outro lado da tela
+      const x = x0 + 32 + Math.sin(g / 4) * 13, y = y0 + 5 + amasso() - Math.max(0, 4 - g) * 6, cores = { y: '#f6d06a', s: '#c8963a', b: '#5ad0ff', w: '#ffffff' };
+      for (const contorno of [1, 0]) MAO.forEach((l, j) => [...l].forEach((c, i) => { if (c !== '.') { if (contorno) P(x + i - 1, y + j - 1, 3, 3, N); else P(x + i, y + j, 1, 1, cores[c]); } }));
+    }
+    if (gesto.tipo === 'risada' && g % 10 < 6) for (const [x, y] of [[8, 60], [86, 58], [4, 74], [90, 72]]) P(x0 + x, y0 + y, 3, 1, '#ffe98a');   // tracinhos de riso
+  }
+  function mostrarReacoes() {                      // a fileira, por cima de tudo, acima da caixa de fala
+    if (!barra) return;
+    const E = 2, sobe = Math.max(0, 3 - (n - barra.ini)) * 4, some = barra.ate - n < 6;
+    if (some) ctx.globalAlpha = (barra.ate - n) / 6;
+    REACOES.forEach((id, i) => {
+      const x = BARRA.x + i * BARRA.passo, y = BARRA.y + sobe, ls = ICONES[id], l = ls[0].length;
+      caixa(ctx, x, y, BARRA.l, BARRA.a, '#0b0912', '#8f1c6b');
+      ls.forEach((linha, j) => [...linha].forEach((c, k) => { if (c !== '.') { ctx.fillStyle = COR_ICONE[c]; ctx.fillRect(x + ((BARRA.l - l * E) >> 1) + k * E, y + ((BARRA.a - ls.length * E) >> 1) + j * E, E, E); } }));
+    });
+    ctx.globalAlpha = 1;
   }
 
   // ---------- Moicano conforme o clima: chuva, calor, noite, normal ----------
@@ -1990,9 +2102,10 @@
     const z = vista.zoom, W = Sprites.W, H = Sprites.H;
     if (z > 1) { tc.drawImage(img, TV.l / 2 - W * z / 2 + x - FOX.x, -54 + respiro, W * z, H * z); return; }
     const l = Math.round(W * vista.larg), pulo = n < felizAte ? -Math.abs(6 - n % 12) : 0;
-    const X = x + vista.x + ((W - l) >> 1), Y = y + vista.y + pulo;
+    const X = x + vista.x + ((W - l) >> 1), Y = y + vista.y + pulo + saltinho(), am = amasso();
     tc.drawImage(img, 0, CORTE, W, H - CORTE, X, Y + CORTE, l, H - CORTE);
-    tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, l, CORTE);
+    if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, l, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, l, CORTE - 44); }
+    else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, l, CORTE);
   }
   function desenharObjeto() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
@@ -2215,12 +2328,13 @@
     P(6, MENU_Y - 3, TV.l - 12, 1, '#2a2438');
     const feitas = tarefasDeHoje().itens;
     itensDoMenu().forEach(([id, nome], i) => {
-      const y = MENU_Y + i * MENU_L, ativo = id === 'expediente' && emTrabalho();
+      const y = MENU_Y + i * MENU_L, ativo = id === 'foco' ? !!foco : id === 'expediente' && emTrabalho();
       if (ativo) P(4, y, TV.l - 8, MENU_L - 2, '#1c2436');
       if (i) P(10, y - 2, TV.l - 20, 1, '#1c1828');
       P(10, y + 11, 4, 4, ['#ff7fca', '#5ad0ff', '#f0d040', '#6fd08a', '#c08fff'][i % 5]);
       Sprites.texto(tc, nome, 20, y + 7, ativo ? '#6fd08a' : '#b9c0cc', 1);
       if (ativo) Sprites.texto(tc, 'FIM', TV.l - 24, y + 7, '#ff7fca', 1);
+      else if (id === 'foco') Sprites.texto(tc, FOCO_MIN + ' MIN', TV.l - 8 - 36, y + 7, '#8a86a0', 1);
       if (id === 'tarefas' && feitas.length) {
         const s = feitas.filter(t => t.feita).length + '/' + feitas.length;
         Sprites.texto(tc, s, TV.l - 8 - s.length * 6, y + 7, '#6fd08a', 1);
@@ -2258,6 +2372,7 @@
       for (const [i, j, l] of [[0, 0, 3], [4, 0, 3], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]) tc.fillRect(x + i, y + j, l, 1);
     }
     if (objeto) desenharObjeto();
+    desenharGesto();
     if (foco && !alerta) desenharMesa();
     if (acao() === 'festa') for (let k = 0; k < 30; k++) {          // confete
       tc.fillStyle = ['#ff7fca', '#f0d040', '#5ad0ff', '#6fd08a'][k % 4];
@@ -2467,12 +2582,12 @@
     n++;
     const c = Clima.agora();
     cuidarDaMexida(); cuidarDosAlertas(); pintarMoicano(c); vestir(c); desenharLetreiro(c); desenharJanela(c);
-    passear(); atuar(); sortearGlitch();
+    passear(); atuar(); cuidarDasReacoes(); sortearGlitch();
     if (jogo) { if (!alerta && !menu) jogo.passo(); jogo.pose(pose); }
     if (pose.estilo) {                               // só os estilos usam: mãos ocupadas, aviso na tela e visor aberto
-      pose.ocupado = objeto || foco || jogo || briga || ['agua', 'noticia'].includes(acao()) ? 1 : 0;
+      pose.ocupado = objeto || gesto || foco || jogo || briga || ['agua', 'noticia'].includes(acao()) ? 1 : 0;
       pose.brilho = alerta && n % 12 < 6 ? 1 : 0;
-      if (pose.boca || pose.susto || pose.bracos || falando() || acao() === 'agua' || objeto && ['cafe', 'comida', 'chiclete', 'pipoca', 'lanche'].includes(objeto.tipo)) abertoAte = n + seg(1);
+      if (pose.boca || pose.susto || pose.bracos || gesto || falando() || acao() === 'agua' || objeto && ['cafe', 'comida', 'chiclete', 'pipoca', 'lanche'].includes(objeto.tipo)) abertoAte = n + seg(1);
       pose.aberto = n < abertoAte ? 1 : 0;
     }
     // "trava": congela o Fox e depois solta
@@ -2489,7 +2604,7 @@
       caixa(ctx, JANELINHA.x - 2, JANELINHA.y - 2, TV.l + 4, popA + 4, '#05040a', '#8f1c6b');
       ctx.drawImage(pop, 0, 0, TV.l, popA, JANELINHA.x, JANELINHA.y, TV.l, popA);
     }
-    mostrarFala();
+    mostrarFala(); mostrarReacoes();
     if (mini) {                                      // passeia em cima do console
       ctx.save();
       ctx.beginPath(); ctx.rect(0, CONS.y - 26, LARG, 26); ctx.clip();
@@ -2545,12 +2660,24 @@
   palco.addEventListener('pointerdown', e => {
     Mexida.dedo();
     foiLongo = false; inicioToque = [e.clientX, e.clientY];
+    const r = tela.getBoundingClientRect();
+    esfrega = jogo || menu || alerta || foco || (e.clientY - r.top) / r.height * ALT >= CONS.y ? null : { ponta: e.clientX, lado: 0 };
     clearTimeout(segurando);
     const p = noTabuleiro(e);
     if (!jogo) segurando = setTimeout(abrirPainel, 900);
     else if (p && !alerta) segurando = setTimeout(() => { if (jogo) { foiLongo = true; jogoAte = n + seg(300); jogo.segurar(...p); } }, 350);
   });
+  let esfrega = null;                              // afago: o dedo vai e volta pelo menos 30 pixels
   palco.addEventListener('pointermove', e => {
+    if (esfrega) {
+      const d = e.clientX - esfrega.ponta;
+      if (esfrega.lado * d > 0 || !esfrega.lado && Math.abs(d) > 30) { esfrega.lado = Math.sign(d); esfrega.ponta = e.clientX; }
+      else if (esfrega.lado && Math.abs(d) > 30) {   // voltou
+        esfrega.lado = Math.sign(d); esfrega.ponta = e.clientX; clearTimeout(segurando);
+        if (gesto && gesto.dedo) gesto.ate = n + seg(2);
+        else { foiLongo = true; acordadoAte = n + seg(30); registrarToque(); reagir('afago', true); }
+      }
+    }
     if (inicioToque && Math.hypot(e.clientX - inicioToque[0], e.clientY - inicioToque[1]) > 15) clearTimeout(segurando);
   });
   palco.addEventListener('pointerup', e => {
@@ -2579,7 +2706,6 @@
     const r = tela.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * ALT, x = (e.clientX - r.left) / r.width * LARG;
     acordadoAte = n + seg(30);
     const disse = registrarToque();
-    const focar = () => alternarFoco();
     const fecharAviso = () => {                                    // no lembrete, quer dizer "feito"
       if (alerta.lembrete) pausaFeita(alerta.lembrete);
       else { alerta = null; falaEm = n + seg(3); }
@@ -2592,14 +2718,18 @@
     else if (y >= CONS.y && x >= 122) alternarMenu();
     else if (y >= CONS.y && x >= 72) {                             // botão principal
       apertadoAte = n + 3;
-      if (menu) menu = null; else if (alerta) fecharAviso(); else focar();
+      if (menu) menu = null; else if (alerta) fecharAviso(); else if (foco) alternarFoco(); else alternarReacoes();
     }
     else if (menu) escolherNoMenu(x, y);
     else if (alerta) fecharAviso();
     else if (y < CONS.y) {
       const agora = performance.now();
-      if (agora - toqueEm < 400) { toqueEm = 0; focar(); }
-      else { toqueEm = agora; if (!foco && !disse) mostrarResumo(); }
+      if (agora - toqueEm < 400) { toqueEm = 0; barra = null; alternarFoco(); }
+      else if (reacaoEm(x, y)) { toqueEm = 0; reagir(reacaoEm(x, y)); }
+      else {
+        toqueEm = agora; barra = null;
+        if (!foco && !disse) mostrarResumo();
+      }
     }
     manterAcesa();
     Clima.toque();

@@ -15,16 +15,19 @@ Feito em HTML, CSS e JavaScript puros, sem build.
 
 Em cima, o humor do Fox, o que ele está fazendo e a temperatura. Atrás dele, um bairro de
 São Paulo por hora, que desliza devagar. A fala aparece numa caixa e some sozinha. Embaixo,
-o console: relógio, bateria, botão de foco e MENU.
+o console: relógio, bateria, botão de reações e MENU.
 
 ## Gestos
 
 - **Tocar no Fox:** resumo do momento. Durante um aviso, o toque fecha o aviso; durante
   um lembrete (água, olhos, levantar), marca como feito e o Fox conta quantos foram no dia.
-- **Botão redondo, ou dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções). O
-  Fox trabalha junto num notebook; depois de cada foco vem uma pausa de 5 minutos (15 a
+- **Reações:** o botão redondo mostra cinco ícones por alguns segundos: joinha, coração,
+  risada, afago e tchau. Ele responde conforme o assunto, a hora e o visual. O afago também é um
+  gesto: esfregar o dedo nele, indo e voltando. Três reações no dia deixam o Fox animado.
+- **Modo foco, no MENU ou com dois toques no Fox:** 25 minutos sem interrupções. Para cancelar, o
+  botão redondo, que nessa hora mostra quanto falta. O Fox trabalha junto num notebook; depois de cada foco vem uma pausa de 5 minutos (15 a
   cada quatro focos), e dois toques na pausa começam o próximo foco.
-- **MENU:** modo trabalho, tarefas do dia (até três; o que ficou de ontem já aparece) e jogos.
+- **MENU:** modo foco, modo trabalho, tarefas do dia (até três; o que ficou de ontem já aparece) e jogos.
 - **Jogos:** SAIR volta ao Fox. Na partida, só bateria e ônibus interrompem, e o jogo espera.
   - **Palavra do dia:** cinco letras, seis tentativas, uma por dia. Os acentos entram sozinhos;
     o botão redondo envia; segurar o apagar limpa a linha. Guarda a partida do dia, os acertos

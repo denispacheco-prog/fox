@@ -129,7 +129,7 @@ const Sprites = (() => {
   }
 
   // abertura: 1 = aberto, 0.5 = meio fechado, 0 = fechado
-  function olhos(m, abertura, dx, dy, susto) {
+  function olhos(m, abertura, dx, dy, susto, rindo) {
     for (const s of [0, 1]) {
       const cx = s ? 60 : 35, dir = s ? -1 : 1;
       for (let y = -8; y <= 8; y++) for (let x = -10; x <= 10; x++) {
@@ -144,7 +144,8 @@ const Sprites = (() => {
         if (r <= 0.8 && d <= (susto ? 12 : 25)) ponto(m, X, Y, d <= (susto ? 3 : 7) ? 'pupila' : 'iris');
       }
       if (abertura === 1) { ponto(m, cx + dx - 2, 63 + dy, 'olho'); ponto(m, cx + dx - 1, 63 + dy, 'olho'); ponto(m, cx + dx - 2, 62 + dy, 'olho'); }
-      if (abertura === 0) linha(m, cx - 8, 66 - dir * 2, cx + 8, 66 + dir * 2, 'contorno', 1);
+      if (abertura === 0 && rindo) for (let x = -8; x <= 8; x++) for (const j of [0, 1]) ponto(m, cx + x, 62 + (x / 8) ** 2 * 5 + j, 'contorno');
+      else if (abertura === 0) linha(m, cx - 8, 66 - dir * 2, cx + 8, 66 + dir * 2, 'contorno', 1);
       // Sobrancelha
       linha(m, cx - 8, 55 - dir * 2, cx + 8, 55 + dir * 2, 'moicanoSombra', 2);
     }
@@ -345,7 +346,7 @@ const Sprites = (() => {
   let baseCostas = null;
   // Códigos da roupa (podem se somar): h havaiana, n/N pisca-pisca, c cachecol, o óculos,
   // a astronauta, p piloto, v visor (v0-v5: o brilho passando), m capacete de moto, k mecânico.
-  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '' } = {}) {
+  function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '', rindo = 0 } = {}) {
     const m = nova();
     antenas(m, antena);
     bracos(m, br);
@@ -358,7 +359,7 @@ const Sprites = (() => {
     if (/n/i.test(roupa)) vestirLuzes(m, roupa.includes('N') ? 1 : 0);
     if (roupa.includes('m')) vestirMoto(m, c);
     if (!c) {
-      olhos(m, abertura, dx, dy, susto); boca(m, b);
+      olhos(m, abertura, dx, dy, susto, rindo); boca(m, b);
       if (roupa.includes('o')) vestirOculos(m);
       const v = /v(\d?)/.exec(roupa);
       if (v) vestirVisor(m, v[1] ? +v[1] : -1);

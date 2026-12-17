@@ -5,7 +5,8 @@
 //   moicanos    cores do moicano: rosa, azul (chuva), laranja (calor), roxo (noite)
 //   cidade(noite)   [modo, cor de cima, cor de baixo] que tinge São Paulo, uma camada por linha
 //   quadro(pose)    matriz de cores: nome da paleta ou cor direta. Além das poses de sempre:
-//                   ocupado (mãos com outra coisa), brilho (aviso na tela) e aberto (falando ou comendo)
+//                   ocupado (mãos com outra coisa), brilho (aviso na tela) aberto (falando ou comendo)
+//                   e rindo (olhos fechados para cima)
 const Estilos = (() => {
   const W = 96, H = 132;
   // Folha de desenho com as formas básicas. s: 1 = lado direito (espelhado)
@@ -207,11 +208,11 @@ const Estilos = (() => {
       paleta: { pele: '#7fdc94', peleSombra: '#48a880', peleLuz: '#b4f4b8', jaqueta: '#34305c', jaquetaLuz: '#5a5494', jaquetaSombra: '#221e42', camiseta: '#e83a5a' },
       moicanos: { rosa: ['#ff4fae', '#c02a90', '#ffb4e0'], azul: ['#3f9cf8', '#2560c0', '#b0e0ff'], laranja: ['#ff9630', '#cc5a18', '#ffdc90'], roxo: ['#a65cf6', '#6a30b8', '#dcb8ff'] },
       cidade: noite => noite ? [['overlay', 'rgba(60,50,220,.55)', 'rgba(230,70,200,.5)']] : [['overlay', 'rgba(20,140,255,.75)', 'rgba(255,190,220,.55)'], ['screen', 'rgba(30,90,170,.35)', 'rgba(90,120,190,.3)']],
-      quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '' } = {}) {
+      quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '', rindo = 0 } = {}) {
         let f;
         if (br) { f = folha(); bracos(f, br); f.por({ m: pronta(c ? 'animeCostas' : 'anime', c ? costas : frente) }); } else f = folha(pronta(c ? 'animeCostas' : 'anime', c ? costas : frente));
         if (!c) {
-          olhos(f, { abertura, dx, dy, susto, bracos: br });
+          olhos(f, { abertura, dx, dy, susto, bracos: br || rindo });
           for (const x of [32, 58]) for (let i = 0; i < 3; i++) f.linha(x + i * 3, 82, x + i * 3 - 1, 80, '#f07a98');   // rubor
           f.ponto(48, 79, VS); f.ponto(48, 80, N);
           boca(f, b, susto);
@@ -236,7 +237,8 @@ const Estilos = (() => {
   const V = 'pele', VS = 'peleSombra', VL = 'peleLuz', R = 'moicano', RS = 'moicanoSombra', RL = 'moicanoLuz';
   const lado = s => x => s ? 95 - x : x;
   // Olho recortado numa forma: branco, íris e pupila que andam, pálpebra que desce. o: cores e medidas
-  function olho(f, forma, cx, cy, o, { abertura, dx, dy, susto, bracos }) {
+  function olho(f, forma, cx, cy, o, { abertura, dx, dy, susto, bracos, rindo }) {
+    bracos = bracos || rindo;
     const xs = forma.map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), meio = (x0 + x1) / 2, raio = (x1 - x0) / 2;
     const ys = forma.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
     if (!abertura) {                               // fechado: para baixo no sono, para cima na festa
@@ -376,7 +378,7 @@ const Estilos = (() => {
       cidade: noite => noite ? [['overlay', 'rgba(90,30,150,.7)', 'rgba(200,60,120,.6)']] : [['color', 'rgba(96,50,150,.7)', 'rgba(240,140,80,.75)'], ['screen', 'rgba(70,36,120,.6)', 'rgba(210,110,60,.5)']],
       luzes: [[30, 30], [38, 19], [47, 14], [57, 18], [66, 30], [43, 33], [55, 34]],
       rosto(f, p) {
-        const FORMA = [[26, 62], [34, 59], [43, 66], [40, 72], [31, 71]], sobe = p.susto ? -3 : 0, leve = p.susto || p.bracos;   // sobrancelha de bravo só em repouso
+        const FORMA = [[26, 62], [34, 59], [43, 66], [40, 72], [31, 71]], sobe = p.susto ? -3 : 0, leve = p.susto || p.bracos || p.rindo;   // sobrancelha de bravo só em repouso
         for (const s of [0, 1]) {
           const X = lado(s);
           olho(f, FORMA.map(([x, y]) => [X(x), y]), s ? 59 : 37, 66, { traco: N, tampa: s ? VS : V, branco: s ? '#e8dcc0' : '#fbf4e0', iris: '#e89a20', rx: 3.6, ry: 4.2 }, p);
