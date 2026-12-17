@@ -427,7 +427,7 @@ const Jogos = (() => {
     return p.p.length >= 6 || p.ganhou === diaDe(dia) ? 'FEITA' : p.p.length + '/6';
   }
 
-  const criadores = { palavra, minado, duelo };
-  return { marca, corrigir, semAcento, palavraDe, LISTA: [['palavra', 'PALAVRA DO DIA'], ['minado', 'CAMPO MINADO'], ['duelo', 'DUELO DE MONSTROS']], criar: (id, k) => criadores[id](k) };
+  const criadores = { palavra, minado, duelo, xadrez: k => JogoXadrez.criar(k) };   // o xadrez mora no jogo-xadrez.js
+  return { marca, corrigir, semAcento, palavraDe, LISTA: [['palavra', 'PALAVRA DO DIA'], ['xadrez', 'XADREZ'], ['minado', 'CAMPO MINADO'], ['duelo', 'DUELO DE MONSTROS']], criar: (id, k) => criadores[id](k) };
 })();
 if (typeof module !== 'undefined') module.exports = Jogos;

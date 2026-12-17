@@ -30,12 +30,16 @@ o console: relógio, bateria, botão de foco e MENU.
     o botão redondo envia; segurar o apagar limpa a linha. Guarda a partida do dia, os acertos
     e os dias seguidos. Palavras em `palavras.js`, com dicionário de
     [fserb/pt-br](https://github.com/fserb/pt-br) (MIT).
+  - **Xadrez:** 2 minutos para cada um, mais 2 segundos por lance, sem voltar atrás. As cores
+    alternam e o tabuleiro muda a cada partida. Três níveis: tranquilo, esperto e bravo. No fim,
+    o Fox mostra até dois momentos para rever (peça solta, garfo, mate perdido...) e deixa você
+    tentar de novo. O motor (`xadrez.js`) é próprio, roda no aparelho e em segundo plano.
   - **Campo minado:** 8 x 10, com 10 alfinetes. O botão redondo alterna entre cavar e
     marcar; segurar o dedo também marca. Tocar num número já completo abre os vizinhos.
   - **Duelo de monstros:** você é o besouro, o Fox é o polvo. Golpe vence raio, raio vence
     escudo, escudo vence golpe. A provocação dele às vezes entrega o golpe. Com duas vidas,
     o botão redondo libera a fúria, que dobra o próximo acerto.
-  - Testes: `?debug&jogo=palavra&palavra=banco`, `?debug&jogo=minado` e `?debug&jogo=duelo`.
+  - Testes: `?debug&jogo=palavra&palavra=banco`, `?debug&jogo=xadrez&nivel=esperto&tab=2&fen=...`, `?debug&jogo=minado` e `?debug&jogo=duelo`.
 - **Duas batidinhas na mesa:** o Fox acena. Uma pancada forte assusta; tirar o celular
   do lugar também. Só usa o acelerômetro (nada de câmera ou microfone). Para calibrar,
   abra com `?debug` e veja a força em "sensor"; `&limiar=` muda a sensibilidade.

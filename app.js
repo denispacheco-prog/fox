@@ -1230,6 +1230,8 @@
     estourar: (...p) => estourar(...p), demolir: (...p) => demolir(...p), tremer: () => { tremor = n + 4; },
     dia: () => Clima.dia(), minutos: () => Clima.minutos(),
     forcada: () => comDebug && /^[a-zà-ú]{5}$/i.test(qs.get('palavra') || '') ? qs.get('palavra') : '',   // teste: ?debug&jogo=palavra&palavra=banco
+    tela: (l, a) => novaTela(l, a), carimbo: (img, x, y) => ctx.drawImage(img, Math.round(x), Math.round(y)),
+    teste: nome => comDebug ? qs.get(nome) : null,   // ?debug&jogo=xadrez&nivel=esperto&tab=2&fen=...
     recordes: () => Clima.ler('jogos') || {},
     recorde: (nome, v) => { if (!comDebug) Clima.gravar('jogos', { ...(Clima.ler('jogos') || {}), [nome]: v }); },
   };
@@ -1982,7 +1984,7 @@
 
   // ---------- Cena: o Fox e o que ele tem nas mãos, com fundo transparente ----------
   const [tv, cena] = novaTela(TV.l, TV.a);
-  const [pop, pc] = novaTela(TV.l, TV.a);          // janelinha
+  const [pop, pc] = novaTela(TV.l, 180);           // janelinha (o menu de jogos é mais alto que a cena)
   const [silhueta, sc] = novaTela(TV.l, TV.a);     // contorno escuro que separa o Fox da cidade
   let tc = cena, popA = 0;                         // tc: onde se desenha agora; popA: altura da janelinha (0 = fechada)
   tc.imageSmoothingEnabled = false;
@@ -2209,7 +2211,7 @@
   // Menu: o que você vai fazer agora
   function desenharMenu() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(x, y, l, a); };
-    P(0, 0, TV.l, TV.a, '#0b0912');
+    P(0, 0, TV.l, alturaDoMenu(), '#0b0912');
     const titulo = menu.jogos ? 'VAMOS JOGAR?' : 'O QUE VAMOS FAZER?';
     Sprites.texto(tc, titulo, (TV.l - titulo.length * 6) >> 1, 3, '#f0b040', 1);
     P(6, MENU_Y - 3, TV.l - 12, 1, '#2a2438');
@@ -2218,7 +2220,7 @@
       const y = MENU_Y + i * MENU_L, ativo = id === 'expediente' && emTrabalho();
       if (ativo) P(4, y, TV.l - 8, MENU_L - 2, '#1c2436');
       if (i) P(10, y - 2, TV.l - 20, 1, '#1c1828');
-      P(10, y + 11, 4, 4, ['#ff7fca', '#5ad0ff', '#f0d040', '#6fd08a'][i % 4]);
+      P(10, y + 11, 4, 4, ['#ff7fca', '#5ad0ff', '#f0d040', '#6fd08a', '#c08fff'][i % 5]);
       Sprites.texto(tc, nome, 20, y + 7, ativo ? '#6fd08a' : '#b9c0cc', 1);
       if (ativo) Sprites.texto(tc, 'FIM', TV.l - 24, y + 7, '#ff7fca', 1);
       if (id === 'tarefas' && feitas.length) {
