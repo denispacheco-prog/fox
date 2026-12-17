@@ -304,7 +304,7 @@ const Jogos = (() => {
     return Palavras.DO_DIA[(i % q + q) % q].toUpperCase();
   }
   function palavra(k) {
-    const X = 45, Y = 128, L = 18, TY = 247, TL = 22, MAX = 6;
+    const X = 35, Y = 101, L = 22, TY = 247, TL = 22, MAX = 6;
     const TECLAS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<'];   // <: apagar
     const CORES = ['#1c1828', '#e0369a', '#2a7a4a'], CLARAS = ['#2a2438', '#ff7fca', '#4fae6a'];   // rosa do moicano
     const um = l => l[Math.floor(Math.random() * l.length)];
@@ -375,23 +375,23 @@ const Jogos = (() => {
       },
       desenhar() {
         const { R, T } = k, festa = t < feliz && !virando() || fase === 'ganhou' && t >= fimEm && t - fimEm < 48;
-        k.fox(42, 50 + (festa ? -Math.abs(3 - t % 6) : 0));
+        k.fox(58, 49 + (festa ? -Math.abs(3 - t % 6) : 0), 2 / 3);   // menor, para sobrar espaço para a grade
         k.caixa(X - 3, Y - 3, 5 * L + 5, MAX * L + 5, '#0b0912', '#4a4060');
         const mao = k.cor('pele'), dedo = k.cor('peleSombra');
-        for (const x of [X + 2, X + 74]) { R(x, Y - 7, 14, 8, mao); for (let d = 4; d < 13; d += 5) R(x + d, Y - 7, 1, 8, dedo); }
+        for (const x of [X + 16, X + 83]) { R(x, Y - 6, 10, 6, mao); for (let d = 3; d < 9; d += 3) R(x + d, Y - 6, 1, 6, dedo); }
         const abertas = {};                          // melhor nota de cada letra, para pintar o teclado
         for (let l = 0; l < MAX; l++) for (let i = 0; i < 5; i++) {
           const x = X + i * L, y = Y + l * L, p = palpites[l], passou = l < palpites.length - 1 || t - viraEm > 2 + i * 3;
           if (p && passou) {
             const v = notas[l][i], bonita = p === alvo ? certa : dicionario().get(p) || p;
             R(x, y, L - 1, L - 1, CORES[v]); R(x, y, L - 1, 1, CLARAS[v]);
-            if (v === 1) R(x + 14, y + 2, 2, 2, '#ffd6f2');
-            T(bonita[i], x + 6, y + 3, v ? '#ffffff' : '#8a84a4');
+            if (v === 1) R(x + 18, y + 2, 2, 2, '#ffd6f2');
+            T(bonita[i], x + 6, y + 1, v ? '#ffffff' : '#8a84a4', 2);
             abertas[p[i]] = Math.max(abertas[p[i]] ?? -1, v);
           } else {
             const letra = p ? p[i] : l === palpites.length && fase === 'joga' ? atual[i] : '', vez = l === palpites.length && fase === 'joga' && i === atual.length;
             R(x, y, L - 1, L - 1, vez && t % 12 < 6 ? '#8f1c6b' : letra ? '#5e5488' : '#2a2438'); R(x + 1, y + 1, L - 3, L - 3, '#120f1c');
-            if (letra) T(letra, x + 6, y + 3, '#e8e4c8');
+            if (letra) T(letra, x + 6, y + 1, '#e8e4c8', 2);
           }
         }
         if (fase !== 'joga' && t >= fimEm) {

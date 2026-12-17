@@ -1215,15 +1215,15 @@
   let jogo = null, jogoAte = 0;
   const kit = {
     R: (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(Math.round(x), Math.round(y), l, a); },
-    T: (t, x, y, cor) => Sprites.texto(ctx, t, x, y, cor, 1),
+    T: (t, x, y, cor, e = 1) => Sprites.texto(ctx, t, x, y, cor, e),
     S: (t, x, y, cor) => textoComSombra(t, x, y, cor),
     caixa: (x, y, l, a, fundo, borda) => caixa(ctx, x, y, l, a, fundo, borda),
     quebrar: (t, colunas) => quebrar(t, colunas),
     cor: nome => paleta[nome],
-    fox(x, y) {                                    // tamanho normal, com contorno
-      const sombra = fox(pose, '#05040a');
-      for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sombra, x + i, y + j);
-      ctx.drawImage(fox(pose), x, y);
+    fox(x, y, e = 1) {                             // com contorno; e: escala (1 = tamanho normal)
+      const l = Math.round(Sprites.W * e), a = Math.round(Sprites.H * e), sombra = fox(pose, '#05040a');
+      for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sombra, x + i, y + j, l, a);
+      ctx.drawImage(fox(pose), x, y, l, a);
     },
     mini: (x, y, passo) => Sprites.mini(ctx, x, y, passo, paleta, pose.roupa),
     briga: b => { briga = b; poeira = []; if (b) vistaX = 40; else brigaEm = Math.max(brigaEm, n + seg(600)); },
