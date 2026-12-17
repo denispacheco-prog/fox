@@ -926,6 +926,8 @@
     astronauta: ['Traje espacial pronto. Volto para casa?', 'Aqui dentro do capacete o ar é meu.', 'Houston, aqui é o Fox. Tudo certo.'],
     mecanico: ['Hoje eu conserto qualquer coisa.', 'Chave inglesa no bolso. Algo quebrado aí?', 'Graxa no rosto é sinal de trabalho.'],
     couro: ['Jaqueta de couro, tachinhas e atitude.', 'Punk de raiz, todo dia.'],
+    escafandro: ['Vinte mil léguas debaixo da Paulista.', 'Choveu tanto que vim preparado.', 'Capitão Fox, do submarino Moicano.', 'Daqui de dentro, a cidade é um aquário.'],
+    botanico: ['Anotei mais uma planta que nasceu na calçada.', 'O ipê da esquina já está dando flor.', 'Samambaia de varanda é patrimônio paulistano.', 'Cada rachadura do asfalto tem um jardim.'],
     aventura: ['Pelo poder do alfinete gigante!', 'Todo portal de volta para casa fecha na minha vez.', 'Hoje o vilão se deu mal. No próximo episódio tem mais.'],
     artdeco: ['Hoje eu sou só linha reta e mistério.', 'A noite é elegante. Eu também.', 'Meu moicano tem vinte andares.'],
     detetive: ['A cidade tem mil segredos. Anotei três.', 'Era uma tarde quente. O café, frio.', 'Siga o alfinete. Sempre siga o alfinete.'],
@@ -2007,6 +2009,8 @@
     { nome: 'COURO', roupa: '' },
     { nome: 'ASTRONAUTA', roupa: 'a', cores: Sprites.TRAJES.astronauta },
     { nome: 'MECÂNICO', roupa: 'k', cores: Sprites.TRAJES.mecanico },
+    { nome: 'ESCAFANDRO', roupa: 'e', cores: Sprites.TRAJES.escafandro },
+    { nome: 'BOTÂNICO', roupa: 'b', cores: Sprites.TRAJES.botanico },
     // Estilos: o Fox por outro artista (estilos.js)
     { nome: 'ANIME', roupa: '', estilo: 'anime' },
     { nome: 'AVENTURA 80', roupa: '', estilo: 'aventura' },
@@ -2036,7 +2040,7 @@
       let canal = CANAIS[visual.canal];
       if (!visual.canal) {
         canal = CANAIS[canalDoDia(hoje)];
-        const quente = canal.roupa === 'a';              // o traje espacial dispensa cachecol
+        const quente = /[ae]/.test(canal.roupa);         // os trajes fechados dispensam cachecol
         roupaBase = canal.roupa + (hoje.slice(5, 7) === '12' ? 'n' : '') + (c.tipo && c.temp <= 15 && !quente ? 'c' : '');
       } else roupaBase = canal.roupa;
       if (foco) roupaBase += 'o';
@@ -2353,6 +2357,62 @@
     tc.fillStyle = '#000'; tc.fillRect(0, 44, TV.l, 58);
     alerta.titulo.forEach((t, i) => Sprites.texto(tc, t, TV.l / 2 - t.length * 6, 50 + i * 24, i ? '#ff7fca' : '#f0b040', 2));
   }
+  // Botânico: samambaia pendurada à esquerda e hera descendo à direita, atrás do Fox
+  function desenharJardim() {
+    const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
+    const v = Math.sin(n / 30);
+    P(41, 0, 1, 34, '#4a3a2a');                                      // corda
+    P(35, 34, 13, 8, '#b5472f'); P(34, 33, 15, 2, '#d9683a'); P(36, 41, 11, 2, '#7a2c22');   // vaso de barro
+    for (let k = 0; k < 7; k++) {                                    // folhas da samambaia, caindo em arco
+      const a = -1.3 + k * 0.43, l = 16 + (k % 3) * 4;
+      for (let i = 0; i < l; i++) {
+        const t = i / l, x = 41 + Math.sin(a) * i * 0.9 + v * t * 2, y = 36 + Math.abs(Math.cos(a)) * -4 + t * t * 26 + i * 0.3;
+        P(x, y, 1, 1, '#2f8f4a');
+        if (i % 2 && i > 2) { P(x - 1, y + 1, 1, 1, '#5aa84a'); P(x + 1, y + 1, 1, 1, '#5aa84a'); }
+      }
+    }
+    for (const [x0, l, f] of [[116, 70, 0], [122, 48, 2]]) for (let i = 0; i < l; i += 1) {   // hera
+      const x = x0 + Math.sin(i / 9 + f + v) * 2, y = i;
+      P(x, y, 1, 1, '#2f6a3a');
+      if (i % 7 === 3) { P(x - 3, y, 3, 2, '#4a9a4a'); P(x - 2, y + 2, 1, 1, '#4a9a4a'); }
+      if (i % 7 === 0) { P(x + 1, y, 3, 2, '#5aa84a'); P(x + 2, y + 2, 1, 1, '#5aa84a'); }
+    }
+    for (let k = 0; k < 5; k++) {                                     // sementes de dente-de-leão no ar
+      const f = (n / 400 + k / 5) % 1, x = (k * 41 + f * 90 + Math.sin(f * 12 + k) * 6) % TV.l, y = 100 - f * 90 + k * 7;
+      P(x, y, 1, 1, '#f0e6c8'); P(x - 1, y - 1, 3, 1, 'rgba(240,230,200,.5)');
+    }
+  }
+  // Escafandro: a chuva alagou tudo. A água sobe até cobrir o capacete e desce, num ciclo de 3 minutos.
+  let alagaIni = -1;
+  function desenharAgua() {
+    if (!pose.roupa.includes('e')) { alagaIni = -1; return; }
+    if (alagaIni < 0) alagaIni = n - (comDebug ? seg(+qs.get('alaga') || 0) : 0);   // teste: ?debug&alaga=90
+    const t = (n - alagaIni) / QPS, chegada = Math.min(1, t / 8);
+    const nivel = Math.round(TV.a - (TV.a - 118) * chegada - (118 - 26) * (0.5 - 0.5 * Math.cos(t / 180 * Math.PI * 2)));
+    ctx.save(); ctx.translate(CENA.x, CENA.y); ctx.scale(2, 2);
+    const P = (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(Math.round(x), Math.round(y), l, a); };
+    const fundo = ctx.createLinearGradient(0, nivel, 0, TV.a);
+    fundo.addColorStop(0, 'rgba(60,150,190,.34)'); fundo.addColorStop(1, 'rgba(10,40,90,.55)');
+    P(0, nivel, TV.l, TV.a - nivel, fundo);
+    for (let k = 0; k < 4; k++) P(40 + k * 22 + Math.sin(n / 40 + k) * 4, nivel + 2, 3, TV.a, 'rgba(190,240,255,.05)');   // feixes de luz
+    if (nivel < 70) {                                                 // um peixinho passa quando está fundo
+      const x = TV.l - (n * 0.6 % (TV.l + 40)), y = 96 + Math.sin(n / 10) * 2;
+      P(x, y, 6, 3, '#f08a2a'); P(x + 6, y - 1, 2, 5, '#f0b040'); P(x + 1, y, 1, 1, '#07040c');
+    }
+    const vx = FOX.x + vista.x + 31, vy = FOX.y + vista.y + 33;      // a válvula do capacete
+    if (vista.zoom <= 1 && vy > nivel + 2) for (let k = 0; k < 5; k++) {
+      const f = (n / 20 + k / 5) % 1, y = vy - f * (vy - nivel), x = vx + Math.sin(f * 9 + k) * 3, r = 1 + (k % 2);
+      if (y <= nivel + 1) continue;
+      P(x - r, y, 1, r, 'rgba(220,250,255,.8)'); P(x + r, y, 1, r, 'rgba(220,250,255,.8)'); P(x - r + 1, y - 1, r * 2 - 1, 1, 'rgba(220,250,255,.8)'); P(x - r + 1, y + r, r * 2 - 1, 1, 'rgba(220,250,255,.5)');
+    }
+    for (let x = 0; x < TV.l; x++) {                                  // a superfície, com marolas
+      const y = nivel + Math.round(Math.sin(x / 7 + n / 6) * 1.2);
+      P(x, y, 1, 1, 'rgba(210,245,255,.85)'); P(x, y + 1, 1, 1, 'rgba(210,245,255,.25)');
+    }
+    const bx = (n * 0.25 % (TV.l + 30)) - 15, by = nivel + Math.round(Math.sin(bx / 7 + n / 6) * 1.2);   // barquinho de papel
+    P(bx, by - 2, 12, 2, '#f0ece0'); P(bx + 2, by, 8, 1, '#c8c4b8'); P(bx + 5, by - 7, 2, 5, '#f0ece0'); P(bx + 3, by - 5, 6, 3, '#e0dccc');
+    ctx.restore();
+  }
   const comNeon = () => !!foco || acao() === 'susto' || acao() === 'festa';
   function desenharTV() {
     tc.clearRect(0, 0, TV.l, TV.a);
@@ -2363,6 +2423,7 @@
       pintarFox(fox(pose, '#147a8c'), FOX.x + 4, FOX.y, respiro);
     }
     if (fantasma) tc.globalAlpha = 0.4;
+    if (pose.roupa.includes('b') && !comNeon()) desenharJardim();
     pintarFox(fantasma ? fox(pose, '#a8d8e8') : fox(pose), FOX.x, FOX.y, respiro);
     if (fantasma) { tc.globalAlpha = 0.45; pintarFox(fox(pose), FOX.x, FOX.y, respiro); tc.globalAlpha = 1; }
     if (visita) desenharVisita();
@@ -2445,6 +2506,7 @@
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, CENA.x + d + i, CENA.y + y * 2 + j, TV.l * 2, alt * 2); };
     for (const [i, j] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) colar(silhueta, i, j);
     colar(tv, 0, 0);
+    if (!comNeon()) desenharAgua();
     if (pretoBranco) { ctx.globalCompositeOperation = 'saturation'; R(-4, -4, 188, CENA.fim + 4, '#808080'); ctx.globalCompositeOperation = 'source-over'; }
     ctx.restore();
   }

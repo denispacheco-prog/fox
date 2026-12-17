@@ -48,7 +48,7 @@ o console: relógio, bateria, botão de reações e MENU.
   abra com `?debug` e veja a força em "sensor"; `&limiar=` muda a sensibilidade.
 - **Sozinho:** depois de 2 horas sem toque nem batidinha, de dia, o Fox cochila; quando
   você volta, ele comemora.
-- **Deslizar para o lado:** no Fox, troca o visual (couro, astronauta, mecânico ou um dos
+- **Deslizar para o lado:** no Fox, troca o visual (couro, astronauta, mecânico, escafandro, botânico ou um dos
   estilos do `estilos.js`, em que outro artista desenha o Fox: anime, aventura 80, art déco,
   detetive pulp e armadura); no console, troca a cor do casco
   transparente. Os dois voltam ao automático (um por dia) no dia seguinte.

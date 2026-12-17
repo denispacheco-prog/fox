@@ -19,6 +19,8 @@ const Sprites = (() => {
     vidro: '#16323e', vidroLuz: '#bfe8f0', vidroBorda: '#8fb8c8',
     pelo: '#e8d8b0', peloSombra: '#b8a47a', couro: '#4a2c18', lente: '#3fa6c8', lenteLuz: '#d8f4ff', ouro: '#e0b040',
     visor: '#3a0c36', visorOlho: '#f0a0d8', visorLuz: '#ffd6f2',
+    cobre: '#b8642c', cobreLuz: '#f0a05a', cobreSombra: '#6e3418', latao: '#e8c050', lataoSombra: '#8a6418',
+    avental: '#3f6a3a', aventalSombra: '#26442a', frasco: '#d8f0e8', planta: '#5aa84a', ipe: '#f6d030', rosa: '#ff7fca',
     capacete: '#e0b020', capaceteLuz: '#f8e070', capaceteSombra: '#9a7410', faixa: '#14121c',
   };
   // Cores da jaqueta em cada traje: jaqueta, luz, sombra, camiseta
@@ -26,6 +28,8 @@ const Sprites = (() => {
     astronauta: ['#c8ccd6', '#eef0f4', '#8a92a0', '#e07a2a'],
     piloto: ['#6a4026', '#8a5a36', '#40261a', '#3a4a2a'],
     mecanico: ['#2f5a6a', '#4a7f90', '#1c3a46', '#2f5a6a'],
+    escafandro: ['#7a735c', '#9a9276', '#4e4a3a', '#7a735c'],
+    botanico: ['#d8cba4', '#f0e6c8', '#a8996e', '#e8dcb8'],
   };
 
   function nova() { return Array.from({ length: H }, () => new Array(W).fill(null)); }
@@ -342,10 +346,78 @@ const Sprites = (() => {
     for (const [x, y] of [[64, 79], [66, 80], [65, 81], [67, 78]]) ponto(m, x, y, 'contorno');
   }
 
+  // Escafandro à Júlio Verne: capacete de cobre com escotilha, peitoral de latão e mangueira de ar.
+  // O moicano e as antenas saem pelo alto do capacete.
+  function vestirEscafandro(m, deCostas) {
+    semTachinhas(m);
+    const fora = c => /^moicano/.test(c || '') || ANTENA.slice(0, 5).includes(c);
+    for (let y = 26; y < 100; y++) for (let x = 0; x < W; x++) {
+      const d = ((x - 48) / 39) ** 2 + ((y - 64) / 35) ** 2;
+      if (d > 1 || y < 46 && fora(m[y][x])) continue;
+      const e = ((x - 48) / 25) ** 2 + ((y - 71) / 21) ** 2;          // a escotilha da frente
+      if (!deCostas && e <= 1) {
+        if (!m[y][x] || /^pele/.test(m[y][x]) && e > 0.93) m[y][x] = 'vidro';
+        if (e > 0.6 && e < 0.8 && x < 40 && y < 66) m[y][x] = 'vidroLuz';   // reflexo no vidro
+        continue;
+      }
+      m[y][x] = !deCostas && e < 1.45 ? (e < 1.2 ? 'latao' : 'lataoSombra')
+        : d > 0.86 && (x > 60 || y > 80) ? 'cobreSombra' : (x - 32) ** 2 + (y - 44) ** 2 < 90 ? 'cobreLuz' : 'cobre';
+    }
+    for (let k = 0; k < 10; k++) {                                     // parafusos em volta da escotilha
+      const a = k / 10 * Math.PI * 2, x = Math.round(48 + Math.cos(a) * 28.5), y = Math.round(71 + Math.sin(a) * 24);
+      if (deCostas) continue;
+      ponto(m, x, y, 'cobreSombra'); ponto(m, x + 1, y, 'cobreSombra'); ponto(m, x, y + 1, 'lataoSombra');
+    }
+    for (const s of [0, 1]) if (!deCostas) {                            // janelinhas dos lados
+      const cx = s ? 85 : 11;
+      elipse(m, cx, 60, 4, 6, 'lataoSombra'); elipse(m, cx, 60, 2, 4, 'vidro'); ponto(m, cx - 1, 58, 'vidroLuz');
+    }
+    elipse(m, 31, 35, 3, 2, 'latao'); linha(m, 31, 31, 31, 33, 'lataoSombra', 2);   // a válvula, de onde saem as bolhas
+    // Peitoral de latão com rebites
+    poligono(m, [[12, 122], [20, 104], [36, 96], [60, 96], [76, 104], [84, 122], [66, 127], [30, 127]], 'latao');
+    poligono(m, [[12, 122], [20, 104], [26, 101], [22, 112], [30, 127]], 'lataoSombra');
+    poligono(m, espelho([[12, 122], [20, 104], [26, 101], [22, 112], [30, 127]]), 'lataoSombra');
+    for (let k = 0; k < 9; k++) { const x = 22 + k * 6.5, y = 117 + Math.round(Math.abs(k - 4) ** 1.4 / 1.6); ponto(m, x, y, 'cobreSombra'); ponto(m, x + 1, y, 'cobreSombra'); }
+    for (let x = 34; x <= 62; x++) { ponto(m, x, 97, 'cobreSombra'); ponto(m, x, 98, 'cobre'); }   // a gola, onde o capacete rosqueia
+    // Mangueira de ar, sanfonada, saindo pelo lado direito
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16, x = 84 + t * 11, y = 78 + t * t * 34;
+      for (let j = -2; j <= 2; j++) ponto(m, x, y + j, i % 3 ? 'faixa' : 'metalSombra');
+    }
+  }
+  // Botânico apotecário: camisa de linho, avental verde com bolso (lupa e lápis),
+  // bandoleira de frascos e um raminho de ipê no moicano.
+  function vestirBotanico(m, deCostas) {
+    semTachinhas(m);
+    // raminho preso no moicano, do lado direito
+    linha(m, 58, 40, 66, 24, 'folha', 1);
+    for (const [x, y, l] of [[60, 34, 1], [63, 28, -1], [65, 25, 1]]) { elipse(m, x + l * 3, y, 2, 1, 'planta'); ponto(m, x + l * 4, y - 1, 'folha'); }
+    for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) ponto(m, 67 + i, 22 + j, 'ipe');
+    ponto(m, 67, 22, 'contorno');
+    if (deCostas) { poligono(m, [[30, 106], [34, 104], [66, 124], [62, 127]], 'couro'); return; }   // a alça da bandoleira
+    // Avental
+    poligono(m, [[30, 108], [66, 108], [70, 132], [26, 132]], 'avental');
+    poligono(m, [[30, 108], [34, 108], [31, 132], [26, 132]], 'aventalSombra');
+    linha(m, 33, 108, 39, 99, 'couro', 2); linha(m, 62, 108, 56, 99, 'couro', 2);       // alças
+    for (let y = 119; y < 129; y++) for (let x = 52; x < 64; x++) ponto(m, x, y, y === 119 ? 'aventalSombra' : 'avental');   // bolso
+    linha(m, 52, 119, 52, 128, 'aventalSombra'); linha(m, 63, 119, 63, 128, 'aventalSombra');
+    elipse(m, 56, 114, 4, 4, 'latao'); elipse(m, 56, 114, 2, 2, 'lente'); ponto(m, 55, 113, 'lenteLuz');   // lupa
+    linha(m, 57, 118, 57, 121, 'couro', 2);
+    linha(m, 61, 113, 61, 121, 'ipe', 1); ponto(m, 61, 112, 'boca');                    // lápis
+    // Bandoleira com frascos coloridos, do ombro esquerdo para o quadril direito
+    linha(m, 18, 110, 46, 131, 'couro', 3);
+    for (const [x, y, cor] of [[21, 107, 'luz2'], [29, 113, 'rosa'], [37, 119, 'planta']]) {
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 5; i++) ponto(m, x + i, y + j, j < 2 ? 'couro' : i === 0 || i === 4 || j === 7 ? 'frasco' : j < 4 ? 'frasco' : cor);
+      ponto(m, x + 1, y + 4, 'olho');
+    }
+    // Mangas dobradas
+    for (const x of [10, 79]) for (let y = 124; y < 127; y++) linha(m, x, y, x + 7, y, y === 125 ? 'jaquetaSombra' : 'jaquetaLuz');
+  }
+
   const base = corpo();
   let baseCostas = null;
   // Códigos da roupa (podem se somar): h havaiana, n/N pisca-pisca, c cachecol, o óculos,
-  // a astronauta, p piloto, v visor (v0-v5: o brilho passando), m capacete de moto, k mecânico.
+  // a astronauta, e escafandro, b botânico, p piloto, v visor (v0-v5: o brilho passando), m capacete de moto, k mecânico.
   function quadro({ abertura = 1, dx = 0, dy = 0, antena = 0, boca: b = 0, susto = 0, bracos: br = 0, costas: c = 0, roupa = '', rindo = 0 } = {}) {
     const m = nova();
     antenas(m, antena);
@@ -364,7 +436,9 @@ const Sprites = (() => {
       const v = /v(\d?)/.exec(roupa);
       if (v) vestirVisor(m, v[1] ? +v[1] : -1);
     }
+    if (roupa.includes('b')) vestirBotanico(m, c);
     if (roupa.includes('a')) vestirAstronauta(m, c);
+    if (roupa.includes('e')) vestirEscafandro(m, c);
     return contornar(m);
   }
 
@@ -389,6 +463,11 @@ const Sprites = (() => {
       const d = Math.hypot(i - 7, j - 5.5);
       if (d > 6.4 && d < 7.4 && (MINI_CORPO[j] || '')[i] !== 'P') P(i, j, 'vidroBorda');
     }
+    if (roupa.includes('e')) for (let j = -1; j < 12; j++) for (let i = -1; i < 16; i++) {   // capacete de cobre
+      const d = Math.hypot(i - 7, j - 6), c = (MINI_CORPO[j] || '')[i];
+      if (d > 6 && d < 7.6 && c !== 'M' && c !== 'm') P(i, j, d < 6.8 ? 'cobre' : 'cobreSombra');
+    }
+    if (roupa.includes('b')) { P(10, 0, 'ipe'); P(9, 1, 'planta'); for (let i = 5; i < 10; i++) P(i, 15 + (i > 7), 'avental'); }
     if (roupa.includes('p')) { for (let i = 4; i < 11; i++) P(i, 4, 'couro'); P(5, 4, 'lente'); P(9, 4, 'lente'); }
 if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { if ((k + (roupa.includes('N') ? 1 : 0)) % 2) { ctx.fillStyle = cores['luz' + k % 3]; ctx.fillRect(x + i, y + j, 1, 1); } });
     if (roupa.includes('c')) { ctx.fillStyle = cores.cachecol; ctx.fillRect(x + 5, y + 11, 6, 2); }
