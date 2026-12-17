@@ -24,10 +24,14 @@ o console: relógio, bateria, botão de foco e MENU.
 - **Botão redondo, ou dois toques no Fox:** começa ou cancela o modo foco (25 minutos sem interrupções). O
   Fox trabalha junto num notebook; depois de cada foco vem uma pausa de 5 minutos (15 a
   cada quatro focos), e dois toques na pausa começam o próximo foco.
-- **MENU:** "O que vamos fazer?": trabalhar, estudar, comer,
-  descansar, jogar, ver vídeo, vou sair e tarefas do dia (até três; o que ficou de
-  ontem já aparece). O Fox entra no clima e mostra a atividade no topo; escolher a
-  mesma de novo encerra. Em "vou sair", a tela escurece até você voltar.
+- **MENU:** modo trabalho, tarefas do dia (até três; o que ficou de ontem já aparece) e jogos.
+- **Jogos:** SAIR volta ao Fox. Na partida, só bateria e ônibus interrompem, e o jogo espera.
+  - **Campo minado:** 8 x 10, com 10 alfinetes. O botão redondo alterna entre cavar e
+    marcar; segurar o dedo também marca. Tocar num número já completo abre os vizinhos.
+  - **Duelo de monstros:** você é o besouro, o Fox é o polvo. Golpe vence raio, raio vence
+    escudo, escudo vence golpe. A provocação dele às vezes entrega o golpe. Com duas vidas,
+    o botão redondo libera a fúria, que dobra o próximo acerto.
+  - Testes: `?debug&jogo=minado` e `?debug&jogo=duelo`.
 - **Duas batidinhas na mesa:** o Fox acena. Uma pancada forte assusta; tirar o celular
   do lugar também. Só usa o acelerômetro (nada de câmera ou microfone). Para calibrar,
   abra com `?debug` e veja a força em "sensor"; `&limiar=` muda a sensibilidade.

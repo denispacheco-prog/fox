@@ -307,7 +307,6 @@
     } else if (n === olhaAte) pose.dx = pose.dy = 0;
     if (humor() === 'entediado' && !alerta && !foco && n % 120 < 70 && pose.abertura === 1) pose.abertura = 0.5;
     if (Bateria.fome() && pose.abertura === 1 && !alerta) pose.abertura = 0.5;
-    if (saiu() && pose.abertura === 1 && !alerta) pose.abertura = 0.5;          // esperando você voltar
     const ac = acao();
     pose.susto = ac === 'susto' || n < sustoAte ? 1 : 0;
     if (alerta || n < resumoAte) { pose.dx = 0; pose.dy = n < resumoAte ? 3 : 0; }
@@ -316,8 +315,7 @@
     if (ac === 'dormir') pose.abertura = Math.floor(n / 24) % 2 ? 0 : 0.5;
     if (briga && !alerta && !objeto) { pose.dx = 0; pose.dy = -3; }   // assiste à briga
     if (foco && !alerta) {
-      if (foco.tipo === 'estudar') { pose.dx = [-2, -1, 0, 1, 2][Math.floor(n / 10) % 5]; pose.dy = 3; }   // lendo
-      else if (pensando()) { pose.dx = 2; pose.dy = -2; }                    // para e pensa, olhando para cima
+      if (pensando()) { pose.dx = 2; pose.dy = -2; }                    // para e pensa, olhando para cima
       else { pose.dx = Math.floor(n / 30) % 3 - 1; pose.dy = 3; }            // digitando no notebook
     }
     if (objeto && objeto.tipo === 'guitarra' && n % 24 < 12) pose.abertura = 0.5;
@@ -647,7 +645,7 @@
   const CORES_V = { H: '#8a929e', W: '#b9c0cc', G: '#6f7684', k: '#2a3a52', R: '#b03a4a', Y: '#d9a53a', B: '#7a5230', C: '#5f9fb0', c: '#8fd0dc', P: '#4fae6a', V: '#7a3fb0', T: '#2f8f7a', S: '#a8744a' };
   let voador = null, voadorEm = seg(comDebug ? 4 : 40), heliFalouEm = 0;
   function cuidarDoVoador(c, R) {
-    if (!voador && n >= voadorEm && !dormindo() && !foco) {
+    if (!voador && n >= voadorEm && !dormindo() && !foco && !jogo) {
       const ruim = ['chuva', 'tempestade'].includes(c.tipo);      // com chuva forte, só disco e herói
       const nomes = Object.keys(VOADORES).filter(k => !ruim || k === 'disco' || k === 'heroi');
       const pedido = comDebug && qs.get('voador');
@@ -745,8 +743,8 @@
     while (vence.x > -34 && vence.x < JAN.l + 34) { vence.x += vence.dir; if (n % 14 === 0) demolir(vence.x, 0.3); yield; }
   }
   function cuidarDaBriga() {
-    if (briga && (dormindo() || foco)) { briga = null; brigaEm = n + seg(600); }
-    if (!briga && n >= brigaEm && !dormindo() && !foco && !alerta) {
+    if (briga && !briga.duelo && (dormindo() || foco)) { briga = null; brigaEm = n + seg(600); }
+    if (!briga && n >= brigaEm && !dormindo() && !foco && !alerta && !jogo) {
       const b = { a: { x: -30, y: 0, dir: 1, braco: 0, anda: true }, o: { x: JAN.l + 30, y: 0, dir: -1, braco: 0, anda: true }, raio: null };
       b.passos = roteiroDaBriga(b);
       briga = b;
@@ -784,7 +782,12 @@
   }
   function desenharBriga(R) {
     if (!briga) return;
-    desenharBesouro(R, briga.a); desenharPolvo(R, briga.o);
+    if (!briga.a.pisca) desenharBesouro(R, briga.a);
+    if (!briga.o.pisca) desenharPolvo(R, briga.o);
+    for (const m of [briga.a, briga.o]) if (m.escudo) for (let j = -30; j <= 30; j++) {   // escudo de energia, em arco
+      const x = m.x + m.dir * (8 + 16 * Math.sqrt(1 - (j / 31) ** 2));
+      if ((j + n) % 5) R(Math.round(x), 58 + j, 2, 1, (j + n) % 3 ? '#8fd0dc' : '#d8f4ff');
+    }
     if (briga.raio) {
       const { de, para } = briga.raio, cor = de === briga.a ? ['#5ad0ff', '#d8f4ff'] : ['#8a3fe0', '#c08fff'];
       const x0 = Math.min(de.x + de.dir * 14, para.x), x1 = Math.max(de.x + de.dir * 14, para.x);
@@ -828,7 +831,7 @@
       if (n >= raioEm) { raioAte = n + 3; raioEm = n + seg(entre(6, 18)); raioX = 20 + Math.random() * 130 | 0; }
       if (n < raioAte) for (let y = -24, x = raioX; y < 62; y += 5) { const z = x + (Math.sin(y * 7 + raioX) * 6 | 0); R(Math.min(x, z), y, Math.abs(z - x) + 1, 1, '#c9b8ff'); R(z, y, 1, 5, '#c9b8ff'); x = z; }
     }
-    cuidarDaBriga(); desenharBriga(R);
+    cuidarDaBriga(); if (!(briga && briga.duelo)) desenharBriga(R);
     const [pred, topo, lado] = c.noite ? ['#06070b', '#141823', '#10131c'] : ['#151b24', '#2b3542', '#222b36'];
     const k = { pred, topo, lado, noite: c.noite };
     const PLACAS = c.noite ? [['#7a2a3a', '#e0708a'], ['#7a5a1a', '#f0c060']] : [['#5a2030', '#8a3a4a'], ['#5a4418', '#8a6a2a']];
@@ -851,6 +854,7 @@
     const acesas = c.noite ? 0.55 : tipo === 'tempestade' ? 0.25 : chove ? 0.1 : 0;
     for (const l of LUZES) if (l.y > JAN.a - l.p.a * (1 - l.p.dano) && (l.fase + n / 9000) % 1 < acesas) R(l.x, l.y, 2, 2, c.noite ? '#8a6a24' : '#4a3c1c');
     for (const e of enfeites) e(R, k);
+    if (briga && briga.duelo) desenharBriga(R);       // no duelo, os monstros ficam na frente dos prédios
     for (const q of poeira) R(q.x, q.y, 2, 2, q.cor);
     if (chove) {
       const garoa = tipo === 'garoa', qtd = garoa ? 26 : tipo === 'chuva' ? 48 : 70, v = garoa ? 2.5 : 7;
@@ -865,11 +869,11 @@
   const LET = { x: 12, y: 267, l: 156, a: 43, colunas: 24, linhas: 4 };
   const [letreiro, lc] = novaTela(LET.l, LET.a);
   const COR_FALA = '#5ccbd9', COR_TEMP = '#d9a53a';
-  function quebrar(texto) {
+  function quebrar(texto, colunas = LET.colunas) {
     const linhas = [];
     for (const p of texto.split(' ')) {
       const u = linhas.length - 1;
-      if (u >= 0 && linhas[u].length + 1 + p.length <= LET.colunas) linhas[u] += ' ' + p; else linhas.push(p);
+      if (u >= 0 && linhas[u].length + 1 + p.length <= colunas) linhas[u] += ' ' + p; else linhas.push(p);
     }
     return linhas;
   }
@@ -1011,7 +1015,7 @@
     const sozinho = Date.now() - lembra.toques[lembra.toques.length - 1];
     let disse = false;
     if (humor() === 'carente') { coracoesAte = felizAte = n + seg(4); cancelarPasseio(); }
-    if (sozinho > 2 * 3600000 && !madrugada() && !alerta && !saiu()) {
+    if (sozinho > 2 * 3600000 && !madrugada() && !alerta) {
       falar(`Voltou! Fiquei ${duracao(sozinho)} sozinho.`); falaEm = n + seg(45);
       felizAte = Math.max(felizAte, n + seg(2)); cancelarPasseio();
       disse = true;
@@ -1120,16 +1124,15 @@
   let acordadoAte = 0;
   const madrugada = () => Clima.minutos() < 360;
   const cochilo = () => comDebug ? qs.has('cochilo') : !madrugada() && !emTrabalho() && !atividade && Date.now() - lembra.toques[lembra.toques.length - 1] > 2 * 3600000;
-  const dormindo = () => (madrugada() || cochilo()) && n >= acordadoAte && !alerta && !foco && !menu;
+  const dormindo = () => (madrugada() || cochilo()) && n >= acordadoAte && !alerta && !foco && !menu && !jogo;
 
-  // ---------- Modo foco: dois toques no Fox (ou o menu); 25 minutos de silêncio ----------
-  // O Fox trabalha junto: no notebook (trabalhar) ou com um livro (estudar). Depois de
+  // ---------- Modo foco: botão redondo ou dois toques no Fox; 25 minutos de silêncio ----------
+  // O Fox trabalha junto: no notebook. Depois de
   // cada foco vem uma pausa de 5 minutos; a cada quatro focos, uma de 15.
   const FOCO_MIN = 25;
   let foco = Clima.ler('foco');                    // { fim, tipo }, guardado para sobreviver a um recarregamento
   if (!foco || !(foco.fim > Date.now() - 5 * 60000) || foco.fim > Date.now() + FOCO_MIN * 60000) foco = null;
-  if (comDebug) foco = +qs.get('foco') > 0 ? { fim: Date.now() + qs.get('foco') * 1000, tipo: qs.get('focotipo') || 'trabalhar' } : null;
-  if (foco && foco.tipo !== 'estudar') foco.tipo = 'trabalhar';
+  if (comDebug) foco = +qs.get('foco') > 0 ? { fim: Date.now() + qs.get('foco') * 1000, tipo: 'trabalhar' } : null;
   const pensando = () => Math.floor(n / seg(5)) % 4 === 3;
   function gravarFoco() { if (!comDebug) Clima.gravar('foco', foco); }
   function alternarFoco(tipo = 'trabalhar') {
@@ -1157,25 +1160,14 @@
     felizAte = alerta.ate;
   }
 
-  // ---------- Atividades: o que você está fazendo agora (botão MENU) ----------
-  // O Fox entra no clima: passeia mais com a ação da atividade, fala menos e, no fim,
-  // comenta. "Vou sair" deixa a tela mais escura até você voltar (toque ou batidinha).
+  // ---------- Pausa depois do foco ----------
+  // O Fox se alonga, fala menos e, no fim, chama para o próximo foco.
   const ATIVIDADES = {
-    comer: { placa: 'COMENDO', min: 30, passeio: () => periodo() === 'almoco' ? 'comida' : 'lanche', chance: 0.4,
-      oi: 'Bom apetite! Vou comer junto.', tchau: 'Comeu bem? Agora um copo de água.' },
-    descansar: { placa: 'DESCANSO', min: 20, passeio: 'fone', chance: 0.6, quieta: true,
-      oi: 'Descansa. Eu fico de fone aqui.', tchau: 'Descansou? Vamos com calma.' },
-    jogar: { placa: 'JOGANDO', min: 45, passeio: 'videogame', chance: 0.6,
-      oi: 'Jogar! Vou pegar o meu controle.', tchau: 'Fim de jogo. Estica as pernas!' },
-    video: { placa: 'SESSÃO', min: 60, passeio: 'sessao', chance: 0.6,
-      oi: 'Sessão de vídeo! Cadê a pipoca?', tchau: 'Fim da sessão. Descansa os olhos.' },
-    sair: { placa: 'TE ESPERO', min: 720, quieta: true, oi: 'Tchau! Te espero aqui.' },
     pausa: { placa: 'PAUSA', min: 5, passeio: 'alongar', chance: 0.5, quieta: true, tchau: 'Fim da pausa! Mais um foco? Aperte o botão.' },
   };
   let atividade = Clima.ler('atividade');          // { id, ini, fim, tipo }
   if (!atividade || !ATIVIDADES[atividade.id] || !(atividade.fim > Date.now())) atividade = null;
   if (comDebug) atividade = ATIVIDADES[qs.get('atividade')] ? { id: qs.get('atividade'), ini: Date.now() - 12 * 60000, fim: Date.now() + 20 * 60000, tipo: 'trabalhar' } : null;
-  const saiu = () => !!atividade && atividade.id === 'sair';
   const quieta = () => !!atividade && !!ATIVIDADES[atividade.id].quieta;
   function gravarAtividade() { if (!comDebug) Clima.gravar('atividade', atividade); }
   function comecarAtividade(id, extra = {}) {
@@ -1184,7 +1176,6 @@
     atividade = { id, ini: agora, fim: agora + (extra.min || a.min) * 60000, tipo: extra.tipo || '' };
     gravarAtividade();
     if (a.oi) { falar(a.oi); falaEm = n + seg(45); }
-    if (id === 'sair') acenoAte = n + seg(3);
     const p = typeof a.passeio === 'function' ? a.passeio() : a.passeio;
     if (p && id !== 'pausa') { passeio = PASSEIOS[p](); ultimoPasseio = p; }
   }
@@ -1193,41 +1184,62 @@
     atividade = null; gravarAtividade();
     if (avisar && a && a.tchau) { falar(a.tchau); falaEm = n + seg(45); }
   }
-  function voltarDaRua() {
-    const fora = Date.now() - atividade.ini;
-    terminarAtividade(false);
-    coracoesAte = felizAte = n + seg(4); cancelarPasseio();
-    falar(`Voltou! Foram ${duracao(fora)} fora.`); falaEm = n + seg(45);
-  }
-
   // ---------- Botão MENU do console ----------
-  const MENU = [['trabalhar', 'TRABALHAR'], ['estudar', 'ESTUDAR'], ['comer', 'COMER'], ['descansar', 'DESCANSAR'],
-    ['jogar', 'JOGAR'], ['video', 'VER VÍDEO'], ['sair', 'VOU SAIR'], ['tarefas', 'TAREFAS DO DIA'], ['expediente', 'MODO TRABALHO']];
-  const MENU_Y = 20, MENU_L = 20, MENU_A = MENU_Y + MENU.length * MENU_L;
-  let menu = comDebug && qs.has('menu') ? { ate: Infinity } : null;
-  const escolhaAtual = () => foco ? foco.tipo : atividade ? atividade.id : '';
+  const MENU = [['expediente', 'MODO TRABALHO'], ['tarefas', 'TAREFAS DO DIA'], ['jogos', 'JOGOS']];
+  const MENU_JOGOS = [...Jogos.LISTA, ['voltar', 'VOLTAR']];
+  const MENU_Y = 20, MENU_L = 28;
+  const itensDoMenu = () => menu.jogos ? MENU_JOGOS : MENU;
+  const alturaDoMenu = () => MENU_Y + itensDoMenu().length * MENU_L;
+  let menu = comDebug && qs.has('menu') ? { ate: Infinity, jogos: qs.get('menu') === 'jogos' } : null;
   function alternarMenu() {
     if (menu) { menu = null; return; }
     alerta = null;
-    menu = { ate: n + seg(20) };
+    menu = { ate: n + seg(20), jogos: false };
     cancelarPasseio();
   }
   function escolherNoMenu(x, y) {
-    const i = Math.floor((y - JANELINHA.y - MENU_Y) / MENU_L);
+    const item = itensDoMenu()[Math.floor((y - JANELINHA.y - MENU_Y) / MENU_L)], fora = x < JANELINHA.x || x >= JANELINHA.x + TV.l;
+    if (fora || !item) { menu = null; return; }
+    const id = item[0];
+    if (id === 'jogos' || id === 'voltar') { menu = { ate: n + seg(20), jogos: id === 'jogos' }; return; }
     menu = null;
-    if (x < JANELINHA.x || x >= JANELINHA.x + TV.l || !MENU[i]) return;
-    const id = MENU[i][0];
-    if (id === 'tarefas') return abrirTarefas();
-    if (id === 'expediente') return alternarTrabalho();
-    if (id === 'trabalhar' || id === 'estudar') {
-      if (!foco) return alternarFoco(id);
-      if (foco.tipo === id) return alternarFoco();
-      foco.tipo = id; gravarFoco();
-      return;
-    }
+    if (id === 'tarefas') abrirTarefas();
+    else if (id === 'expediente') alternarTrabalho();
+    else comecarJogo(id);
+  }
+
+  // ---------- Jogos (as regras e os desenhos ficam no jogos.js) ----------
+  // Durante a partida, só bateria e ônibus interrompem, e o jogo espera.
+  // Depois de 5 minutos sem toque, o Fox volta ao normal.
+  let jogo = null, jogoAte = 0;
+  const kit = {
+    R: (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(Math.round(x), Math.round(y), l, a); },
+    T: (t, x, y, cor) => Sprites.texto(ctx, t, x, y, cor, 1),
+    S: (t, x, y, cor) => textoComSombra(t, x, y, cor),
+    caixa: (x, y, l, a, fundo, borda) => caixa(ctx, x, y, l, a, fundo, borda),
+    quebrar: (t, colunas) => quebrar(t, colunas),
+    cor: nome => paleta[nome],
+    fox(x, y) {                                    // tamanho normal, com contorno
+      const sombra = fox(pose, '#05040a');
+      for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sombra, x + i, y + j);
+      ctx.drawImage(fox(pose), x, y);
+    },
+    mini: (x, y, passo) => Sprites.mini(ctx, x, y, passo, paleta, pose.roupa),
+    briga: b => { briga = b; poeira = []; if (b) vistaX = 40; else brigaEm = Math.max(brigaEm, n + seg(600)); },
+    estourar: (...p) => estourar(...p), demolir: (...p) => demolir(...p), tremer: () => { tremor = n + 4; },
+    recordes: () => Clima.ler('jogos') || {},
+    recorde: (nome, v) => { if (!comDebug) Clima.gravar('jogos', { ...(Clima.ler('jogos') || {}), [nome]: v }); },
+  };
+  function comecarJogo(id) {
     if (foco) { foco = null; gravarFoco(); vestidoEm = -1; }
-    if (atividade && atividade.id === id) { terminarAtividade(false); falar('Combinado. Voltei ao normal.'); falaEm = n + seg(30); return; }
-    comecarAtividade(id);
+    if (atividade) terminarAtividade(false);
+    cancelarPasseio();
+    glitch = null; fala.linhas = []; resumoAte = felizAte = acenoAte = sustoAte = coracoesAte = 0;
+    jogo = Jogos.criar(id, kit); jogoAte = n + seg(300);
+  }
+  function sairDoJogo() {
+    jogo.sair(); jogo = null;
+    falar(sorteio(['Bom jogo! Quando quiser, tem mais.', 'Jogar com você é mais legal.', 'Foi bom! Estica os dedos.'])); falaEm = n + seg(45);
   }
 
   // ---------- Modo trabalho: no menu; segue a rotina de dias úteis de 2027 ----------
@@ -1374,21 +1386,23 @@
     if (n % seg(60) === 0) anotarChuva(Clima.agora());
     if (n % QPS || n < seg(2)) return;             // uma vez por segundo
     if (foco && Date.now() >= foco.fim) return terminarFoco();
-    if (atividade && Date.now() >= atividade.fim) return terminarAtividade(!saiu());
+    if (atividade && Date.now() >= atividade.fim) return terminarAtividade();
     if (menu && n >= menu.ate) menu = null;
-    const aviso = madrugada() || foco || saiu() ? null : Clima.proximoAviso();
+    const aviso = madrugada() || foco || jogo ? null : Clima.proximoAviso();
     if (aviso) return iniciarAlerta(aviso);
     const b = Bateria.verificar();
     if (b) {
       if (b.alerta) return iniciarAlerta(b.alerta);
       if (b.feliz) { felizAte = n + seg(5); cancelarPasseio(); }
+      if (jogo) { if (b.fala) iniciarAlerta(b.fala, 'programa', null); return; }
       falar(b.fala || b.feliz); falaEm = n + seg(45);
       return;
     }
-    if (foco || saiu() || menu) return;            // no foco e com você fora, só a bateria fala
+    if (foco || menu) return;                      // no foco, só a bateria fala
     // Ônibus chegando: só nas janelas que você escolheu; por isso vale até no silêncio e no trabalho
     const bus = Onibus.proximoAviso();
     if (bus) return iniciarAlerta(bus.texto, 'noticia', bus.titulo);
+    if (jogo) { if (n >= jogoAte) sairDoJogo(); return; }
     if (avisoDoTrabalho()) return;
     if (comDebug) {                                // no modo de teste, só o que for pedido
       if (testeFeito) return;
@@ -1441,7 +1455,7 @@
   function desenharLetreiro(c) {
     if (!alerta) {
       // Espera a ação acabar para falar: a caixa cobre o que ele tem nas mãos
-      if (n >= falaEm && !objeto && !dormindo() && !foco && !saiu()) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? (emTrabalho() || atividade ? 90 : 45) : 12); }
+      if (n >= falaEm && !objeto && !dormindo() && !foco && !jogo) { falar(escolherFala(c)); falaEm = n + seg(c.tipo ? (emTrabalho() || atividade ? 90 : 45) : 12); }
       if (n - fala.ini > seg(12)) fala.linhas = [];   // a caixa some e o Fox aparece inteiro
     }
     const visiveis = Math.min(fala.total, Math.floor((n - fala.ini) * 1.5));
@@ -1464,7 +1478,7 @@
     });
   }
   function mostrarFala() {
-    if (menu || !(alerta ? n - alerta.ini >= alerta.vinheta : fala.linhas.length)) return;
+    if (menu || jogo && !alerta || !(alerta ? n - alerta.ini >= alerta.vinheta : fala.linhas.length)) return;
     // No alerta, a borda troca de cor devagar
     const borda = acao() === 'susto' && Math.floor(n / 6) % 2 ? '#a8641a' : '#8f1c6b';
     caixa(ctx, 6, 262, 168, 49, '#0b0912', borda);
@@ -1475,15 +1489,15 @@
 
   // ---------- Topo (nome, humor, o que ele está fazendo) e console ----------
   const FAZENDO = { jornal: 'LENDO', livro: 'LENDO', celular: 'NO CELULAR', cafe: 'CAFEZINHO', comida: 'COMENDO', lanche: 'LANCHE', chiclete: 'CHICLETE',
-    fone: 'NO FONE', videogame: 'JOGANDO', pipoca: 'PIPOCA', sessao: 'PIPOCA', guarda: 'NA CHUVA', flutuar: 'FLUTUANDO', aviao: 'BRINCANDO', parafuso: 'CONSERTO',
+    fone: 'NO FONE', videogame: 'JOGANDO', pipoca: 'PIPOCA', guarda: 'NA CHUVA', flutuar: 'FLUTUANDO', aviao: 'BRINCANDO', parafuso: 'CONSERTO',
     conserto: 'CONSERTO', planta: 'NA PLANTA', guitarra: 'GUITARRA', visitante: 'COM VISITA', fantasma: 'FANTASMA', alongar: 'ALONGANDO', fora: 'PASSEANDO', comercial: 'INTERVALO' };
   const minutosDoFoco = () => Math.max(1, Math.ceil((foco.fim - Date.now()) / 60000));
   function situacao() {                            // [placa, cor do ponto, segunda linha]
     const b = blocoAtual();
     if (alerta) return ['AVISO', '#f0b040', ''];
-    if (foco) return [foco.tipo === 'estudar' ? 'ESTUDO' : 'FOCO', '#6fd08a', 'FALTAM ' + minutosDoFoco() + ' MIN'];
-    if (atividade) return [ATIVIDADES[atividade.id].placa, '#ff7fca', saiu() ? 'HÁ ' + emHoras(Math.floor((Date.now() - atividade.ini) / 60000))
-      : 'FALTAM ' + emHoras(Math.max(1, Math.ceil((atividade.fim - Date.now()) / 60000)))];
+    if (foco) return ['FOCO', '#6fd08a', 'FALTAM ' + minutosDoFoco() + ' MIN'];
+    if (jogo) return [jogo.placa, '#ff7fca', jogo.linha()];
+    if (atividade) return [ATIVIDADES[atividade.id].placa, '#ff7fca', 'FALTAM ' + emHoras(Math.max(1, Math.ceil((atividade.fim - Date.now()) / 60000)))];
     if (dormindo()) return ['DORMINDO', '#7c84a8', ''];
     if (b) return [b.nome, '#f0b040', 'FALTAM ' + emHoras(Math.max(1, fimDoBloco(b) - Clima.minutos()))];
     return [passeio && FAZENDO[ultimoPasseio] || 'DE BOA', '#3fb6c8', ''];
@@ -1527,17 +1541,22 @@
     }
     // Botão principal: começa ou para o foco
     const { x, y } = CONS.botao, f = n < apertadoAte ? 3 : 0;
-    const [base, meio, topo, luz] = foco ? ['#143a2a', '#256a48', '#2f7a50', '#6fd08a'] : ['#45102f', '#8a2468', '#a52e7c', '#e07ab8'];
+    const bt = jogo && jogo.botao();
+    const [base, meio, topo, luz] = bt && bt.apagado ? ['#1c1828', '#2f2945', '#3a3450', '#5a5474'] : bt && bt.aceso ? ['#5a2a08', '#b8601c', '#e0801c', '#ffd08a'] : foco ? ['#143a2a', '#256a48', '#2f7a50', '#6fd08a'] : ['#45102f', '#8a2468', '#a52e7c', '#e07ab8'];
     disco(x, y, 18, '#0b0912'); disco(x, y + 1, 15, base); disco(x, y - 2 + f, 15, meio); disco(x, y - 3 + f, 13, topo);
     R(x - 7, y - 14 + f, 11, 1, luz); R(x - 9, y - 13 + f, 3, 1, luz);
-    if (foco) R(x - 4, y - 7 + f, 9, 9, '#e8f4e4');
+    const I = (i, j, l, a) => R(x + i, y - 3 + f + j, l, a, bt.apagado ? '#6a6484' : '#ffe6f6');
+    if (bt && bt.desenho === 'bandeira') { I(-4, -6, 1, 12); I(-3, -6, 7, 2); I(-3, -4, 6, 2); I(-3, -2, 3, 1); I(-6, 6, 6, 1); }
+    else if (bt && bt.desenho === 'pa') { I(-3, -7, 7, 1); I(0, -6, 1, 6); I(-3, 0, 7, 4); I(-2, 4, 5, 2); I(-1, 6, 3, 1); }
+    else if (bt && bt.desenho === 'raio') { I(0, -7, 5, 3); I(-2, -4, 5, 3); I(-5, -1, 10, 3); I(-1, 2, 4, 3); I(-3, 5, 4, 2); }
+    else if (foco) R(x - 4, y - 7 + f, 9, 9, '#e8f4e4');
     else for (let i = 0; i < 9; i++) R(x - 4, y - 8 + f + i, 1 + Math.min(i, 8 - i) * 2, 1, '#ffe6f6');
-    const nome = foco ? minutosDoFoco() + ' MIN' : 'FOCO';
+    const nome = bt ? bt.nome : foco ? minutosDoFoco() + ' MIN' : 'FOCO';
     T(nome, x - nome.length * 3, 359, foco ? '#8af0b0' : '#f0e6ff');
     // Menu (afunda quando está aberto) e a luz do modo trabalho
     const m = CONS.menu, g = menu ? 2 : 0;
     caixa(ctx, m.x, m.y + 3, m.l, m.a, '#05040a', '#05040a'); caixa(ctx, m.x, m.y + g, m.l, m.a, '#2f2945', menu || atividade ? '#b8801c' : '#4a4060');
-    T('MENU', m.x + 10, m.y + 1 + g, '#e8e4c8');
+    T(jogo ? 'SAIR' : 'MENU', m.x + 10, m.y + 1 + g, '#e8e4c8');
     R(130, 356, 6, 6, '#0b0912'); R(131, 357, 4, 4, emTrabalho() ? LED : LED_APAGADO);
   }
 
@@ -1602,8 +1621,7 @@
     cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco',
     guarda: () => ['garoa', 'chuva', 'tempestade'].includes(Clima.agora().tipo),
     flutuar: () => pose.roupa.includes('a'), aviao: () => pose.roupa.includes('p'), parafuso: () => pose.roupa.includes('k'),
-    pipoca: () => false, lanche: () => false,       // o lanche só vem pela agenda do trabalho ou pelo menu
-    sessao: () => false,                            // só na atividade "ver vídeo"
+    pipoca: () => false, lanche: () => false,       // o lanche só vem pela agenda do trabalho
   };
   const PASSEIOS = {
     *fone() {
@@ -1620,9 +1638,9 @@
       yield* espera(2);
       objeto = null;
     },
-    *pipoca(ate = 0) {
+    *pipoca() {
       objeto = { tipo: 'pipoca', mao: 0, mastiga: 0 };
-      while (briga || n < ate) {
+      while (briga) {
         yield* espera(entre(1.5, 3));
         for (let i = 0; i <= 5; i++) { objeto.mao = i / 5; yield; }
         objeto.mastiga = n + seg(1.2);
@@ -1630,7 +1648,6 @@
       }
       objeto = null;
     },
-    *sessao() { yield* PASSEIOS.pipoca(n + seg(entre(12, 18))); },   // pipoca junto com o seu vídeo
     *guarda() {
       objeto = { tipo: 'guarda', abre: 0 };
       while (objeto.abre < 1) { objeto.abre = Math.min(1, objeto.abre + 0.1); yield; }
@@ -1837,7 +1854,7 @@
   function passear() {
     if (dormindo() && passeio) cancelarPasseio();
     if (passeio) { if (passeio.next().done) { cancelarPasseio(); if (comDebug) passeioEm = n + seg(3); } return; }
-    if (alerta || fala.linhas.length || n < felizAte || n < passeioEm || dormindo() || foco || saiu() || menu) return;
+    if (alerta || fala.linhas.length || n < felizAte || n < passeioEm || dormindo() || foco || jogo || menu) return;
     const teste = comDebug && qs.get('passeio');
     const raro = !emTrabalho() && !atividade && Math.random() < 0.03;   // no trabalho e nas atividades, nada de eventos raros
     const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro && (!QUANDO[k] || QUANDO[k]()));
@@ -1955,13 +1972,13 @@
   let glitch = null, glitchEm = seg(comDebug ? 3 : 10);
   function sortearGlitch() {
     if (glitch && n >= glitch.ate) { glitch = null; glitchEm = n + seg(comDebug ? 3 : entre(60, 180)); }
-    if (!glitch && n >= glitchEm && !dormindo() && !foco && !menu)
+    if (!glitch && n >= glitchEm && !dormindo() && !foco && !menu && !jogo)
       glitch = { tipo: ['corte', 'cor', 'trava'][Math.random() * 3 | 0], ate: n + seg(entre(0.2, 0.6)) + 1, ini: n };
   }
 
   // ---------- Cena: o Fox e o que ele tem nas mãos, com fundo transparente ----------
   const [tv, cena] = novaTela(TV.l, TV.a);
-  const [pop, pc] = novaTela(TV.l, MENU_A);        // janelinha
+  const [pop, pc] = novaTela(TV.l, TV.a);          // janelinha
   const [silhueta, sc] = novaTela(TV.l, TV.a);     // contorno escuro que separa o Fox da cidade
   let tc = cena, popA = 0;                         // tc: onde se desenha agora; popA: altura da janelinha (0 = fechada)
   tc.imageSmoothingEnabled = false;
@@ -2171,15 +2188,10 @@
     if (visita.aceno) { const k = Math.floor(n / 4) % 2 * 3; P(cx + 20, 106, 6, 24, '#274f78'); bola(cx + 23 + k, 102, 5, 5, '#9a7fd0'); }
     tc.restore();
   }
-  // Foco: o Fox trabalha junto, num notebook cheio de adesivos (ou estuda com um livro)
+  // Foco: o Fox trabalha junto, num notebook cheio de adesivos
   function desenharMesa() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
     const x0 = FOX.x + vista.x, y0 = FOX.y + vista.y, mao = paleta.pele;
-    if (foco.tipo === 'estudar') {
-      const f = n % seg(7);
-      desenharDiaADia({ tipo: 'livro', vira: f < 6 ? f : -1, capa: '#2a5a8a' }, P, x0, y0);
-      return;
-    }
     const lx = x0 + 22, ly = y0 + 98, k = pensando() ? 0 : Math.floor(n / 2) % 2;
     tc.globalAlpha = 0.1; P(x0 + 26, y0 + 54, 44, 42, '#5ad0ff'); tc.globalAlpha = 1;    // luz da tela no rosto
     P(lx - 1, ly - 1, 54, 28, '#07040c'); P(lx, ly, 52, 26, '#3a3f4c'); P(lx + 1, ly + 1, 50, 1, '#56606e');   // tampa, vista por trás
@@ -2193,21 +2205,23 @@
   // Menu: o que você vai fazer agora
   function desenharMenu() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(x, y, l, a); };
-    P(0, 0, TV.l, MENU_A, '#0b0912');
-    const titulo = 'O QUE VAMOS FAZER?';
+    P(0, 0, TV.l, TV.a, '#0b0912');
+    const titulo = menu.jogos ? 'VAMOS JOGAR?' : 'O QUE VAMOS FAZER?';
     Sprites.texto(tc, titulo, (TV.l - titulo.length * 6) >> 1, 3, '#f0b040', 1);
     P(6, MENU_Y - 3, TV.l - 12, 1, '#2a2438');
-    const atual = escolhaAtual(), feitas = tarefasDeHoje().itens;
-    MENU.forEach(([id, nome], i) => {
-      const y = MENU_Y + i * MENU_L, ativo = id === atual || id === 'expediente' && emTrabalho();
+    const feitas = tarefasDeHoje().itens;
+    itensDoMenu().forEach(([id, nome], i) => {
+      const y = MENU_Y + i * MENU_L, ativo = id === 'expediente' && emTrabalho();
       if (ativo) P(4, y, TV.l - 8, MENU_L - 2, '#1c2436');
-      P(10, y + 7, 4, 4, ['#ff7fca', '#5ad0ff', '#f0d040', '#6fd08a'][i % 4]);
-      Sprites.texto(tc, nome, 20, y + 3, ativo ? '#6fd08a' : '#b9c0cc', 1);
-      if (ativo) Sprites.texto(tc, 'FIM', TV.l - 24, y + 3, '#ff7fca', 1);
+      if (i) P(10, y - 2, TV.l - 20, 1, '#1c1828');
+      P(10, y + 11, 4, 4, ['#ff7fca', '#5ad0ff', '#f0d040', '#6fd08a'][i % 4]);
+      Sprites.texto(tc, nome, 20, y + 7, ativo ? '#6fd08a' : '#b9c0cc', 1);
+      if (ativo) Sprites.texto(tc, 'FIM', TV.l - 24, y + 7, '#ff7fca', 1);
       if (id === 'tarefas' && feitas.length) {
         const s = feitas.filter(t => t.feita).length + '/' + feitas.length;
-        Sprites.texto(tc, s, TV.l - 8 - s.length * 6, y + 3, '#6fd08a', 1);
+        Sprites.texto(tc, s, TV.l - 8 - s.length * 6, y + 7, '#6fd08a', 1);
       }
+      if (id === 'jogos') for (let j = 0; j < 7; j++) P(TV.l - 14, y + 9 + j, 1 + Math.min(j, 6 - j), 1, '#ff7fca');
     });
   }
   function desenharVinheta() {
@@ -2270,7 +2284,7 @@
     sc.globalCompositeOperation = 'source-in'; sc.fillStyle = '#05040a'; sc.fillRect(0, 0, TV.l, TV.a);
   }
   function desenharJanelinha() {
-    popA = menu ? MENU_A : anuncio || alerta && n - alerta.ini < alerta.vinheta ? TV.a : 0;
+    popA = menu ? alturaDoMenu() : anuncio || alerta && n - alerta.ini < alerta.vinheta ? TV.a : 0;
     if (!popA) return;
     tc = pc;
     if (menu) desenharMenu(); else if (anuncio) desenharAnuncio(); else desenharVinheta();
@@ -2281,7 +2295,7 @@
     ctx.imageSmoothingEnabled = false;
     ctx.save();
     ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, CENA.fim + 4); ctx.clip();
-    if (comNeon()) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
+    if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
     else {
       const base = JAN.y + (JAN.a + JAN.ceu) * 2;
       // A sobra de 2 pixels de cada lado evita uma faixa preta quando a cena anda
@@ -2293,6 +2307,7 @@
       for (let y = base + 14; y < CENA.fim; y += 12) { R(-4, y, 188, 1, '#0a0912'); for (let k = (y - base) % 24 === 14 ? 2 : 14; k < 184; k += 24) R(k, y - 11, 1, 11, '#0a0912'); }
     }
     for (let i = 0; i < 7; i++) R(-4, -4, 188, 54 - i * 5, 'rgba(0,0,0,.16)');   // o topo escurece para dar leitura
+    if (jogo) { ctx.restore(); return; }             // o jogo desenha o Fox do jeito dele
     // Fatias da cena: uma só, ou várias fora do lugar no glitch. O contorno vai junto.
     const fatias = [];
     for (let y = 0; y < TV.a;) {
@@ -2388,8 +2403,7 @@
     if (!ev) return;
     acordadoAte = n + seg(30);
     const disse = registrarToque();
-    if (saiu()) return voltarDaRua();
-    if (alerta || menu || disse) return;
+    if (alerta || menu || disse || jogo) return;
     if (ev === 'pancada') sustoAte = n + seg(1.2);
     else acenoAte = n + seg(2.5);
     if (foco) return;                                // no foco, ele só acena
@@ -2433,6 +2447,7 @@
     felizAte = alerta.ate;
   });
   if (comDebug && qs.has('tarefas')) abrirTarefas();
+  if (comDebug && Jogos.LISTA.some(([id]) => id === qs.get('jogo'))) comecarJogo(qs.get('jogo'));
 
   // ---------- Laço: 12 quadros/s, parado quando a aba está oculta ----------
   let timer = 0, custo = 0;
@@ -2442,8 +2457,9 @@
     const c = Clima.agora();
     cuidarDaMexida(); cuidarDosAlertas(); pintarMoicano(c); vestir(c); desenharLetreiro(c); desenharJanela(c);
     passear(); atuar(); sortearGlitch();
+    if (jogo) { if (!alerta && !menu) jogo.passo(); jogo.pose(pose); }
     // "trava": congela o Fox e depois solta
-    if (!(glitch && glitch.tipo === 'trava' && !alerta)) desenharTV();
+    if (!jogo && !(glitch && glitch.tipo === 'trava' && !alerta)) desenharTV();
     desenharJanelinha(); deslizar();
     const [dx, dy] = passoCena();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2451,6 +2467,7 @@
     ctx.translate(dx, dy);
     mostrarCena(c);
     desenharTopo(c);
+    if (jogo) { ctx.save(); ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, CENA.fim + 4); ctx.clip(); jogo.desenhar(); ctx.restore(); }
     if (popA) {
       caixa(ctx, JANELINHA.x - 2, JANELINHA.y - 2, TV.l + 4, popA + 4, '#05040a', '#8f1c6b');
       ctx.drawImage(pop, 0, 0, TV.l, popA, JANELINHA.x, JANELINHA.y, TV.l, popA);
@@ -2464,7 +2481,7 @@
     }
     mostrarConsole();
     // Madrugada: tela bem escura, um pouco menos se algo acontece. Cochilo e "vou sair": meia-luz.
-    const escuro = madrugada() ? (dormindo() ? 0.72 : 0.35) : (dormindo() || saiu()) && !alerta ? 0.35 : 0;
+    const escuro = madrugada() ? (dormindo() ? 0.72 : 0.35) : dormindo() && !alerta ? 0.35 : 0;
     if (escuro) {
       ctx.fillStyle = `rgba(0,0,0,${escuro})`;
       ctx.fillRect(-4, -4, LARG + 8, ALT + 8);
@@ -2504,16 +2521,23 @@
     document.getElementById('onibusSituacao').textContent = Onibus.situacao();
     painel.hidden = false;
   }
+  function noTabuleiro(e) {                        // posição lógica do dedo, se estiver acima do console
+    const r = tela.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * LARG, y = (e.clientY - r.top) / r.height * ALT;
+    return y < CONS.y ? [x, y] : null;
+  }
   palco.addEventListener('pointerdown', e => {
     Mexida.dedo();
     foiLongo = false; inicioToque = [e.clientX, e.clientY];
-    clearTimeout(segurando); segurando = setTimeout(abrirPainel, 900);
+    clearTimeout(segurando);
+    const p = noTabuleiro(e);
+    if (!jogo) segurando = setTimeout(abrirPainel, 900);
+    else if (p && !alerta) segurando = setTimeout(() => { if (jogo) { foiLongo = true; jogoAte = n + seg(300); jogo.segurar(...p); } }, 350);
   });
   palco.addEventListener('pointermove', e => {
     if (inicioToque && Math.hypot(e.clientX - inicioToque[0], e.clientY - inicioToque[1]) > 15) clearTimeout(segurando);
   });
   palco.addEventListener('pointerup', e => {
-    if (!inicioToque || foiLongo) return;
+    if (!inicioToque || foiLongo || jogo) return;
     const dx = e.clientX - inicioToque[0], dy = e.clientY - inicioToque[1];
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; registrarToque();
       const r = tela.getBoundingClientRect(), noConsole = (inicioToque[1] - r.top) / r.height * ALT >= CONS.y;
@@ -2538,18 +2562,22 @@
     const r = tela.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * ALT, x = (e.clientX - r.left) / r.width * LARG;
     acordadoAte = n + seg(30);
     const disse = registrarToque();
-    const focar = () => alternarFoco(atividade && atividade.id === 'pausa' ? atividade.tipo : 'trabalhar');
+    const focar = () => alternarFoco();
     const fecharAviso = () => {                                    // no lembrete, quer dizer "feito"
       if (alerta.lembrete) pausaFeita(alerta.lembrete);
       else { alerta = null; falaEm = n + seg(3); }
     };
-    if (y >= CONS.y && x >= 122) alternarMenu();
+    if (jogo) jogoAte = n + seg(300);
+    if (jogo && y >= CONS.y && x >= 122) { if (alerta) fecharAviso(); else sairDoJogo(); }
+    else if (jogo && !alerta) {
+      if (y < CONS.y) jogo.toque(x, y); else if (x >= 72) { apertadoAte = n + 3; jogo.apertar(); }
+    }
+    else if (y >= CONS.y && x >= 122) alternarMenu();
     else if (y >= CONS.y && x >= 72) {                             // botão principal
       apertadoAte = n + 3;
       if (menu) menu = null; else if (alerta) fecharAviso(); else focar();
     }
     else if (menu) escolherNoMenu(x, y);
-    else if (saiu()) voltarDaRua();
     else if (alerta) fecharAviso();
     else if (y < CONS.y) {
       const agora = performance.now();
