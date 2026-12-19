@@ -73,9 +73,16 @@ const Lofi = (() => {
       linha(m, 77, 128, 77, 135, 'ipe');
     }
     if (!traje && !linho && !noir) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
-    // antebraço de trás: sai de trás do cotovelo da frente e chega à mão de trás, no fundo do teclado
-    poligono(m, [[70, 126], [96, 128], [107, 130], [107, 139], [74, 138]], 'jaquetaSombra');
-    linha(m, 74, 127, 104, 130, 'jaqueta');
+    // antebraço de trás: passa por trás do peito (só pinta onde não há corpo) e chega à mão de trás
+    {
+      const b = m.map(l => l.map(() => null)), antes = m.map(l => l.slice());
+      poligono(b, [[60, 126], [96, 128], [107, 130], [107, 139], [60, 138]], 'jaqueta');
+      linha(b, 60, 137, 107, 138, 'jaquetaSombra', 1); linha(b, 60, 138, 107, 139, 'jaquetaSombra', 1);
+      for (let y = 0; y < b.length; y++) for (let x = 0; x < b[0].length; x++) {
+        if (!b[y][x] || antes[y][x]) continue;
+        m[y][x] = antes[y][x - 1] ? 'jaquetaSombra' : b[y][x];   // costura de sombra onde sai de trás do peito
+      }
+    }
     // braço da frente: ombro, cotovelo, antebraço até o teclado
     poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta');
     linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2);
