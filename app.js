@@ -345,17 +345,11 @@
       if (n < o.riso) { pose.boca = [1, 2, 3, 2][Math.floor(n / 2) % 4]; pose.abertura = 0.5; }
     } else if (o.tipo === 'cafe') { if (o.gole > 0.9) { pose.abertura = 0.5; pose.dx = pose.dy = 0; } }
     else if (o.tipo === 'comida') { pose.dy = 2; if (n < o.mastiga) pose.boca = Math.floor(n / 3) % 2; }
-    else if (o.tipo === 'chiclete') { if (n < o.susto) { pose.susto = 1; pose.abertura = 1; } else pose.dy = 1; }
-    else if (o.tipo === 'alongar') { pose.bracos = 1; if (o.bocejo) { pose.boca = 2; pose.abertura = 0; } }
     else if (o.tipo === 'fone') { if (n % 24 < 12) pose.abertura = 0.5; if (Math.floor(n / 48) % 3 === 0) pose.boca = [1, 2, 1, 0][Math.floor(n / 4) % 4]; }
     else if (o.tipo === 'videogame') { pose.dx = Math.floor(n / 6) % 2 ? 1 : -1; pose.dy = 0; }
-    else if (o.tipo === 'pipoca') { pose.dx = 0; pose.dy = -3; if (n < o.mastiga) pose.boca = Math.floor(n / 3) % 2; }
-    else if (o.tipo === 'guarda') { pose.dx = 2; pose.dy = -2; }
-    else if (o.tipo === 'aviao' && o.voo >= 0) { const [x, y] = rotaDoAviao(o.voo); pose.dx = x < 70 ? -3 : x > 100 ? 3 : 0; pose.dy = y < 50 ? -2 : 0; }
     else if (o.tipo === 'parafuso') { pose.dx = 3; pose.dy = 3; }
     else if (o.tipo === 'livro') { pose.dx = [-2, 0, 2][Math.floor(n / 10) % 3]; pose.dy = 3; }
   }
-  const rotaDoAviao = t => [96 - 200 * t, 70 - 50 * Math.sin(t * Math.PI) + Math.sin(t * 14) * 4];
 
   // ---------- Janela: o tempo lá fora ----------
   // A cidade também é ampliada duas vezes. ceu: pixels de céu acima da altura original.
@@ -761,7 +755,6 @@
       b.passos = roteiroDaBriga(b);
       briga = b;
       falar('Monstros na cidade! Que programa!'); falaEm = n + seg(45);
-      if (!passeio) { passeio = PASSEIOS.pipoca(); ultimoPasseio = 'pipoca'; }   // assiste de pipoca na mão
     }
     if (briga && briga.passos.next().done) { briga = null; brigaEm = n + seg(comDebug ? 15 : entre(900, 2400)); }
     if (!briga) for (const p of PREDIOS) p.dano = Math.max(0, p.dano - 0.004);
@@ -1178,7 +1171,7 @@
   // ---------- Pausa depois do foco ----------
   // O Fox se alonga, fala menos e, no fim, chama para o próximo foco.
   const ATIVIDADES = {
-    pausa: { placa: 'PAUSA', min: 5, passeio: 'alongar', chance: 0.5, quieta: true, tchau: 'Fim da pausa! Mais um foco? Está no MENU.' },
+    pausa: { placa: 'PAUSA', min: 5, passeio: 'cafe', chance: 0.5, quieta: true, tchau: 'Fim da pausa! Mais um foco? Está no MENU.' },
   };
   let atividade = Clima.ler('atividade');          // { id, ini, fim, tipo }
   if (!atividade || !ATIVIDADES[atividade.id] || !(atividade.fim > Date.now())) atividade = null;
@@ -1509,9 +1502,9 @@
   }
 
   // ---------- Topo (nome, humor, o que ele está fazendo) e console ----------
-  const FAZENDO = { jornal: 'LENDO', livro: 'LENDO', celular: 'NO CELULAR', cafe: 'CAFEZINHO', comida: 'COMENDO', lanche: 'LANCHE', chiclete: 'CHICLETE',
-    fone: 'NO FONE', videogame: 'JOGANDO', pipoca: 'PIPOCA', guarda: 'NA CHUVA', flutuar: 'FLUTUANDO', aviao: 'BRINCANDO', parafuso: 'CONSERTO',
-    conserto: 'CONSERTO', planta: 'NA PLANTA', guitarra: 'GUITARRA', visitante: 'COM VISITA', fantasma: 'FANTASMA', alongar: 'ALONGANDO', fora: 'PASSEANDO', comercial: 'INTERVALO' };
+  const FAZENDO = { jornal: 'LENDO', livro: 'LENDO', celular: 'NO CELULAR', cafe: 'CAFEZINHO', comida: 'COMENDO', lanche: 'LANCHE',
+    fone: 'NO FONE', videogame: 'JOGANDO', flutuar: 'FLUTUANDO', parafuso: 'CONSERTO',
+    conserto: 'CONSERTO', planta: 'NA PLANTA', guitarra: 'GUITARRA', visitante: 'COM VISITA', fantasma: 'FANTASMA', fora: 'PASSEANDO', comercial: 'INTERVALO' };
   const minutosDoFoco = () => Math.max(1, Math.ceil((foco.fim - Date.now()) / 60000));
   function situacao() {                            // [placa, cor do ponto, segunda linha]
     const b = blocoAtual();
@@ -1637,13 +1630,11 @@
     yield* espera(2);
     objeto = null;
   }
-  // Guarda-chuva só com chuva lá fora; flutuar e parafuso só com a roupa certa;
-  // a pipoca nunca é sorteada: começa sozinha quando os monstros aparecem.
+  // Flutuar e parafuso só com a roupa certa (o parafuso é do mecânico, guardado por enquanto).
   const QUANDO = {
     cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco',
-    guarda: () => ['garoa', 'chuva', 'tempestade'].includes(Clima.agora().tipo),
-    flutuar: () => pose.roupa.includes('a'), aviao: () => !/[ak]/.test(pose.roupa), parafuso: () => pose.roupa.includes('k'),
-    pipoca: () => false, lanche: () => false,       // o lanche só vem pela agenda do trabalho
+    flutuar: () => pose.roupa.includes('a'), parafuso: () => pose.roupa.includes('k'),
+    lanche: () => false,       // o lanche só vem pela agenda do trabalho
   };
   const PASSEIOS = {
     *fone() {
@@ -1660,35 +1651,10 @@
       yield* espera(2);
       objeto = null;
     },
-    *pipoca() {
-      objeto = { tipo: 'pipoca', mao: 0, mastiga: 0 };
-      while (briga) {
-        yield* espera(entre(1.5, 3));
-        for (let i = 0; i <= 5; i++) { objeto.mao = i / 5; yield; }
-        objeto.mastiga = n + seg(1.2);
-        for (let i = 5; i >= 0; i--) { objeto.mao = i / 5; yield; }
-      }
-      objeto = null;
-    },
-    *guarda() {
-      objeto = { tipo: 'guarda', abre: 0 };
-      while (objeto.abre < 1) { objeto.abre = Math.min(1, objeto.abre + 0.1); yield; }
-      falar('Chove lá fora. Aqui dentro, por garantia.'); falaEm = n + seg(45);
-      yield* espera(entre(7, 10));
-      while (objeto.abre > 0) { objeto.abre = Math.max(0, objeto.abre - 0.1); yield; }
-      objeto = null;
-    },
     *flutuar() {
       falar('Gravidade zero! Uhuu!'); falaEm = n + seg(45);
       for (let i = 0; i < seg(9); i++) { vista.y = Math.round(Math.sin(i / 10) * 10) - 6; vista.x = Math.round(Math.sin(i / 23) * 8); yield; }
       yield* ir(0, 0, 2);
-    },
-    *aviao() {
-      objeto = { tipo: 'aviao', voo: -1 };          // -1: ainda na mão
-      yield* espera(1.5);
-      objeto.voo = 0;
-      while (objeto.voo < 1) { objeto.voo += 0.012; yield; }
-      objeto = null;
     },
     *parafuso() {
       objeto = { tipo: 'parafuso', gira: 0, brilho: 0 };
@@ -1746,24 +1712,6 @@
         objeto.vira = -1;
       }
       yield* espera(1.5);
-      objeto = null;
-    },
-    *chiclete() {
-      objeto = { tipo: 'chiclete', r: 0, mancha: 0, susto: 0 };
-      for (let v = Math.random() < 0.5 ? 1 : 2; v > 0; v--) {
-        yield* espera(1);
-        while (objeto.r < 14) { objeto.r += 0.25; yield; }
-        yield* espera(0.4);
-        objeto.r = 0; objeto.mancha = n + seg(2.5); objeto.susto = n + seg(1);   // ploft
-        yield* espera(3);
-      }
-      objeto = null;
-    },
-    *alongar() {
-      objeto = { tipo: 'alongar', bocejo: false };
-      for (let i = 0; i < seg(4); i++) { vista.x = Math.round(Math.sin(i / 7) * 8); yield; }
-      vista.x = 0; objeto.bocejo = true; yield* espera(1.8);
-      objeto.bocejo = false; yield* espera(0.6);
       objeto = null;
     },
     *fantasma() {
@@ -2020,13 +1968,9 @@
     { nome: 'AUTOMÁTICO' },
     { nome: 'COURO', roupa: '' },
     { nome: 'ASTRONAUTA', roupa: 'a', cores: Sprites.TRAJES.astronauta },
-    { nome: 'MECÂNICO', roupa: 'k', cores: Sprites.TRAJES.mecanico },
     { nome: 'ESCAFANDRO', roupa: 'e', cores: Sprites.TRAJES.escafandro },
     { nome: 'BOTÂNICO', roupa: 'b', cores: Sprites.TRAJES.botanico },
     // Estilos: o Fox por outro artista (estilos.js)
-    { nome: 'ANIME', roupa: '', estilo: 'anime' },
-    { nome: 'AVENTURA 80', roupa: '', estilo: 'aventura' },
-    { nome: 'ART DÉCO', roupa: '', estilo: 'deco' },
     { nome: 'DETETIVE', roupa: '', estilo: 'detetive' },
     { nome: 'ARMADURA', roupa: '', estilo: 'armadura' },
   ];
@@ -2041,7 +1985,8 @@
   }
   const CHAVES = ['jaqueta', 'jaquetaLuz', 'jaquetaSombra', 'camiseta'];
   let visual = Clima.ler('visual'), chiadoAte = 0, nomeAte = 0;
-  if (!visual || !CANAIS[visual.canal]) visual = { canal: 0, dia: '' };
+  // a roupa escolhida vai com o nome: se a lista mudar, volta para o automático em vez de vestir outra
+  if (!visual || !CANAIS[visual.canal] || visual.canal && visual.nome !== CANAIS[visual.canal].nome) visual = { canal: 0, dia: '' };
   if (comDebug && CANAIS[qs.get('canal')]) visual = { canal: +qs.get('canal'), dia: Clima.dia() };
   let vestidoEm = -1, roupaBase = '';
   function vestir(c) {
@@ -2091,7 +2036,8 @@
   }
   function trocarCanal(passo) {
     if (alerta) return;
-    visual = { canal: (visual.canal + passo + CANAIS.length) % CANAIS.length, dia: Clima.dia() };
+    const canal = (visual.canal + passo + CANAIS.length) % CANAIS.length;
+    visual = { canal, nome: CANAIS[canal].nome, dia: Clima.dia() };
     if (!comDebug) Clima.gravar('visual', visual);
     cancelarPasseio();
     vestidoEm = -1;
@@ -2225,15 +2171,6 @@
       }
       P(cx - 6, cy + 10, 7, 7, mao);
       o.migalhas = o.migalhas.filter(m => { m.y += m.v; m.v += 0.3; P(x0 + m.x, y0 + m.y, 2, 2, '#d8a850'); return m.y < 132; });
-    } else if (o.tipo === 'chiclete') {
-      const cx = x0 + 48, cy = y0 + 86;
-      if (o.r > 0) {
-        const r = Math.round(o.r + Math.sin(n / 3) * 0.6);
-        bola(cx, cy + Math.round(r / 3), r + 1, r + 1, '#c04a8a'); bola(cx, cy + Math.round(r / 3), r, r, '#ff7fca');
-        P(cx - Math.round(r / 2), cy - Math.round(r / 3), 2, 2, '#ffd0ec');
-      }
-      if (n < o.mancha) for (const [i, j, l, a] of [[-14, -6, 6, 3], [-8, -2, 4, 4], [4, -4, 8, 3], [10, 2, 5, 4], [-4, 4, 10, 3], [-18, 2, 4, 3], [16, -2, 4, 3], [0, 8, 5, 2]])
-        P(cx + i, cy + j, l, a, '#ff7fca');
     } else if (o.tipo === 'livro') {
       const bx = x0 + 26, by = y0 + 98;
       P(bx - 2, by - 1, 48, 26, o.capa);
@@ -2259,34 +2196,6 @@
       [['#c03a3a', 26, 4], ['#f0d040', 30, 2], ['#5ad0ff', 30, 6], ['#4fae6a', 34, 4]].forEach(([cor, i, j], k) =>
         P(gx + i - 1, gy + j - 1, 3, 3, k === o.aperta && n % 4 < 2 ? '#f4f0e0' : cor));
       P(gx - 4, gy + 8, 8, 8, mao); P(gx + 32, gy + 8, 8, 8, mao);
-    } else if (o.tipo === 'pipoca') {
-      const bx = x0 + 60, by = y0 + 106;
-      for (let j = 0; j < 20; j++) { const r = Math.round(j / 5); for (let i = r; i < 16 - r; i++) P(bx + i, by + j, 1, 1, Math.floor((i - r) / 3) % 2 ? '#e8e4dc' : '#c0283a'); }
-      for (const [i, j] of [[1, -2], [4, -4], [7, -3], [10, -4], [13, -2], [3, -1], [9, -1], [6, -6]]) { P(bx + i, by + j, 3, 3, '#f4ecd0'); P(bx + i + 1, by + j + 1, 1, 1, '#e0c070'); }
-      const t = o.mao, hx = Math.round(bx + 4 - 16 * t), hy = Math.round(by - 2 - 18 * t);
-      P(hx, hy, 6, 6, mao); if (t > 0 && t < 1) P(hx + 1, hy - 2, 3, 3, '#f4ecd0');
-      P(bx - 3, by + 8, 5, 8, mao);
-    } else if (o.tipo === 'guarda') {
-      const cx = x0 + 74, cy = y0 + 8, r = Math.round(40 * o.abre), H = Math.max(2, Math.round(20 * o.abre));
-      for (let j = 0; j <= H; j++) {
-        const w = Math.round(r * Math.sqrt(1 - ((H - j) / H) ** 2));
-        for (let i = -w; i < w; i += 2) P(cx + i, cy + j, 2, 1, j < 3 ? '#14121c' : Math.floor((i + 64) / 10) % 2 ? '#23212e' : '#c0283a');
-      }
-      for (let i = -r; i < r; i += 8) P(cx + i + 2, cy + H + 1, 4, 1, '#14121c');                 // pontas das varetas
-      P(cx, cy - 4, 1, 4, '#6f7684');
-      P(cx, cy + H, 1, 96 - H, '#6f7684'); P(cx - 3, cy + 96, 4, 1, '#6f7684'); P(cx - 3, cy + 94, 1, 2, '#6f7684');
-      P(cx - 3, cy + 82, 7, 8, mao);
-      if (o.abre === 1) for (let k = 0; k < 5; k++) {                                         // pingos batendo
-        const x = cx - 30 + k * 14, y = cy - 14 + (n * 3 + k * 7) % 14;
-        P(x, y, 1, 3, '#7fa9cc');
-        if ((n * 3 + k * 7) % 14 > 11) { P(x - 2, cy - 1, 1, 1, '#7fa9cc'); P(x + 2, cy - 1, 1, 1, '#7fa9cc'); }
-      }
-    } else if (o.tipo === 'aviao') {
-      const [ax, ay] = o.voo < 0 ? [x0 + 72, y0 + 86] : rotaDoAviao(o.voo);
-      ['......W', '....WWW', '..WWWWW', 'WWWWWWW', '...GGW.', '.....G.'].forEach((l, j) => {
-        for (let i = 0; i < l.length; i++) if (l[i] !== '.') P(ax + i, ay + j, 1, 1, l[i] === 'W' ? '#e8e4c8' : '#9a9488');
-      });
-      if (o.voo < 0) P(x0 + 74, y0 + 92, 7, 7, mao);
     } else if (o.tipo === 'parafuso') {
       const sx = 114, sy = 112, k = Math.floor(o.gira / 3) % 4;
       bola(sx, sy, 3, 3, '#56606e'); bola(sx, sy, 2, 2, '#9aa2ae');
@@ -2720,7 +2629,7 @@
     if (pose.estilo) {                               // só os estilos usam: mãos ocupadas, aviso na tela e visor aberto
       pose.ocupado = objeto || gesto || foco || jogo || briga || ['agua', 'noticia'].includes(acao()) ? 1 : 0;
       pose.brilho = alerta && n % 12 < 6 ? 1 : 0;
-      if (pose.boca || pose.susto || pose.bracos || gesto || falando() || acao() === 'agua' || objeto && ['cafe', 'comida', 'chiclete', 'pipoca', 'lanche'].includes(objeto.tipo)) abertoAte = n + seg(1);
+      if (pose.boca || pose.susto || pose.bracos || gesto || falando() || acao() === 'agua' || objeto && ['cafe', 'comida', 'lanche'].includes(objeto.tipo)) abertoAte = n + seg(1);
       pose.aberto = n < abertoAte ? 1 : 0;
     }
     // "trava": congela o Fox e depois solta
