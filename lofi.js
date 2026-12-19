@@ -85,7 +85,8 @@ const Lofi = (() => {
   }
 
   // ---------- O que ele segura com a mão da frente: café, celular, jornal ----------
-  const DE_LADO = ['cafe', 'celular', 'jornal'];
+  const DE_LADO = ['cafe', 'celular', 'jornal', 'comida', 'livro', 'videogame', 'fone'];
+  const naMao = s => s && s.tipo !== 'fone' ? s : null;   // com o fone ele continua digitando
   const CANECA = '#23212e', CELULAR = '#2a2438', PAPEL = '#cfcabb';
   // gira em volta de H: a > 0 inclina o topo para trás, para o rosto
   const girar = (H, a) => ([x, y]) => [H[0] + x * Math.cos(a) + y * Math.sin(a), H[1] - x * Math.sin(a) + y * Math.cos(a)];
@@ -129,10 +130,52 @@ const Lofi = (() => {
       }
       antebraco(m, [84, 110]);
       punho(m, 86, 106);
+    } else if (s.tipo === 'comida') {
+      // coxinha, pastel ou banana de pé na mão; cada mordida come por cima
+      const t = s.leva, H = [94 - 12 * t, 126 - 31 * t], R = girar(H, 0.7 * t), resto = s.resto;
+      antebraco(m, [H[0] - 3, H[1] + 2]);
+      if (s.qual === 'banana') {
+        const l = Math.round(17 * resto);
+        for (let j = 0; j < l; j++) { const x = 3 + Math.round(((j - 8) / 8) ** 2 * -3); for (const d of [0, 0.5]) linha(m, ...R([x, -j - d]), ...R([x + 3, -j - d]), j % 5 ? '#f0d040' : '#d8b830'); ponto(m, ...R([x + 3, -j]), '#b8901c'); }
+        if (resto < 1) linha(m, ...R([1, -l]), ...R([3, -l]), '#f4ecd0'); else ponto(m, ...R([2, -17]), '#6a4a1a');
+      } else if (s.qual === 'coxinha') {
+        const larg = [2, 4, 6, 8, 10, 10, 10, 8], come = Math.round((1 - resto) * larg.length);
+        larg.forEach((l, j) => { if (j < come) return; for (const d of [0, 0.5, 1, 1.5]) linha(m, ...R([5 - l / 2, -16 + j * 2 + d]), ...R([4 + l / 2, -16 + j * 2 + d]), j === come && resto < 1 ? '#f0d090' : j < 3 ? '#e0a040' : '#c8862a'); });
+      } else {                                         // pastel: meia-lua de pé
+        for (let j = 0; j < 14; j++) {
+          if (j < Math.round((1 - resto) * 14)) continue;
+          const w = Math.round(Math.sqrt(1 - ((j - 14) / 14.5) ** 2) * 7);
+          for (const d of [0, 0.5]) linha(m, ...R([5 - w, -14 + j + d]), ...R([5 + w, -14 + j + d]), j === Math.round((1 - resto) * 14) && resto < 1 ? '#f4e0a0' : j > 10 ? '#d8a850' : '#e8c070');
+        }
+      }
+      punho(m, ...R([2, 1]));
+    } else if (s.tipo === 'livro') {
+      // aberto na mão, na altura do peito: a capa por fora e as páginas aparecendo por cima
+      const A = [84, 100], B = [84, 120], C = [100, 116], D = [100, 98];
+      poligono(m, [A, B, C, D], s.capa);
+      linha(m, 85, 99, 99, 97, '#e8e4d4'); linha(m, 85, 98, 99, 96, '#d8d4c4');
+      linha(m, 92, 99, 92, 118, '#1a1420');
+      if (s.vira >= 0) { const f = s.vira / 5, x = 99 - f * 14; poligono(m, [[92, 97], [x, 97 - Math.sin(f * Math.PI) * 8], [x, 99]], '#f0ecdc'); }
+      antebraco(m, [84, 114]);
+      punho(m, 86, 110);
+    } else if (s.tipo === 'videogame') {
+      // o controle seguro na frente, quase de lado; o jogo passa na tela do monitor
+      const H = [92, 118], R = girar(H, 0.25);
+      antebraco(m, [H[0] - 2, H[1] + 3]);
+      poligono(m, [[-2, -3], [16, -3], [17, 3], [-2, 3]].map(R), '#4a4858');
+      linha(m, ...R([-2, -3]), ...R([16, -3]), '#6a6878');
+      [['#c03a3a', 10], ['#f0d040', 12], ['#5ad0ff', 14]].forEach(([cor, x], k) => ponto(m, ...R([x, -4]), k === s.aperta && p ? '#f4f0e0' : cor));
+      punho(m, ...R([1, 0]));
+      ponto(m, ...R([4, -4]), 'pele');                // o polegar no direcional
     }
   }
+  // o fone por cima da orelha, com o arco sumindo no moicano
+  function fone(m) {
+    linha(m, 36, 57, 47, 40, '#23212e', 2);
+    elipse(m, 35, 64, 6, 7, '#23212e'); elipse(m, 36, 64, 4, 5, '#c0283a'); ponto(m, 35, 61, '#e05060'); ponto(m, 36, 61, '#e05060');
+  }
   // olhar: tela | voce; abertura 0..1
-  function cabeca(m, { olhar = 'tela', abertura = 1, boca = 0, antena: k = 0, roupa = '' }) {
+  function cabeca(m, { olhar = 'tela', abertura = 1, boca = 0, antena: k = 0, roupa = '', fone: comFone = false }) {
     // antenas, atrás do moicano
     linha(m, 56, 42, 63, 24, 'peleSombra', 2); linha(m, 63, 24, 66, 9, 'peleSombra', 2);
     elipse(m, 66, 6, 3, 3, 'bola');
@@ -176,6 +219,7 @@ const Lofi = (() => {
     // boca
     if (boca === 0) { linha(m, 66, 86, 72, 87, 'boca', 2); linha(m, 72, 87, 77, 84, 'boca', 2); ponto(m, 73, 88, 'olho'); }
     else elipse(m, 73, 86, [3, 3, 2][boca - 1] || 3, [2, 3, 3][boca - 1] || 3, 'boca');
+    if (comFone) fone(m);
     if (roupa.includes('o')) {                       // óculos do modo foco, de perfil
       for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
         const b = Math.max(Math.abs(x) - 8, Math.abs(y) - 8);
@@ -213,10 +257,10 @@ const Lofi = (() => {
   }
   // Corpo com as mãos (k: qual dedo sobe; -1, paradas) e a cabeça de perfil, separados
   const corpoCom = (paleta, chave, roupa, k, s, p) => {
-    const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p].join() : '';
+    const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p, s.qual, Math.round((s.leva || 0) * 5), s.resto, s.capa, s.aperta].join() : '';
     return camada('c' + chave + k + st, () => { const m = corpo(roupa, s); maos(m, s ? -2 : k); if (s) segurar(m, s, p); return contornar(m); }, paleta);
   };
-  const cabecaCom = (paleta, chave, op) => camada('h' + chave + [op.olhar, op.abertura, op.boca, op.antena, op.roupa].join(), () => { const m = nova(150, 186); cabeca(m, op); return contornar(m); }, paleta);
+  const cabecaCom = (paleta, chave, op) => camada('h' + chave + [op.olhar, op.abertura, op.boca, op.antena, op.roupa, op.fone].join(), () => { const m = nova(150, 186); cabeca(m, op); return contornar(m); }, paleta);
 
   // ---------- O quarto ----------
   // A cena vai do teto (y 0) até o visor do console (y 278). D: quanto o quarto desce.
@@ -314,7 +358,14 @@ const Lofi = (() => {
     for (let y = 132; y < 196; y += 6) P(158, y, 18, 1, noite ? '#5a4a88' : '#9a8ac0');
     poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#9a8ac8' : '#d0c4ea');
     poli([[138, 134], [149, 131], [149, 194], [138, 196]], noite ? '#bff4ff' : '#9ae4f4');
-    for (let y = 138; y < 192; y += 5) P(140, y, (y * 7 + (n >> 2)) % 6 + 2, 1, noite ? '#7ad0e8' : '#6ac0d8');   // as linhas de código mudam
+    if (op.videogame) {                              // um joguinho de nave no lugar do código
+      poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#14102a');
+      for (let k = 0; k < 6; k++) P(139 + (k * 5) % 10, 134 + ((k * 13 + n) % 58), 1, 1, '#c8c8f0');
+      const nx = 141 + Math.round(Math.sin(n / 5) * 3);
+      P(nx, 184, 5, 3, '#5ad0ff'); P(nx + 2, 182, 1, 2, '#5ad0ff');
+      for (let k = 0; k < 2; k++) { const y = 140 + ((n * 2 + k * 23) % 40); P(140 + k * 5, y, 3, 2, ['#ff7fca', '#f0d040'][k]); }
+      if (n % 6 < 3) P(nx + 2, 172 - (n % 6) * 4, 1, 3, '#f0d040');
+    } else for (let y = 138; y < 192; y += 5) P(140, y, (y * 7 + (n >> 2)) % 6 + 2, 1, noite ? '#7ad0e8' : '#6ac0d8');   // as linhas de código mudam
     P(164, 150, 9, 8, '#4fae6a'); P(165, 152, 2, 2, N); P(169, 152, 2, 2, N);
     P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#7a6aa8' : '#b8a8d8');
     // teclado holográfico na diagonal, embaixo das mãos: só as beiradas aparecem
@@ -332,8 +383,9 @@ const Lofi = (() => {
   function fox(ctx, op) {
     lg.clearRect(0, 0, 150, 186);
     lg.globalCompositeOperation = 'source-over';
-    const s = op.segura, n = op.n || 0;
-    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.k, s, s && s.tipo === 'celular' && n % 8 < 4), 0, 0);
+    const s = naMao(op.segura), n = op.n || 0;
+    op.fone = !!op.segura && op.segura.tipo === 'fone';
+    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.k, s, s && n % 8 < 4), 0, 0);
     if (op.olhar !== 'virado') lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, op.respiro);
     lg.globalCompositeOperation = 'source-atop';
     if (op.olhar !== 'virado') {
@@ -357,6 +409,16 @@ const Lofi = (() => {
     if (s && s.tipo === 'cafe' && s.gole < 0.1) for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) {   // fumaça
       ctx.fillStyle = `rgba(220,225,240,${0.55 - j * 0.1})`;
       ctx.fillRect(Math.round(X + 101 + k * 3 + Math.sin(j / 2 + n / 4 + k) * 1.5), Y + 113 - j * 3, 1, 2);
+    }
+    if (s && s.tipo === 'comida' && n < s.mastiga) for (let k = 0; k < 3; k++) {   // migalhas caindo na mesa
+      const f = ((n + k * 5) % 12) / 12;
+      ctx.fillStyle = '#d8a850'; ctx.fillRect(X + 76 + k * 3, Math.round(Y + 92 + f * 34), 2, 2);
+    }
+    if (op.fone) for (let k = 0; k < 3; k++) {         // notas no ar, sem som
+      const f = ((n - (op.segura.ini || 0)) / 30 + k / 3) % 1, nx = X + 30 + k * 7 + Math.sin(f * 9) * 3, ny = Y + 50 - f * 50, cor = ['#ff7fca', '#f0d040', '#5ad0ff'][k];
+      ctx.globalAlpha = 1 - f; ctx.fillStyle = cor;
+      ctx.fillRect(Math.round(nx), Math.round(ny), 4, 3); ctx.fillRect(Math.round(nx) + 3, Math.round(ny) - 7, 1, 8); ctx.fillRect(Math.round(nx) + 3, Math.round(ny) - 7, 4, 2);
+      ctx.globalAlpha = 1;
     }
     if (s && s.tipo === 'celular' && n < (s.flash || 0)) {
       ctx.fillStyle = '#f4f0e0'; ctx.fillRect(X + 98, Y + 62, 3, 9); ctx.fillRect(X + 95, Y + 65, 9, 3);

@@ -328,7 +328,7 @@
     if (objeto && !alerta && !dormindo()) poseDoObjeto(objeto);
     // Na cena lofi ele trabalha de lado; olha de relance de vez em quando e vira a cabeça
     // quando fala com você, reage, está numa ação ou num aviso.
-    lofiOlhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
+    lofiOlhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie || objeto.tipo === 'livro' ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
   }
   let lofiOlhar = 'tela';
   const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
@@ -2507,7 +2507,7 @@
     if (lofi) {                                      // a cidade sem ampliar, na janela do quarto
       const x = Math.round(Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) * (JAN.l - Lofi.JANELA.l));
       Lofi.fundo(ctx, { noite: c.noite, n, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0],
-        caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita });
+        caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita, videogame: !!objeto && objeto.tipo === 'videogame' });
     } else if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
     else {
       const base = JAN.y + (JAN.a + JAN.ceu) * 2;
@@ -2547,7 +2547,7 @@
 
   // Cena lofi: digitando, um dedo de cada vez; com as mãos ocupadas, elas descansam no teclado
   function maosDoLofi() {
-    const ocupado = objeto || pose.bracos || (gesto && gesto.tipo === 'joinha') || (glitch && glitch.tipo === 'trava');
+    const ocupado = objeto && objeto.tipo !== 'fone' || pose.bracos || (gesto && gesto.tipo === 'joinha') || (glitch && glitch.tipo === 'trava');
     const digita = !ocupado && lofiOlhar !== 'virado' && !dormindo() && n % seg(15) < seg(10);
     return { digita, k: digita ? Math.floor(n / 2) % 2 : -1 };
   }
