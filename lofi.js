@@ -443,7 +443,7 @@ const Lofi = (() => {
     P(121, 228, 18, 3, N); P(122, 229, 16, 1, '#3a3450'); P(126, 229, 8, 1, '#5ad0ff');
     g.save();                                        // o pé do monitor fica na frente da ponta de lá
     g.beginPath(); g.rect(0, 0, 200, 300); g.rect(139, 203, 50, 7); g.clip('evenodd');
-    lamina(holo, [127, 198], [147, 198], [140, 227], [119, 227]);
+    lamina(holo, [130, 210], [144, 210], [140, 227], [119, 227]);   // mais curto e mais estreito lá no fundo
     g.restore();
   }
   // a lâmina de luz do teclado: o feixe do emissor, o vidro, a borda e a grade das teclas
@@ -453,7 +453,7 @@ const Lofi = (() => {
     g.globalAlpha = 0.3 * holo; poli([A, B, C, Dd], '#5ad0ff');
     g.globalAlpha = 0.9 * holo; tr(A, B); tr(B, C); tr(C, Dd); tr(Dd, A);
     g.globalAlpha = 0.45 * holo;
-    for (let j = 1; j < 8; j++) tr(lerp(A, Dd, j / 8), lerp(B, C, j / 8));
+    for (let j = 1; j < 5; j++) tr(lerp(A, Dd, j / 5), lerp(B, C, j / 5));
     for (let i = 1; i < 4; i++) tr(lerp(A, B, i / 4), lerp(Dd, C, i / 4));
   }
 
