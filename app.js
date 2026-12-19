@@ -333,9 +333,10 @@
   let lofiOlhar = 'tela';
   const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
-  // Por enquanto só o visual de couro tem o Fox de lado; os outros ficam na cena de sempre.
+  // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
-  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[aebkpvm]/.test(pose.roupa);
+  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[ebkpvm]/.test(pose.roupa);   // já têm quarto: o Fox base e o astronauta
+  const temaDoLofi = () => pose.roupa.includes('a') ? 'astronauta' : 'couro';
   const FORA_DO_LOFI = ['lados', 'costas', 'espiar', 'perto', 'fora', 'planta', 'flutuar', 'parafuso'];
   // Olhos, boca e braços durante as ações do dia a dia
   function poseDoObjeto(o) {
@@ -2416,7 +2417,7 @@
     if (lofi) {                                      // a cidade sem ampliar, na janela do quarto
       const x = Math.round(Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) * (JAN.l - Lofi.JANELA.l));
       Lofi.fundo(ctx, { noite: c.noite, n, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0],
-        caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita, videogame: !!objeto && objeto.tipo === 'videogame' });
+        tema: temaDoLofi(), caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita, videogame: !!objeto && objeto.tipo === 'videogame' });
     } else if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
     else {
       const base = JAN.y + (JAN.a + JAN.ceu) * 2;
@@ -2470,7 +2471,7 @@
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
     colar(tv, 0, 0);
-    Lofi.frente(ctx, { noite: c.noite, n, digita: maos.digita, k: maos.k });
+    Lofi.frente(ctx, { tema: temaDoLofi(), noite: c.noite, n, digita: maos.digita, k: maos.k });
   }
   // O topo da tela, no visor que o console ganha na cena lofi: humor ou o que falta, a placa e a temperatura
   function desenharVisor(c) {
