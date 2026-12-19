@@ -19,6 +19,7 @@ const Lofi = (() => {
       if (d) ponto(m, x, y, c);
     }
   }
+  function P2(m, x, y, l, a, c) { for (let j = 0; j < a; j++) for (let i = 0; i < l; i++) ponto(m, x + i, y + j, c); }
   function linha(m, x0, y0, x1, y1, c, g = 1) {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
     for (let i = 0; i <= n; i++) for (let k = 0; k < g; k++) ponto(m, x0 + (x1 - x0) * i / n + k, y0 + (y1 - y0) * i / n, c);
@@ -39,8 +40,8 @@ const Lofi = (() => {
   function corpo(roupa, segura) {
     const m = nova(150, 186);
     // pernas: a coxa vai para baixo da mesa
-    const traje = /[ae]/.test(roupa), linho = roupa.includes('b');
-    poligono(m, [[24, 150], [70, 150], [104, 156], [106, 170], [40, 174], [24, 168]], traje ? 'jaqueta' : linho ? '#5a4a32' : CALCA);
+    const traje = /[ae]/.test(roupa), linho = roupa.includes('b'), noir = roupa.includes('d');
+    poligono(m, [[24, 150], [70, 150], [104, 156], [106, 170], [40, 174], [24, 168]], traje ? 'jaqueta' : linho ? '#5a4a32' : noir ? '#3a2a22' : CALCA);
     linha(m, 44, 152, 102, 157, traje ? 'jaquetaLuz' : CALCA_LUZ, 1);
     // pescoço
     poligono(m, [[46, 86], [60, 90], [63, 112], [45, 112]], 'peleSombra');
@@ -50,6 +51,14 @@ const Lofi = (() => {
     poligono(m, [[62, 103], [68, 106], [65, 118]], 'camiseta');
     poligono(m, [[42, 101], [51, 97], [60, 102], [52, 108]], 'jaquetaLuz');            // gola
     if (!linho) linha(m, 68, 107, 82, 152, 'jaquetaLuz', 2);                           // a frente aberta
+    if (noir) {                                       // detetive: sobretudo com gola levantada, cinto e a aba caindo no colo
+      poligono(m, [[22, 148], [72, 150], [80, 167], [26, 171]], 'jaqueta');
+      linha(m, 26, 170, 79, 166, 'jaquetaSombra', 2); linha(m, 46, 152, 50, 169, 'jaquetaSombra');
+      linha(m, 22, 138, 80, 141, 'jaquetaSombra', 3); P2(m, 72, 138, 5, 5, '#f2c66a'); P2(m, 73, 139, 3, 3, 'jaquetaSombra');
+      linha(m, 34, 104, 48, 100, 'jaquetaSombra', 2);
+      poligono(m, [[30, 106], [36, 86], [46, 88], [52, 100]], 'jaquetaLuz'); poligono(m, [[36, 88], [44, 89], [48, 98], [38, 98]], '#d9a763');
+      poligono(m, [[59, 100], [66, 102], [63, 107]], '#d8cdb0');
+    }
     if (linho) {                                      // botânico: bandoleira de frascos nas costas e avental verde na frente
       linha(m, 22, 112, 46, 150, 'couro', 3);
       for (const [x, y, cor] of [[22, 118, 'luz2'], [28, 127, 'rosa'], [34, 136, 'planta']]) {
@@ -63,7 +72,7 @@ const Lofi = (() => {
       elipse(m, 72, 131, 3, 3, 'latao'); elipse(m, 72, 131, 1.5, 1.5, 'lente'); linha(m, 72, 134, 72, 137, 'couro', 2);
       linha(m, 77, 128, 77, 135, 'ipe');
     }
-    if (!traje && !linho) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
+    if (!traje && !linho && !noir) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
     // antebraço de trás: sai de trás do cotovelo da frente e chega à mão de trás, no fundo do teclado
     poligono(m, [[70, 126], [96, 128], [107, 130], [107, 139], [74, 138]], 'jaquetaSombra');
     linha(m, 74, 127, 104, 130, 'jaqueta');
@@ -71,6 +80,7 @@ const Lofi = (() => {
     poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta');
     linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2);
     if (linho) linha(m, 64, 142, 70, 152, 'jaquetaSombra', 2);                       // a manga dobrada no cotovelo
+    else if (noir) linha(m, 66, 140, 73, 150, 'jaquetaSombra', 2);                   // presilha da manga
     else if (!traje) for (const [x, y] of [[46, 112], [51, 120], [56, 128]]) tachinha(m, x, y);
     else if (roupa.includes('e')) {                  // escafandro: peitoral de latão com rebites por cima do traje de lona
       poligono(m, [[24, 112], [32, 100], [64, 100], [74, 108], [78, 120], [30, 124]], 'latao');
@@ -87,6 +97,7 @@ const Lofi = (() => {
       poligono(m, [[62, 145], [75, 141], [104, 139], [106, 149], [72, 155]], 'jaqueta');
       linha(m, 72, 142, 102, 140, 'jaquetaLuz', 2);
       linha(m, 100, 140, 103, 149, 'jaquetaSombra', 2);
+      if (noir) linha(m, 94, 140, 96, 150, 'jaquetaSombra', 2);
       if (linho) { linha(m, 90, 140, 93, 150, 'jaquetaLuz', 3); linha(m, 89, 141, 91, 150, 'jaquetaSombra'); }   // manga arregaçada
     }
     if (roupa.includes('c')) {                       // cachecol do frio, com a ponta caindo na frente
@@ -120,6 +131,7 @@ const Lofi = (() => {
   const CANECA = '#23212e', CELULAR = '#2a2438', PAPEL = '#cfcabb';
   // o astronauta: luvas brancas e a caneca branca de faixa laranja
   const ESMALTE = { [CANECA]: '#e8e4d8', '#4fae6a': '#2a5a8a', '#e8e4c8': '#2a5a8a', '#3a3450': '#2a5a8a' };   // a caneca esmaltada do escafandro
+  const XICARA = { [CANECA]: '#e8e0d0', '#3a3450': '#c02f84', '#4fae6a': '#c02f84' };   // a xícara de lanchonete do detetive
   const BARRO = { [CANECA]: '#c8683a', '#3a3450': '#a04a28' };   // a caneca de barro do botânico
   const LUVA = { pele: '#e8ecf2', peleSombra: '#9aa2ae', [CANECA]: '#e8ecf2', '#4fae6a': '#e07a2a', '#e8e4c8': '#e07a2a', '#3a3450': '#b9c0cc' };
   // gira em volta de H: a > 0 inclina o topo para trás, para o rosto
@@ -260,6 +272,18 @@ const Lofi = (() => {
       for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) ponto(m, 75 + i, 23 + j, 'ipe');
       ponto(m, 75, 23, 'contorno');
     }
+    if (roupa.includes('d')) {                       // chapéu de detetive: a crista fura a copa, a aba faz sombra no olho
+      for (let y = 47; y < 57; y++) for (let x = 44; x < 86; x++) if (m[y][x] === 'pele' || m[y][x] === 'peleLuz') m[y][x] = 'peleSombra';
+      linha(m, 57, 54, 74, 55, 'contorno', 2);
+      poligono(m, [[31, 45], [33, 28], [41, 21], [52, 25], [62, 21], [70, 28], [71, 45]], '#6b4528');
+      poligono(m, [[31, 45], [33, 28], [41, 21], [45, 23], [40, 45]], '#33201a');
+      poligono(m, [[56, 24], [62, 21], [70, 28], [66, 31], [58, 27]], '#94643a');
+      poligono(m, [[30, 38], [72, 38], [72, 45], [30, 45]], '#c02f84'); poligono(m, [[30, 38], [41, 38], [41, 45], [30, 45]], '#5c1346');
+      poligono(m, [[14, 47], [30, 43], [72, 43], [93, 48], [91, 52], [72, 49], [30, 49], [16, 51]], '#4a2e1c');
+      linha(m, 15, 47, 30, 44, '#94643a'); linha(m, 72, 44, 92, 48, '#94643a'); linha(m, 16, 51, 91, 52, '#24140c');
+      for (let y = 50; y < 56; y++) for (let x = 28; x < 72; x++) if (/^moicano/.test(m[y][x] || '')) m[y][x] = 'peleSombra';
+      if (boca === 0) { linha(m, 76, 85, 87, 81, '#e8d9b0'); ponto(m, 88, 80, '#f2c66a'); }   // o palito
+    }
     if (roupa.includes('e')) {                       // capacete de cobre de perfil: janela do lado, vigia na frente, mangueira atrás
       const fora = c => /^moicano/.test(c || '') || c === 'bola';
       for (let y = 26; y < 102; y++) for (let x = 0; x < 100; x++) {
@@ -332,7 +356,7 @@ const Lofi = (() => {
     const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p, s.qual, Math.round((s.leva || 0) * 5), s.resto, s.capa, s.aperta].join() : '';
     return camada('c' + chave + k + st, () => {
       const m = corpo(roupa, s); maos(m, s ? -2 : k); if (s) segurar(m, s, p);
-      const troca = roupa.includes('a') ? LUVA : roupa.includes('e') ? ESMALTE : roupa.includes('b') ? BARRO : null;
+      const troca = roupa.includes('a') ? LUVA : roupa.includes('e') ? ESMALTE : roupa.includes('b') ? BARRO : roupa.includes('d') ? XICARA : null;
       if (troca) for (const l of m) for (let x = 66; x < l.length; x++) if (troca[l[x]]) l[x] = troca[l[x]];
       return contornar(m);
     }, paleta);
@@ -356,7 +380,25 @@ const Lofi = (() => {
   function prateleira(tema, noite, n) {
     const Y = 54;
     P(-4, Y + 3, 188, 3, 'rgba(0,0,0,.3)');
-    for (const x of [12, 168]) { P(x, Y + 3, 3, 8, N); P(x, Y + 3, 2, 7, { astronauta: '#6f7684', escafandro: '#e8c050', botanico: '#8a6a3a' }[tema] || '#4a3a6a'); }
+    for (const x of [12, 168]) { P(x, Y + 3, 3, 8, N); P(x, Y + 3, 2, 7, { astronauta: '#6f7684', escafandro: '#e8c050', botanico: '#8a6a3a', detetive: '#7a5030' }[tema] || '#4a3a6a'); }
+    if (tema === 'detetive') {
+      for (const [y, l, c] of [[-3, 18, '#c02f84'], [-6, 16, '#f2c66a'], [-9, 17, '#5a8aa8'], [-12, 15, '#d8cdb0']]) { P(2, Y + y, l, 3, N); P(3, Y + y + 1, l - 2, 1, c); }   // pilha de revistas pulp
+      for (const x of [24, 36]) { P(x, Y - 11, 11, 11, N); P(x + 1, Y - 10, 9, 10, '#c8a878'); P(x + 1, Y - 10, 9, 2, '#a88858'); P(x + 3, Y - 6, 5, 3, '#f0e6c8'); }   // caixas de casos
+      P(52, Y - 9, 14, 9, N); P(53, Y - 8, 12, 7, '#2a2630'); disco(59, Y - 4, 3, N); disco(59, Y - 4, 2, '#5a8aa8'); P(53, Y - 13, 4, 4, N); P(54, Y - 12, 2, 2, '#f0f0e0');   // câmera com flash
+      P(70, Y - 13, 8, 13, N); P(71, Y - 9, 6, 9, '#f0f0e8'); P(72, Y - 12, 4, 3, '#f0f0e8'); P(71, Y - 6, 6, 3, '#5a8aa8');   // garrafinha de leite
+      const areia = (n % 240) / 240;                  // ampulheta, a areia caindo
+      P(84, Y - 14, 11, 2, '#7a5030'); P(84, Y - 2, 11, 2, '#7a5030');
+      for (let j = 0; j < 10; j++) { const l = Math.abs(j - 4.5) + 0.5; P(89.5 - l, Y - 12 + j, l * 2, 1, 'rgba(220,230,240,.35)'); }
+      P(87, Y - 11, 5, Math.max(0, Math.round(4 * (1 - areia))), '#f2c66a'); P(86, Y - 3 - Math.round(4 * areia), 7, Math.round(4 * areia), '#f2c66a'); P(89, Y - 7, 1, 4, '#f2c66a');
+      P(102, Y - 14, 16, 14, N); P(103, Y - 13, 14, 12, '#3a3a44'); P(104, Y - 12, 12, 10, '#4a4a56'); disco(110, Y - 7, 3, '#f2c66a'); P(110, Y - 9, 1, 2, N); P(115, Y - 9, 1, 4, '#6a6a76');   // cofre
+      poli([[125, Y], [136, Y], [135, Y - 5], [133, Y - 12], [127, Y - 13], [124, Y - 9], [128, Y - 8], [126, Y - 4]], N); poli([[126, Y - 1], [135, Y - 1], [134, Y - 5], [132, Y - 11], [128, Y - 12], [126, Y - 9], [129, Y - 7], [127, Y - 4]], '#d8cdb0');   // cavalo de xadrez
+      P(142, Y - 15, 20, 15, N); P(143, Y - 14, 18, 13, '#f0e6c8');   // ficha de digitais
+      for (const x of [145, 150, 155]) { disco(x + 1, Y - 9, 2, '#4a3a30'); P(x + 1, Y - 9, 1, 1, '#f0e6c8'); }
+      P(144, Y - 4, 16, 1, '#c02f84');
+      P(166, Y - 12, 12, 12, N); P(167, Y - 11, 10, 10, '#7a5030'); P(168, Y - 10, 8, 7, '#e0a860'); P(170, Y - 8, 4, 4, '#3a2616');   // retrato do mentor
+      P(-4, Y, 188, 3, '#5a3622'); P(-4, Y, 188, 1, '#7a5030'); P(-4, Y + 3, 188, 1, N);
+      return;
+    }
     if (tema === 'botanico') {
       for (const [x, c] of [[4, '#4fae6a'], [12, '#6fd08a']]) {                       // suculentas em vasinhos de barro
         P(x, Y - 7, 7, 7, N); P(x + 1, Y - 6, 5, 6, '#c8683a'); P(x + 1, Y - 6, 5, 1, '#e08850');
@@ -462,7 +504,7 @@ const Lofi = (() => {
 
   // Tudo o que fica atrás do Fox: parede, janela com a cidade, prateleiras, cadeira, mesa.
   // op: { noite, n, cidade (canvas), cidadeX, ceu, caneca, digita }
-  const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa] };
+  const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa], detetive: () => [fundoNoir, frenteNoir] };
   const quarto = t => (QUARTOS[t] || QUARTOS.couro)();
   function fundo(ctx, op) { g = ctx; quarto(op.tema)[0](op); }
   function frente(ctx, op) { g = ctx; quarto(op.tema)[1](op); }
@@ -1060,6 +1102,143 @@ const Lofi = (() => {
       v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,6,2,.5)');
       g.fillStyle = v; g.fillRect(-4, -4, 188, 286);
     }
+  }
+
+  // ---------- Escritório do detetive: persiana, neon do hotel lá fora, chuva no vidro, quadro de pistas ----------
+  function fundoNoir(op) {
+    const { noite, n } = op;
+    const papel = noite ? '#2a1e18' : '#6a5038', listra = noite ? '#241a14' : '#5e4630';
+    P(-4, -4, 188, 290, papel);
+    for (let x = 2; x < 184; x += 8) P(x, 0, 3, 286, listra);
+    P(-4, -4, 188, 10, noite ? '#140e0a' : '#3a2a1c'); P(-4, 6, 188, 2, noite ? '#3a2a20' : '#8a6a4a');
+    prateleira('detetive', noite, n);
+    // ventilador de teto, as pás girando devagar
+    P(96, 62, 2, 8, '#2a1e18'); P(92, 69, 10, 5, N); P(93, 70, 8, 3, '#7a5030'); P(95, 74, 4, 2, '#f2c66a');
+    const a = n / 3;
+    for (const f of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+      const c = Math.cos(a + f), s = Math.sin(a + f), l = Math.round(c * 26);
+      if (s < 0) continue;                           // as pás de trás somem atrás do motor
+      P(Math.min(97, 97 + l), 71, Math.abs(l), 2, s > 0.7 ? '#4a3020' : '#5a3a26');
+    }
+    if (noite) halo(97, 76, 10, 'rgba(242,198,106,.25)');
+    g.save(); g.translate(0, D);
+    // janela com persiana: a cidade em sépia, o letreiro do hotel e a chuva quando chove
+    const J = { x: 46, y: 41, l: 102, a: 155 };
+    g.save(); g.beginPath(); g.rect(J.x, J.y, J.l, J.a); g.clip();
+    P(J.x, J.y, J.l, J.a, op.ceu);
+    const alt = op.cidade.height;
+    g.drawImage(op.cidade, op.cidadeX, 0, J.l, alt, J.x, 196 - alt, J.l, alt);
+    g.globalCompositeOperation = 'color';
+    P(J.x, J.y, J.l, J.a, noite ? 'rgba(90,60,40,.85)' : 'rgba(150,100,50,.8)');
+    g.globalCompositeOperation = 'source-over';
+    P(J.x, J.y, J.l, J.a, noite ? 'rgba(20,10,6,.25)' : 'rgba(255,220,160,.08)');
+    const pisca = (n % 90) < 4 || (n % 90 > 9 && n % 90 < 12);   // o letreiro falha de vez em quando
+    const neon = noite ? '#ff5ab8' : '#c02f84';
+    P(111, 123, 16, 66, N); P(112, 124, 14, 64, '#1a1014');
+    'HOTEL'.split('').forEach((l, i) => Sprites.texto(g, l, 116, 127 + i * 12, i === 3 && pisca ? '#4a1a34' : neon, 1));
+    if (noite) { g.globalCompositeOperation = 'lighter'; halo(119, 150, 30, 'rgba(255,60,170,.3)'); g.globalCompositeOperation = 'source-over'; }
+    if (op.chuva) {
+      g.globalAlpha = noite ? 0.45 : 0.35;
+      for (let i = 0; i < 26; i++) { const x = J.x + (i * 37 + (n * 3)) % J.l, y = J.y + (i * 53 + n * 9) % J.a; traco(x, y, x - 2, y + 7, '#c8d8e8'); }
+      for (let i = 0; i < 9; i++) { const x = J.x + 6 + i * 11, y = J.y + 20 + ((i * 41 + n * (1 + i % 3)) % 140); P(x, y, 2, 3, 'rgba(220,235,255,.6)'); }
+      g.globalAlpha = 1;
+    }
+    // a persiana desce até o meio, com as lâminas meio abertas
+    const lam = noite ? '#4a3626' : '#d8c0a0', lamSombra = noite ? '#2a1c12' : '#9a8060';
+    for (let y = J.y; y < 122; y += 5) { P(J.x, y, J.l, 2, lam); P(J.x, y + 2, J.l, 1, lamSombra); }
+    P(J.x, 122, J.l, 3, N); P(J.x, 122, J.l, 2, noite ? '#5a4030' : '#e8d0b0');
+    for (const x of [64, 128]) P(x, J.y, 1, 81, lamSombra);
+    g.restore();
+    P(J.x - 3, J.y - 3, J.l + 6, 3, N); P(J.x - 3, J.y, 3, J.a, N); P(J.x + J.l, J.y, 3, J.a, N);
+    P(J.x - 2, J.y - 2, J.l + 4, 1, '#7a5030'); P(97, J.y, 2, J.a, '#3a2616');
+    traco(J.x + 4, 124, J.x + 4, 150, '#d8c0a0'); P(J.x + 3, 150, 3, 4, '#f2c66a');   // cordinha da persiana
+    P(J.x - 6, 196, J.l + 12, 5, noite ? '#3a2616' : '#6a4a2a'); P(J.x - 6, 201, J.l + 12, 2, N);
+    // a luz da persiana riscando a parede da esquerda
+    g.globalAlpha = noite ? 0.12 : 0.16;
+    for (let k = 0; k < 6; k++) poli([[0, 40 + k * 9], [44, 52 + k * 9], [44, 56 + k * 9], [0, 44 + k * 9]], noite ? '#ff5ab8' : '#fff0c8');
+    g.globalAlpha = 1;
+    // parede da esquerda: quadro de cortiça com fotos, alfinetes e fio vermelho; licença emoldurada
+    P(2, 48, 38, 42, N); P(3, 49, 36, 40, '#a87a48'); for (let i = 0; i < 30; i++) P(4 + (i * 13) % 34, 50 + (i * 7) % 38, 1, 1, '#8a6038');
+    const fotos = [[6, 52], [24, 54], [14, 70], [28, 74]];
+    for (const [x, y] of fotos) { P(x, y, 9, 10, '#f0e6c8'); P(x + 1, y + 1, 7, 6, '#4a3a30'); P(x + 3, y + 2, 3, 3, '#7a6a58'); }
+    for (let i = 0; i < fotos.length; i++) { const [x, y] = fotos[i], [u, v] = fotos[(i + 1) % fotos.length]; traco(x + 4, y, u + 4, v, '#d0283a'); }
+    for (const [x, y] of fotos) P(x + 4, y - 1, 2, 2, '#ff3a5a');
+    P(6, 100, 30, 22, N); P(7, 101, 28, 20, '#c89a40'); P(9, 103, 24, 16, '#f0e6c8');
+    P(12, 106, 18, 1, '#6a5a48'); P(12, 109, 14, 1, '#6a5a48'); disco(26, 114, 3, '#c02f84');
+    // parede da direita: capa de revista pulp e relógio
+    P(152, 48, 30, 42, N); P(153, 49, 29, 40, '#f2c66a'); P(153, 49, 29, 10, '#c02f84');
+    Sprites.texto(g, 'CASO', 156, 51, '#f2c66a', 1);
+    poli([[160, 88], [161, 72], [166, 68], [172, 70], [174, 88]], '#2a1a14'); poli([[158, 70], [176, 70], [173, 67], [161, 67]], '#2a1a14'); P(163, 63, 8, 5, '#2a1a14');   // silhueta de chapéu
+    disco(167, 108, 10, N); disco(167, 108, 9, '#7a5030'); disco(167, 108, 7, '#f0e6c8');
+    const h = n / 600, mi = n / 50;
+    traco(167, 108, Math.round(167 + Math.sin(h) * 4), Math.round(108 - Math.cos(h) * 4), N);
+    traco(167, 108, Math.round(167 + Math.sin(mi) * 6), Math.round(108 - Math.cos(mi) * 6), '#c02f84');
+    // poltrona de couro com capitonê
+    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
+    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#3a1612' : '#6a2a20');
+    for (let y = 160; y < 246; y += 10) for (let x = 10 + (y % 20 ? 0 : 6); x < 36; x += 12) { P(x, y, 2, 2, noite ? '#220a08' : '#4a1a14'); P(x, y - 1, 1, 1, noite ? '#5a2a20' : '#8a4030'); }
+    // mesa de mogno
+    poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#2a1610' : '#5a3020');
+    P(58, 228, 126, 6, noite ? '#1a0c08' : '#3a1c12'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#100604' : '#24100a');
+    for (let x = 72; x < 180; x += 23) P(x, 211 + (x % 3) * 4, 12, 1, noite ? '#3a2014' : '#6a3a26');
+    // na mesa: pastas dos casos, lupa, a xícara de lanchonete e o telefone de disco (que toca de vez em quando)
+    P(66, 200, 26, 4, N); P(67, 199, 24, 2, '#d8b878'); P(68, 197, 22, 2, '#c8a868'); P(70, 196, 6, 1, '#d8b878'); P(80, 198, 8, 1, '#c02f84');
+    if (op.caneca) {
+      const x0 = 96, y0 = 196;
+      P(94, 207, 16, 2, 'rgba(0,0,0,.35)'); P(93, 206, 18, 2, N); P(94, 206, 16, 1, '#e8e0d0');
+      P(x0 - 1, y0 - 1, 12, 11, N); P(x0, y0, 10, 9, '#e8e0d0'); P(x0 + 10, y0 + 2, 3, 5, N); P(x0 + 10, y0 + 3, 2, 3, '#e8e0d0');
+      P(x0, y0 + 3, 10, 2, '#c02f84'); P(x0, y0, 10, 1, '#5a3020');
+      for (let k = 0; k < 3; k++) { const f = (n / 40 + k / 3) % 1; P(x0 + 3 + k * 2 + Math.round(Math.sin(f * 6) * 2), y0 - 3 - f * 12, 1, 2, 'rgba(240,240,255,.5)'); }
+    }
+    const toca = n % 720 < 30, t = toca ? (n % 2 ? 1 : -1) : 0;
+    P(114, 205, 20, 2, 'rgba(0,0,0,.35)');
+    poli([[115, 205], [133, 205], [130, 194], [118, 194]], N); poli([[116, 204], [132, 204], [129, 195], [119, 195]], '#1a1418');
+    disco(124, 199, 4, '#3a3440'); disco(124, 199, 2, '#f0e6c8');
+    P(114 + t, 189 - Math.abs(t), 20, 4, N); P(115 + t, 190 - Math.abs(t), 18, 2, '#2a2430'); P(114 + t, 192 - Math.abs(t), 4, 3, N); P(130 + t, 192 - Math.abs(t), 4, 3, N);
+    if (toca && n % 6 < 4) { traco(112, 186, 109, 183, '#f2c66a'); traco(136, 186, 139, 183, '#f2c66a'); traco(124, 184, 124, 180, '#f2c66a'); }
+    // monitor de madeira escura, com o mapa do caso em âmbar
+    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
+    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#3a2012' : '#5a3420');
+    for (let y = 128; y < 202; y += 6) P(153, y, 30, 1, noite ? '#2a160c' : '#4a2a18');
+    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#5a3420' : '#7a5030');
+    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#140a04');
+    const pts = [[141, 140], [146, 152], [140, 166], [147, 178], [142, 188]];
+    for (let i = 1; i < pts.length; i++) traco(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], '#8a5a1a');
+    pts.forEach(([x, y], i) => P(x - 1, y - 1, 2, 2, i === Math.floor(n / 24) % pts.length ? '#ff5ab8' : '#f2a040'));
+    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#3a2012' : '#5a3420');
+    teclado(op);
+    g.globalAlpha = 1;
+    g.restore();
+  }
+  // Na frente: teclas acesas, a luminária verde de banqueiro e a penumbra
+  function frenteNoir(op) {
+    const { noite } = op;
+    g.save(); g.translate(0, D);
+    if (op.digita) {
+      g.globalCompositeOperation = 'lighter';
+      for (const [x, y] of op.k ? [[141, 212], [135, 223]] : [[137, 215], [139, 220]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
+      g.globalCompositeOperation = 'source-over';
+    }
+    const L = -16;
+    if (noite) { g.globalCompositeOperation = 'lighter'; halo(168, 214 + L, 34, 'rgba(255,210,120,.28)'); g.globalCompositeOperation = 'source-over'; }
+    P(156, 238 + L, 26, 3, 'rgba(0,0,0,.35)');
+    P(160, 233 + L, 18, 5, N); P(161, 234 + L, 16, 3, '#c89a40'); P(161, 234 + L, 16, 1, '#f2c66a');
+    P(168, 206 + L, 3, 28, N); P(169, 207 + L, 1, 27, '#f2c66a');
+    poli([[152, 210 + L], [184, 210 + L], [180, 198 + L], [156, 198 + L]], N);
+    poli([[154, 209 + L], [182, 209 + L], [179, 199 + L], [157, 199 + L]], '#1f6a44');
+    P(158, 200 + L, 18, 2, '#3a9a68'); P(154, 209 + L, 28, 1, '#0f3a24');
+    P(156, 210 + L, 24, 2, noite ? '#fff0b0' : '#e8d8a0');
+    if (noite) {
+      g.globalAlpha = 0.14; poli([[156, 212 + L], [180, 212 + L], [190, 240 + L], [146, 240 + L]], '#ffe0a0'); g.globalAlpha = 1;
+      g.globalCompositeOperation = 'lighter';
+      halo(119, 150, 44, 'rgba(255,60,170,.08)');
+      halo(97, 70, 40, 'rgba(242,198,106,.06)');
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.restore();
+    const v = g.createRadialGradient(100, 160 + D, 70, 100, 160 + D, 200);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, noite ? 'rgba(8,4,2,.6)' : 'rgba(20,10,4,.35)');
+    g.fillStyle = v; g.fillRect(-4, -4, 188, 286);
   }
 
   return { FOX, CABECA_DE_FRENTE, JANELA, DE_LADO, fundo, fox, frente };
