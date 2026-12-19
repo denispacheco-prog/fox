@@ -325,7 +325,15 @@
     pose.boca = ac === 'dormir' ? (n % 48 < 24 ? 3 : 0) : ac === 'agua' || ac === 'olhos' || dormindo() ? 0 : alerta || falando() ? [1, 2, 3, 2, 0][Math.floor(n / 2) % 5] : 0;
     pose.antena = [0, 1, 0, -1][Math.floor(n / (humor() === 'animado' ? 3 : 7)) % 4];
     if (objeto && !alerta && !dormindo()) poseDoObjeto(objeto);
+    // Na cena lofi ele trabalha de lado; olha de relance de vez em quando e vira a cabeça
+    // quando fala com você, reage, está numa ação ou num aviso.
+    lofiOlhar = viradoNoLofi() ? 'virado' : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
   }
+  let lofiOlhar = 'tela';
+  const viradoNoLofi = () => !!(alerta || gesto || objeto || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
+  // Por enquanto só o visual de couro tem o Fox de lado; os outros ficam na cena de sempre.
+  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[aebkpvm]/.test(pose.roupa);
+  const FORA_DO_LOFI = ['lados', 'costas', 'espiar', 'perto', 'fora', 'planta', 'flutuar', 'parafuso'];
   // Olhos, boca e braços durante as ações do dia a dia
   function poseDoObjeto(o) {
     if (o.tipo === 'jornal') { pose.dx = [-3, -1, 1, 3][Math.floor(n / 9) % 4]; pose.dy = 2; }
@@ -1867,7 +1875,7 @@
     if (alerta || fala.linhas.length || n < felizAte || n < passeioEm || dormindo() || foco || jogo || menu || barra || gesto) return;
     const teste = comDebug && qs.get('passeio');
     const raro = !emTrabalho() && !atividade && Math.random() < 0.03;   // no trabalho e nas atividades, nada de eventos raros
-    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro && (!QUANDO[k] || QUANDO[k]()));
+    const nomes = Object.keys(PASSEIOS).filter(k => k !== ultimoPasseio && RAROS.includes(k) === raro && (!QUANDO[k] || QUANDO[k]()) && !(comLofi() && FORA_DO_LOFI.includes(k)));
     nomes.push(...nomes.filter(k => QUANDO[k]));
     // A ação da atividade (ou, no trabalho, a do bloco da agenda) vem mais vezes
     const at = atividade && ATIVIDADES[atividade.id];
@@ -2103,6 +2111,7 @@
   let tc = cena, popA = 0;                         // tc: onde se desenha agora; popA: altura da janelinha (0 = fechada)
   tc.imageSmoothingEnabled = false;
   function pintarFox(img, x, y, respiro) {
+    if (comLofi()) { pintarLofi(img, x, y, respiro); return; }
     const z = vista.zoom, W = Sprites.W, H = Sprites.H;
     if (z > 1) { tc.drawImage(img, TV.l / 2 - W * z / 2 + x - FOX.x, -54 + respiro, W * z, H * z); return; }
     const l = Math.round(W * vista.larg), pulo = n < felizAte ? -Math.abs(6 - n % 12) : 0;
@@ -2110,6 +2119,21 @@
     tc.drawImage(img, 0, CORTE, W, H - CORTE, X, Y + CORTE, l, H - CORTE);
     if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, l, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, l, CORTE - 44); }
     else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, l, CORTE);
+  }
+  // Corpo de lado; a cabeça é a de lado ou, virada para você, a de frente (img).
+  function pintarLofi(img, x, y, respiro) {
+    const W = Sprites.W, chave = [corMoicano, pose.roupa, corRoupa].join();
+    const X = x + vista.x, Y = y + vista.y + saltinho() + (n < felizAte ? -Math.abs(6 - n % 12) : 0);
+    tc.drawImage(Lofi.corpo(paleta, chave, pose.roupa), X, Y);
+    if (lofiOlhar !== 'virado') {
+      tc.drawImage(Lofi.cabeca(paleta, chave, { olhar: lofiOlhar, abertura: pose.abertura, boca: pose.boca, antena: pose.antena, roupa: pose.roupa }), X, Y + respiro);
+      Lofi.luzDaTela(tc, X, Y, Clima.agora().noite);
+      return;
+    }
+    const am = amasso();
+    if (pose.bracos) for (const [sx, l] of [[0, 23], [73, 23]]) tc.drawImage(img, sx, 76, l, 54, X + sx, Y + 76, l, 54);   // os braços para cima, os de sempre
+    if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, W, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, W, CORTE - 44); }
+    else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, W, CORTE);
   }
   function desenharObjeto() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
@@ -2418,7 +2442,7 @@
     tc.clearRect(0, 0, TV.l, TV.a);
     if (comNeon()) desenharNeon(n);
     const respiro = Math.floor(n / 20) % 2;
-    if (glitch && glitch.tipo === 'cor') {
+    if (glitch && glitch.tipo === 'cor' && !comLofi()) {
       pintarFox(fox(pose, '#a0186e'), FOX.x - 4, FOX.y, respiro);
       pintarFox(fox(pose, '#147a8c'), FOX.x + 4, FOX.y, respiro);
     }
@@ -2434,7 +2458,7 @@
     }
     if (objeto) desenharObjeto();
     desenharGesto();
-    if (foco && !alerta) desenharMesa();
+    if (foco && !alerta && !comLofi()) desenharMesa();
     if (acao() === 'festa') for (let k = 0; k < 30; k++) {          // confete
       tc.fillStyle = ['#ff7fca', '#f0d040', '#5ad0ff', '#6fd08a'][k % 4];
       tc.fillRect((k * 37 + Math.sin(n / 9 + k) * 4) % TV.l, (k * 53 + n * (1.5 + k % 3)) % TV.a, 2, 2);
@@ -2477,7 +2501,11 @@
     ctx.imageSmoothingEnabled = false;
     ctx.save();
     ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, CENA.fim + 4); ctx.clip();
-    if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
+    const lofi = comLofi();
+    if (lofi) {                                      // a cidade sem ampliar, na janela do quarto
+      const x = Math.round(Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) * (JAN.l - 156));
+      Lofi.fundo(ctx, { noite: c.noite, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0], t: n });
+    } else if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
     else {
       const base = JAN.y + (JAN.a + JAN.ceu) * 2;
       // A sobra de 2 pixels de cada lado evita uma faixa preta quando a cena anda
@@ -2504,11 +2532,27 @@
       y += alt;
     }
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, CENA.x + d + i, CENA.y + y * 2 + j, TV.l * 2, alt * 2); };
-    for (const [i, j] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) colar(silhueta, i, j);
-    colar(tv, 0, 0);
-    if (!comNeon()) desenharAgua();
+    if (lofi) mostrarMesa(c, fatias);
+    else {
+      for (const [i, j] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) colar(silhueta, i, j);
+      colar(tv, 0, 0);
+      if (!comNeon()) desenharAgua();
+    }
     if (pretoBranco) { ctx.globalCompositeOperation = 'saturation'; R(-4, -4, 188, CENA.fim + 4, '#808080'); ctx.globalCompositeOperation = 'source-over'; }
     ctx.restore();
+  }
+
+  // Cena lofi: o Fox (a mesma cena de sempre, sem ampliar), a mesa na frente e os braços nela
+  function mostrarMesa(c, fatias) {
+    const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y;
+    const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
+    for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
+    colar(tv, 0, 0);
+    Lofi.mesa(ctx, { noite: c.noite, t: n, caneca: !(objeto && objeto.tipo === 'cafe') });
+    if (objeto || pose.bracos || (gesto && gesto.tipo === 'joinha') || (glitch && glitch.tipo === 'trava')) return;   // as mãos estão ocupadas
+    const digita = lofiOlhar !== 'virado' && !dormindo() && n % seg(15) < seg(10);
+    const chave = [corMoicano, pose.roupa, corRoupa].join();
+    ctx.drawImage(Lofi.bracos(paleta, chave, pose.roupa, digita ? Math.floor(n / 2) % 2 : -1), Lofi.FOX.x + vista.x, Lofi.FOX.y + vista.y);
   }
 
   // ---------- Relógio de videocassete, no console ----------
@@ -2682,7 +2726,7 @@
     }
     if (comDebug) {
       custo = custo * 0.95 + (performance.now() - t0) * 0.05;
-      if (n % 6 === 0) debug.textContent = `${medidas}\nquadro ${custo.toFixed(2)} ms\nglitch ${glitch ? glitch.tipo : '-'}\npasseio ${passeio ? ultimoPasseio : '-'}\ncena ${dx}, ${dy}\nsensor ${Mexida.medida()}`;
+      if (n % 6 === 0) debug.textContent = `${medidas}\nquadro ${custo.toFixed(2)} ms\nglitch ${glitch ? glitch.tipo : '-'}\npasseio ${passeio ? ultimoPasseio : '-'}\ncena ${dx}, ${dy} ${lofiOlhar}\nsensor ${Mexida.medida()}`;
     }
   }
   function ligar() {
