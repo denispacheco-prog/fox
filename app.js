@@ -328,10 +328,11 @@
     if (objeto && !alerta && !dormindo()) poseDoObjeto(objeto);
     // Na cena lofi ele trabalha de lado; olha de relance de vez em quando e vira a cabeça
     // quando fala com você, reage, está numa ação ou num aviso.
-    lofiOlhar = viradoNoLofi() ? 'virado' : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
+    lofiOlhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
   }
   let lofiOlhar = 'tela';
-  const viradoNoLofi = () => !!(alerta || gesto || objeto || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
+  const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
+  const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Por enquanto só o visual de couro tem o Fox de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
   const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[aebkpvm]/.test(pose.roupa);
@@ -2456,7 +2457,7 @@
       tc.fillStyle = '#ff5a9a';
       for (const [i, j, l] of [[0, 0, 3], [4, 0, 3], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]) tc.fillRect(x + i, y + j, l, 1);
     }
-    if (objeto) desenharObjeto();
+    if (objeto && !(comLofi() && seguraDeLado())) desenharObjeto();
     desenharGesto();
     if (foco && !alerta && !comLofi()) desenharMesa();
     if (acao() === 'festa') for (let k = 0; k < 30; k++) {          // confete
@@ -2555,7 +2556,7 @@
     const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
     if (fantasma) ctx.globalAlpha = 0.6;
     Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa].join(), roupa: pose.roupa, olhar: lofiOlhar, abertura: pose.abertura,
-      boca: pose.boca, antena: pose.antena, k: maos.k, noite: c.noite, x, y, respiro });
+      boca: pose.boca, antena: pose.antena, k: maos.k, noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
     ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);

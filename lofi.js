@@ -36,7 +36,7 @@ const Lofi = (() => {
   const CALCA = '#2a2f4a', CALCA_LUZ = '#3c4466';
 
   // ---------- O Fox de perfil (olhando para a direita) ----------
-  function corpo(roupa) {
+  function corpo(roupa, segura) {
     const m = nova(150, 186);
     // pernas: a coxa vai para baixo da mesa
     poligono(m, [[24, 150], [70, 150], [104, 156], [106, 170], [40, 174], [24, 168]], CALCA);
@@ -54,9 +54,11 @@ const Lofi = (() => {
     poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta');
     linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2);
     for (const [x, y] of [[46, 112], [51, 120], [56, 128]]) tachinha(m, x, y);
-    poligono(m, [[62, 145], [75, 141], [107, 131], [109, 141], [72, 155]], 'jaqueta');
-    linha(m, 72, 142, 105, 132, 'jaquetaLuz', 2);
-    linha(m, 103, 132, 106, 141, 'jaquetaSombra', 2);
+    if (!segura) {
+      poligono(m, [[62, 145], [75, 141], [107, 131], [109, 141], [72, 155]], 'jaqueta');
+      linha(m, 72, 142, 105, 132, 'jaquetaLuz', 2);
+      linha(m, 103, 132, 106, 141, 'jaquetaSombra', 2);
+    }
     if (roupa.includes('c')) {                       // cachecol do frio, com a ponta caindo na frente
       poligono(m, [[42, 92], [62, 94], [68, 106], [40, 106]], 'cachecol');
       poligono(m, [[60, 104], [68, 104], [70, 126], [62, 126]], 'cachecol');
@@ -79,7 +81,55 @@ const Lofi = (() => {
       linha(m, x + 5, y + 10, x + 10, y + 12, c, 2);                                                   // o polegar
     };
     mao(116, 124, 'peleSombra', 'peleSombra', k === 0 ? 1 : -1);      // a de trás, mais à frente
-    mao(104, 132, 'pele', 'peleSombra', k === 1 ? 2 : -1);
+    if (k !== -2) mao(104, 132, 'pele', 'peleSombra', k === 1 ? 2 : -1);   // -2: a da frente está segurando algo
+  }
+
+  // ---------- O que ele segura com a mão da frente: café, celular, jornal ----------
+  const DE_LADO = ['cafe', 'celular', 'jornal'];
+  const CANECA = '#23212e', CELULAR = '#2a2438', PAPEL = '#cfcabb';
+  // gira em volta de H: a > 0 inclina o topo para trás, para o rosto
+  const girar = (H, a) => ([x, y]) => [H[0] + x * Math.cos(a) + y * Math.sin(a), H[1] - x * Math.sin(a) + y * Math.cos(a)];
+  function antebraco(m, H) {                         // do cotovelo, apoiado perto da mesa, até a mão
+    const E = [68, 147], d = Math.hypot(H[0] - E[0], H[1] - E[1]), px = -(H[1] - E[1]) / d, py = (H[0] - E[0]) / d;
+    poligono(m, [[E[0] + px * 5, E[1] + py * 5], [E[0] - px * 5, E[1] - py * 5], [H[0] - px * 3.5, H[1] - py * 3.5], [H[0] + px * 3.5, H[1] + py * 3.5]], 'jaqueta');
+    linha(m, E[0] - px * 3, E[1] - py * 3, H[0] - px * 2, H[1] - py * 2, 'jaquetaLuz');
+  }
+  function punho(m, x, y) { elipse(m, x, y, 3.5, 4, 'pele'); for (const j of [-2, 0, 2]) ponto(m, x + 2, y + j, 'peleSombra'); }
+  // s: o objeto do app (cafe: gole 0..1; celular: selfie; jornal: vira -1..7); p: o polegar mexendo
+  function segurar(m, s, p) {
+    if (s.tipo === 'cafe') {
+      const t = s.gole, H = [96 - 14 * t, 128 - 33 * t], R = girar(H, 0.65 * t);
+      antebraco(m, [H[0] - 3, H[1] + 2]);
+      poligono(m, [[2, -11], [12, -11], [12, 1], [2, 1]].map(R), CANECA);
+      poligono(m, [[4, -7], [10, -7], [10, -2], [4, -2]].map(R), '#4fae6a');                 // a carinha de alien
+      for (const q of [[5, -6], [8, -6]]) ponto(m, ...R(q), '#e8e4c8');
+      linha(m, ...R([2, -11]), ...R([12, -11]), '#3a3450');
+      for (const q of [[0, -9], [-1, -8], [-1, -4], [0, -3]]) ponto(m, ...R(q), CANECA);           // a asa
+      punho(m, ...R([-1, -5]));
+    } else if (s.tipo === 'celular') {
+      const H = s.selfie ? [98, 86] : [90, 118], R = girar(H, s.selfie ? -0.1 : -0.35);
+      antebraco(m, [H[0] - 2, H[1] + 3]);
+      poligono(m, [[0, -18], [5, -18], [5, 0], [0, 0]].map(R), CELULAR);
+      linha(m, ...R([5, -17]), ...R([5, -1]), '#5a5470');                                     // a traseira
+      linha(m, ...R([0, -17]), ...R([0, -1]), '#8fd0dc');                                     // a tela, quase de lado
+      if (s.selfie) ponto(m, ...R([4, -15]), '#56606e');
+      punho(m, ...R([2, -4]));
+      if (!s.selfie) ponto(m, ...R([-1, p ? -11 : -8]), 'pele');                               // o polegar digitando
+    } else if (s.tipo === 'jornal') {
+      // aberto na frente dele, quase de lado: a gente vê a contracapa
+      const A = [86, 74], B = [86, 132], C = [106, 124], D = [106, 80], M = [96, 77], Mb = [96, 128];
+      poligono(m, [A, B, C, D], PAPEL);
+      linha(m, ...M, ...Mb, '#a8a294');
+      linha(m, 88, 79, 94, 78, '#23212e'); linha(m, 98, 82, 104, 83, '#23212e');              // títulos
+      for (let y = 84; y < 124; y += 3) { linha(m, 88, y, 94, y - 1, '#9a9488'); if (y < 118) linha(m, 98, y + 3, 104, y + 4, '#9a9488'); }
+      poligono(m, [[88, 100], [94, 99], [94, 108], [88, 109]], '#8a1c2a');                    // a foto
+      if (s.vira >= 0) {                              // a folha passa por cima, de longe para perto
+        const f = s.vira / 7, x = 106 - f * 22;
+        poligono(m, [M, Mb, [x, 126 - f * 2], [x, 79 + f]], '#bdb8a8');
+      }
+      antebraco(m, [84, 110]);
+      punho(m, 86, 106);
+    }
   }
   // olhar: tela | voce; abertura 0..1
   function cabeca(m, { olhar = 'tela', abertura = 1, boca = 0, antena: k = 0, roupa = '' }) {
@@ -108,8 +158,8 @@ const Lofi = (() => {
     ponto(m, 79, 73, 'peleSombra');
     for (const [x, y] of [[58, 80], [61, 82], [55, 83]]) ponto(m, x, y, 'peleSombra');
     // olho de perfil
-    const [dx, dy] = olhar === 'voce' ? [-3, 0] : [3, 1];
-    const ab = olhar === 'tela' ? Math.min(abertura, 0.75) : abertura;
+    const [dx, dy] = olhar === 'voce' ? [-3, 0] : olhar === 'baixo' ? [2, 3] : [3, 1];
+    const ab = olhar === 'tela' ? Math.min(abertura, 0.75) : olhar === 'baixo' ? Math.min(abertura, 0.6) : abertura;
     const cx = 66, cy = 64;
     for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
       const yi = y - x * 0.15, r = (x / 7) ** 2 + (yi / 7.5) ** 2;
@@ -162,7 +212,10 @@ const Lofi = (() => {
     return c;
   }
   // Corpo com as mãos (k: qual dedo sobe; -1, paradas) e a cabeça de perfil, separados
-  const corpoCom = (paleta, chave, roupa, k) => camada('c' + chave + k, () => { const m = corpo(roupa); maos(m, k); return contornar(m); }, paleta);
+  const corpoCom = (paleta, chave, roupa, k, s, p) => {
+    const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p].join() : '';
+    return camada('c' + chave + k + st, () => { const m = corpo(roupa, s); maos(m, s ? -2 : k); if (s) segurar(m, s, p); return contornar(m); }, paleta);
+  };
   const cabecaCom = (paleta, chave, op) => camada('h' + chave + [op.olhar, op.abertura, op.boca, op.antena, op.roupa].join(), () => { const m = nova(150, 186); cabeca(m, op); return contornar(m); }, paleta);
 
   // ---------- O quarto ----------
@@ -279,7 +332,8 @@ const Lofi = (() => {
   function fox(ctx, op) {
     lg.clearRect(0, 0, 150, 186);
     lg.globalCompositeOperation = 'source-over';
-    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.k), 0, 0);
+    const s = op.segura, n = op.n || 0;
+    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.k, s, s && s.tipo === 'celular' && n % 8 < 4), 0, 0);
     if (op.olhar !== 'virado') lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, op.respiro);
     lg.globalCompositeOperation = 'source-atop';
     if (op.olhar !== 'virado') {
@@ -287,13 +341,27 @@ const Lofi = (() => {
       d.addColorStop(0, 'rgba(120,230,255,0)'); d.addColorStop(1, op.noite ? 'rgba(120,230,255,.3)' : 'rgba(120,230,255,.12)');
       lg.fillStyle = d; lg.fillRect(0, 0, 150, 148);
     }
+    if (s && s.tipo === 'celular' && !s.selfie) {    // a tela do celular acende o rosto
+      const d = lg.createRadialGradient(84, 92, 2, 84, 92, 26);
+      d.addColorStop(0, 'rgba(140,220,255,.4)'); d.addColorStop(1, 'rgba(140,220,255,0)');
+      lg.fillStyle = d; lg.fillRect(56, 66, 56, 56);
+    }
     if (op.noite) {
       const d = lg.createLinearGradient(0, 0, 90, 0);
       d.addColorStop(0, 'rgba(20,10,50,.45)'); d.addColorStop(1, 'rgba(20,10,50,0)');
       lg.fillStyle = d; lg.fillRect(0, 0, 150, 186);
     }
     lg.globalCompositeOperation = 'source-over';
-    ctx.drawImage(luz, FOX.x + op.x, FOX.y + op.y);
+    const X = FOX.x + op.x, Y = FOX.y + op.y;
+    ctx.drawImage(luz, X, Y);
+    if (s && s.tipo === 'cafe' && s.gole < 0.1) for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) {   // fumaça
+      ctx.fillStyle = `rgba(220,225,240,${0.55 - j * 0.1})`;
+      ctx.fillRect(Math.round(X + 101 + k * 3 + Math.sin(j / 2 + n / 4 + k) * 1.5), Y + 113 - j * 3, 1, 2);
+    }
+    if (s && s.tipo === 'celular' && n < (s.flash || 0)) {
+      ctx.fillStyle = '#f4f0e0'; ctx.fillRect(X + 98, Y + 62, 3, 9); ctx.fillRect(X + 95, Y + 65, 9, 3);
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(-4, -4, 188, 286);
+    }
   }
 
   // Na frente do Fox: teclas acesas, luminária de lava e as luzes da noite.
@@ -331,5 +399,5 @@ const Lofi = (() => {
     }
   }
 
-  return { FOX, CABECA_DE_FRENTE, JANELA, fundo, fox, frente };
+  return { FOX, CABECA_DE_FRENTE, JANELA, DE_LADO, fundo, fox, frente };
 })();
