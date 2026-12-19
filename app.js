@@ -335,8 +335,8 @@
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
-  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[ebkpvm]/.test(pose.roupa);   // já têm quarto: o Fox base e o astronauta
-  const temaDoLofi = () => pose.roupa.includes('a') ? 'astronauta' : 'couro';
+  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[bkpvm]/.test(pose.roupa);   // já têm quarto: o Fox base, o astronauta e o escafandro
+  const temaDoLofi = () => pose.roupa.includes('a') ? 'astronauta' : pose.roupa.includes('e') ? 'escafandro' : 'couro';
   const FORA_DO_LOFI = ['lados', 'costas', 'espiar', 'perto', 'fora', 'planta', 'flutuar', 'parafuso'];
   // Olhos, boca e braços durante as ações do dia a dia
   function poseDoObjeto(o) {
