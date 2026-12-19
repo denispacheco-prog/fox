@@ -64,6 +64,9 @@ const Lofi = (() => {
       linha(m, 77, 128, 77, 135, 'ipe');
     }
     if (!traje && !linho) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
+    // antebraço de trás: sai de trás do cotovelo da frente e chega à mão de trás, no fundo do teclado
+    poligono(m, [[70, 126], [96, 128], [107, 130], [107, 139], [74, 138]], 'jaquetaSombra');
+    linha(m, 74, 127, 104, 130, 'jaqueta');
     // braço da frente: ombro, cotovelo, antebraço até o teclado
     poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta');
     linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2);
