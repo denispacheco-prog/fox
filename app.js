@@ -61,6 +61,7 @@
   const CORTE = 98;                              // acima: cabeça; abaixo: jaqueta
 
   const CONS = { y: 314, botao: { x: 96, y: 341 }, menu: { x: 128, y: 330, l: 42, a: 16 } };
+  const VISOR = { y: 278 };                       // na cena lofi, o console cresce e o topo vai para um visor nele
   const [cenario, cc] = novaTela(LARG + 8, 84);  // com sobra em volta, porque a cena anda até 2 pixels
   // Plástico transparente, como nos consoles do começo dos anos 2000: primeiro as peças
   // de dentro, depois a cor do casco por cima e, no fim, os brilhos.
@@ -332,6 +333,7 @@
   let lofiOlhar = 'tela';
   const viradoNoLofi = () => !!(alerta || gesto || objeto || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Por enquanto só o visual de couro tem o Fox de lado; os outros ficam na cena de sempre.
+  const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
   const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && !pose.estilo && !/[aebkpvm]/.test(pose.roupa);
   const FORA_DO_LOFI = ['lados', 'costas', 'espiar', 'perto', 'fora', 'planta', 'flutuar', 'parafuso'];
   // Olhos, boca e braços durante as ações do dia a dia
@@ -1498,10 +1500,11 @@
     if (menu || jogo && !alerta || !(alerta ? n - alerta.ini >= alerta.vinheta : fala.linhas.length)) return;
     // No alerta, a borda troca de cor devagar
     const borda = acao() === 'susto' && Math.floor(n / 6) % 2 ? '#a8641a' : '#8f1c6b';
-    caixa(ctx, 6, 262, 168, 49, '#0b0912', borda);
-    ctx.fillStyle = borda; ctx.fillRect(12, 254, 28, 11);
-    Sprites.texto(ctx, 'FOX', 17, 254, '#ffd6f2', 1);
-    ctx.drawImage(letreiro, LET.x, LET.y);
+    const d = comLofi() ? 14 - 262 : 0;              // na cena lofi, a fala fica no teto do quarto
+    caixa(ctx, 6, 262 + d, 168, 49, '#0b0912', borda);
+    ctx.fillStyle = borda; ctx.fillRect(12, 254 + d, 28, 11);
+    Sprites.texto(ctx, 'FOX', 17, 254 + d, '#ffd6f2', 1);
+    ctx.drawImage(letreiro, LET.x, LET.y + d);
   }
 
   // ---------- Topo (nome, humor, o que ele está fazendo) e console ----------
@@ -2120,18 +2123,15 @@
     if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, l, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, l, CORTE - 44); }
     else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, l, CORTE);
   }
-  // Corpo de lado; a cabeça é a de lado ou, virada para você, a de frente (img).
+  // Cena lofi: o corpo de lado é desenhado direto na tela (mostrarMesa); aqui fica só onde ele
+  // está e, virado para você, a cabeça de frente (img) e os braços para cima, os de sempre.
+  let lofiPos = [0, 0, 0];
   function pintarLofi(img, x, y, respiro) {
-    const W = Sprites.W, chave = [corMoicano, pose.roupa, corRoupa].join();
-    const X = x + vista.x, Y = y + vista.y + saltinho() + (n < felizAte ? -Math.abs(6 - n % 12) : 0);
-    tc.drawImage(Lofi.corpo(paleta, chave, pose.roupa), X, Y);
-    if (lofiOlhar !== 'virado') {
-      tc.drawImage(Lofi.cabeca(paleta, chave, { olhar: lofiOlhar, abertura: pose.abertura, boca: pose.boca, antena: pose.antena, roupa: pose.roupa }), X, Y + respiro);
-      Lofi.luzDaTela(tc, X, Y, Clima.agora().noite);
-      return;
-    }
-    const am = amasso();
-    if (pose.bracos) for (const [sx, l] of [[0, 23], [73, 23]]) tc.drawImage(img, sx, 76, l, 54, X + sx, Y + 76, l, 54);   // os braços para cima, os de sempre
+    const W = Sprites.W, dx = x - FOX.x + vista.x, dy = y - FOX.y + vista.y + saltinho() + (n < felizAte ? -Math.abs(6 - n % 12) : 0);
+    lofiPos = [dx, dy, respiro];
+    if (lofiOlhar !== 'virado') return;
+    const X = FOX.x + dx + Lofi.CABECA_DE_FRENTE.x - Lofi.FOX.x, Y = FOX.y + dy + Lofi.CABECA_DE_FRENTE.y - Lofi.FOX.y, am = amasso();
+    if (pose.bracos) for (const [sx, l] of [[0, 23], [73, 23]]) tc.drawImage(img, sx, 76, l, 54, X + sx, Y + 76, l, 54);
     if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, W, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, W, CORTE - 44); }
     else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, W, CORTE);
   }
@@ -2500,11 +2500,13 @@
     const R = (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(x, y, l, a); };
     ctx.imageSmoothingEnabled = false;
     ctx.save();
-    ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, CENA.fim + 4); ctx.clip();
     const lofi = comLofi();
+    ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, (lofi ? VISOR.y : CENA.fim) + 4); ctx.clip();
+    const maos = lofi && maosDoLofi();
     if (lofi) {                                      // a cidade sem ampliar, na janela do quarto
-      const x = Math.round(Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) * (JAN.l - 156));
-      Lofi.fundo(ctx, { noite: c.noite, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0], t: n });
+      const x = Math.round(Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) * (JAN.l - Lofi.JANELA.l));
+      Lofi.fundo(ctx, { noite: c.noite, n, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0],
+        caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita });
     } else if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
     else {
       const base = JAN.y + (JAN.a + JAN.ceu) * 2;
@@ -2521,7 +2523,7 @@
       R(-4, base, 188, 60, '#12101c'); R(-4, base, 188, 3, '#3a3450'); R(-4, base + 3, 188, 1, '#05040a');
       for (let y = base + 14; y < CENA.fim; y += 12) { R(-4, y, 188, 1, '#0a0912'); for (let k = (y - base) % 24 === 14 ? 2 : 14; k < 184; k += 24) R(k, y - 11, 1, 11, '#0a0912'); }
     }
-    for (let i = 0; i < 7; i++) R(-4, -4, 188, 54 - i * 5, 'rgba(0,0,0,.16)');   // o topo escurece para dar leitura
+    if (!lofi) for (let i = 0; i < 7; i++) R(-4, -4, 188, 54 - i * 5, 'rgba(0,0,0,.16)');   // o topo escurece para dar leitura
     if (jogo) { ctx.restore(); return; }             // o jogo desenha o Fox do jeito dele
     // Fatias da cena: uma só, ou várias fora do lugar no glitch. O contorno vai junto.
     const fatias = [];
@@ -2532,7 +2534,7 @@
       y += alt;
     }
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, CENA.x + d + i, CENA.y + y * 2 + j, TV.l * 2, alt * 2); };
-    if (lofi) mostrarMesa(c, fatias);
+    if (lofi) mostrarMesa(c, fatias, maos);
     else {
       for (const [i, j] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) colar(silhueta, i, j);
       colar(tv, 0, 0);
@@ -2542,17 +2544,41 @@
     ctx.restore();
   }
 
-  // Cena lofi: o Fox (a mesma cena de sempre, sem ampliar), a mesa na frente e os braços nela
-  function mostrarMesa(c, fatias) {
-    const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y;
+  // Cena lofi: digitando, um dedo de cada vez; com as mãos ocupadas, elas descansam no teclado
+  function maosDoLofi() {
+    const ocupado = objeto || pose.bracos || (gesto && gesto.tipo === 'joinha') || (glitch && glitch.tipo === 'trava');
+    const digita = !ocupado && lofiOlhar !== 'virado' && !dormindo() && n % seg(15) < seg(10);
+    return { digita, k: digita ? Math.floor(n / 2) % 2 : -1 };
+  }
+  // O Fox de lado, depois o que está na cena de sempre (sem ampliar) e, na frente, a luminária e as luzes
+  function mostrarMesa(c, fatias, maos) {
+    const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
+    if (fantasma) ctx.globalAlpha = 0.6;
+    Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa].join(), roupa: pose.roupa, olhar: lofiOlhar, abertura: pose.abertura,
+      boca: pose.boca, antena: pose.antena, k: maos.k, noite: c.noite, x, y, respiro });
+    ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
     colar(tv, 0, 0);
-    Lofi.mesa(ctx, { noite: c.noite, t: n, caneca: !(objeto && objeto.tipo === 'cafe') });
-    if (objeto || pose.bracos || (gesto && gesto.tipo === 'joinha') || (glitch && glitch.tipo === 'trava')) return;   // as mãos estão ocupadas
-    const digita = lofiOlhar !== 'virado' && !dormindo() && n % seg(15) < seg(10);
-    const chave = [corMoicano, pose.roupa, corRoupa].join();
-    ctx.drawImage(Lofi.bracos(paleta, chave, pose.roupa, digita ? Math.floor(n / 2) % 2 : -1), Lofi.FOX.x + vista.x, Lofi.FOX.y + vista.y);
+    Lofi.frente(ctx, { noite: c.noite, n, digita: maos.digita, k: maos.k });
+  }
+  // O topo da tela, no visor que o console ganha na cena lofi: humor ou o que falta, a placa e a temperatura
+  function desenharVisor(c) {
+    const [tom, opaco, borda, luz] = CASCOS[cascoAtual] || CASCOS.roxo;
+    const R = (x, y, l, a, cor) => { ctx.fillStyle = cor; ctx.fillRect(x, y, l, a); };
+    const y0 = VISOR.y, a = CONS.y - VISOR.y;
+    R(-4, y0, 188, a, '#1f7a4a'); R(-4, y0, 188, a, `rgba(${tom},${opaco})`); R(-4, y0, 188, a, 'rgba(5,4,12,.24)');
+    R(-4, y0, 188, 1, '#05040a'); R(-4, y0 + 1, 188, 1, borda); R(-4, y0 + 2, 188, 1, `rgba(${luz},.35)`);
+    for (const x of [4, 171]) { R(x, y0 + 13, 5, 5, `rgba(${luz},.35)`); R(x + 1, y0 + 14, 3, 3, '#b9c0cc'); R(x + 1, y0 + 15, 3, 1, '#34364a'); }
+    R(12, y0 + 6, 156, 24, `rgba(${luz},.4)`); R(13, y0 + 7, 154, 22, '#14121c'); R(14, y0 + 8, 152, 20, '#020504');
+    const [placa, ponto, tempo] = situacao(), ty = y0 + 13;
+    const temp = c.tipo ? Math.round(c.temp) + '°' : '--°', tx = 163 - temp.length * 6;
+    Sprites.texto(ctx, temp, tx, ty, COR_TEMP, 1);
+    const px = tx - 8 - placa.length * 6;
+    R(px - 6, ty + 5, 3, 3, ponto); Sprites.texto(ctx, placa, px, ty, '#e8e4c8', 1);
+    const aviso = n < Math.max(nomeAte, cascoNomeAte);
+    const linha = n < cascoNomeAte ? 'CONSOLE: ' + CASCOS[cascoAtual][4] : n < nomeAte ? 'ROUPA: ' + CANAIS[visual.canal].nome : tempo || (Bateria.fome() ? 'FAMINTO' : dormindo() ? 'COM SONO' : NOMES_HUMOR[humor()] || 'TRANQUILO');
+    Sprites.texto(ctx, linha.slice(0, Math.max(0, Math.floor((px - 30) / 6))), 19, ty, aviso ? '#6fd08a' : LED, 1);
   }
 
   // ---------- Relógio de videocassete, no console ----------
@@ -2704,7 +2730,7 @@
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, LARG, ALT);
     ctx.translate(dx, dy);
     mostrarCena(c);
-    desenharTopo(c);
+    if (comLofi()) desenharVisor(c); else desenharTopo(c);
     if (jogo) { ctx.save(); ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, CENA.fim + 4); ctx.clip(); jogo.desenhar(); ctx.restore(); }
     if (popA) {
       caixa(ctx, JANELINHA.x - 2, JANELINHA.y - 2, TV.l + 4, popA + 4, '#05040a', '#8f1c6b');
@@ -2713,8 +2739,9 @@
     mostrarFala(); mostrarReacoes();
     if (mini) {                                      // passeia em cima do console
       ctx.save();
-      ctx.beginPath(); ctx.rect(0, CONS.y - 26, LARG, 26); ctx.clip();
-      Sprites.mini(ctx, mini.x, mini.y + CONS.y - 132, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta, pose.roupa);
+      const topo = topoDoConsole();
+      ctx.beginPath(); ctx.rect(0, topo - 26, LARG, 26); ctx.clip();
+      Sprites.mini(ctx, mini.x, mini.y + topo - 132, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta, pose.roupa);
       ctx.restore();
     }
     mostrarConsole();
@@ -2767,7 +2794,7 @@
     Mexida.dedo();
     foiLongo = false; inicioToque = [e.clientX, e.clientY];
     const r = tela.getBoundingClientRect();
-    esfrega = jogo || menu || alerta || foco || (e.clientY - r.top) / r.height * ALT >= CONS.y ? null : { ponta: e.clientX, lado: 0 };
+    esfrega = jogo || menu || alerta || foco || (e.clientY - r.top) / r.height * ALT >= topoDoConsole() ? null : { ponta: e.clientX, lado: 0 };
     clearTimeout(segurando);
     const p = noTabuleiro(e);
     if (!jogo) segurando = setTimeout(abrirPainel, 900);
@@ -2790,7 +2817,7 @@
     if (!inicioToque || foiLongo || jogo) return;
     const dx = e.clientX - inicioToque[0], dy = e.clientY - inicioToque[1];
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { foiLongo = true; registrarToque();
-      const r = tela.getBoundingClientRect(), noConsole = (inicioToque[1] - r.top) / r.height * ALT >= CONS.y;
+      const r = tela.getBoundingClientRect(), noConsole = (inicioToque[1] - r.top) / r.height * ALT >= topoDoConsole();
       (noConsole ? trocarCasco : trocarCanal)(dx < 0 ? 1 : -1);
     }
   });
