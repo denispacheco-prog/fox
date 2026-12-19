@@ -67,9 +67,9 @@ const Lofi = (() => {
       poligono(m, [[30, 112], [38, 110], [38, 116], [30, 118]], '#2a4a8a'); ponto(m, 33, 113, '#eef0f4'); ponto(m, 35, 112, '#eef0f4');
     }
     if (!segura) {
-      poligono(m, [[62, 145], [75, 141], [107, 131], [109, 141], [72, 155]], 'jaqueta');
-      linha(m, 72, 142, 105, 132, 'jaquetaLuz', 2);
-      linha(m, 103, 132, 106, 141, 'jaquetaSombra', 2);
+      poligono(m, [[62, 145], [75, 141], [104, 139], [106, 149], [72, 155]], 'jaqueta');
+      linha(m, 72, 142, 102, 140, 'jaquetaLuz', 2);
+      linha(m, 100, 140, 103, 149, 'jaquetaSombra', 2);
     }
     if (roupa.includes('c')) {                       // cachecol do frio, com a ponta caindo na frente
       poligono(m, [[42, 92], [62, 94], [68, 106], [40, 106]], 'cachecol');
@@ -92,8 +92,8 @@ const Lofi = (() => {
       });
       linha(m, x + 5, y + 10, x + 10, y + 12, c, 2);                                                   // o polegar
     };
-    mao(116, 124, 'peleSombra', 'peleSombra', k === 0 ? 1 : -1);      // a de trás, mais à frente
-    if (k !== -2) mao(104, 132, 'pele', 'peleSombra', k === 1 ? 2 : -1);   // -2: a da frente está segurando algo
+    mao(106, 132, 'peleSombra', 'peleSombra', k === 0 ? 1 : -1);      // a de trás, no fundo do teclado
+    if (k !== -2) mao(101, 140, 'pele', 'peleSombra', k === 1 ? 2 : -1);   // -2: a da frente está segurando algo
   }
 
   // ---------- O que ele segura com a mão da frente: café, celular, jornal ----------
@@ -391,16 +391,25 @@ const Lofi = (() => {
     P(-4, Y, 188, 3, '#5a4a7a'); P(-4, Y, 188, 1, '#7a6a9a'); P(-4, Y + 3, 188, 1, N);
   }
 
+  // O teclado de luz deitado no comprido da mesa, de lado como o Fox: do pé do monitor até a borda.
+  // O emissor fica na quina da mesa, logo abaixo da ponta de cá.
+  function teclado(op) {
+    const holo = (op.noite ? 1 : 0.8) * (op.digita ? 1 : 0.6);
+    P(121, 228, 18, 3, N); P(122, 229, 16, 1, '#3a3450'); P(126, 229, 8, 1, '#5ad0ff');
+    g.save();                                        // o pé do monitor fica na frente da ponta de lá
+    g.beginPath(); g.rect(0, 0, 200, 300); g.rect(139, 203, 50, 7); g.clip('evenodd');
+    lamina(holo, [127, 198], [147, 198], [140, 227], [119, 227]);
+    g.restore();
+  }
   // a lâmina de luz do teclado: o feixe do emissor, o vidro, a borda e a grade das teclas
   function lamina(holo, A, B, C, Dd) {
     const lerp = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
     const tr = (p, q) => traco(Math.round(p[0]), Math.round(p[1]), Math.round(q[0]), Math.round(q[1]), '#8af0ff');
-    g.globalAlpha = 0.14 * holo; poli([[128, 228], [136, 228], C, Dd], '#5ad0ff');
     g.globalAlpha = 0.3 * holo; poli([A, B, C, Dd], '#5ad0ff');
     g.globalAlpha = 0.9 * holo; tr(A, B); tr(B, C); tr(C, Dd); tr(Dd, A);
     g.globalAlpha = 0.45 * holo;
-    for (let j = 1; j < 4; j++) tr(lerp(A, Dd, j / 4), lerp(B, C, j / 4));
-    for (let i = 1; i < 9; i++) tr(lerp(A, B, i / 9), lerp(Dd, C, i / 9));
+    for (let j = 1; j < 8; j++) tr(lerp(A, Dd, j / 8), lerp(B, C, j / 8));
+    for (let i = 1; i < 4; i++) tr(lerp(A, B, i / 4), lerp(Dd, C, i / 4));
   }
 
   // Tudo o que fica atrás do Fox: parede, janela com a cidade, prateleiras, cadeira, mesa.
@@ -490,10 +499,7 @@ const Lofi = (() => {
     P(164, 150, 9, 8, '#4fae6a'); P(165, 152, 2, 2, N); P(169, 152, 2, 2, N);
     P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#7a6aa8' : '#b8a8d8');
     // teclado holográfico na diagonal, embaixo das mãos: só as beiradas aparecem
-    const holo = (noite ? 1 : 0.8) * (op.digita ? 1 : 0.6);
-    P(124, 232, 16, 2, 'rgba(0,0,0,.35)');
-    P(125, 228, 14, 4, N); P(126, 229, 12, 2, '#3a3450'); P(129, 229, 6, 1, '#5ad0ff');   // o emissor
-    lamina(holo, [114, 212], [152, 204], [157, 212], [118, 221]);
+    teclado(op);
     g.globalAlpha = 1;
     g.restore();
   }
@@ -553,7 +559,7 @@ const Lofi = (() => {
     g.save(); g.translate(0, D);
     if (op.digita) {
       g.globalCompositeOperation = 'lighter';
-      for (const [x, y] of op.k ? [[148, 207], [133, 215]] : [[136, 213], [146, 210]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
+      for (const [x, y] of op.k ? [[141, 212], [135, 223]] : [[137, 215], [139, 220]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
       g.globalCompositeOperation = 'source-over';
     }
     // luminária de lava em cima da mesa, com bolhas verdes de alien
@@ -676,10 +682,7 @@ const Lofi = (() => {
     P(140 + (n >> 1) % 8, 136 + ((n >> 3) % 10) * 5, 1, 1, '#d8ffe8');
     P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#8a92a0' : '#d8dce4');
     // o mesmo teclado de luz
-    const holo = (noite ? 1 : 0.8) * (op.digita ? 1 : 0.6);
-    P(124, 232, 16, 2, 'rgba(0,0,0,.35)');
-    P(125, 228, 14, 4, N); P(126, 229, 12, 2, '#3a3450'); P(129, 229, 6, 1, '#5ad0ff');
-    lamina(holo, [114, 212], [152, 204], [157, 212], [118, 221]);
+    teclado(op);
     g.globalAlpha = 1;
     g.restore();
   }
@@ -689,7 +692,7 @@ const Lofi = (() => {
     g.save(); g.translate(0, D);
     if (op.digita) {
       g.globalCompositeOperation = 'lighter';
-      for (const [x, y] of op.k ? [[148, 207], [133, 215]] : [[136, 213], [146, 210]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
+      for (const [x, y] of op.k ? [[141, 212], [135, 223]] : [[137, 215], [139, 220]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
       g.globalCompositeOperation = 'source-over';
     }
     const L = -16, cx = 169, cy = 200 + L;
@@ -828,10 +831,7 @@ const Lofi = (() => {
     if (n % 30 < 15) P(143, 150, 2, 2, '#d8ffe8');
     P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#7a5a20' : '#b8902c');
     // o mesmo teclado de luz
-    const holo = (noite ? 1 : 0.8) * (op.digita ? 1 : 0.6);
-    P(124, 232, 16, 2, 'rgba(0,0,0,.35)');
-    P(125, 228, 14, 4, N); P(126, 229, 12, 2, '#3a3450'); P(129, 229, 6, 1, '#5ad0ff');
-    lamina(holo, [114, 212], [152, 204], [157, 212], [118, 221]);
+    teclado(op);
     g.globalAlpha = 1;
     g.restore();
   }
@@ -841,7 +841,7 @@ const Lofi = (() => {
     g.save(); g.translate(0, D);
     if (op.digita) {
       g.globalCompositeOperation = 'lighter';
-      for (const [x, y] of op.k ? [[148, 207], [133, 215]] : [[136, 213], [146, 210]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
+      for (const [x, y] of op.k ? [[141, 212], [135, 223]] : [[137, 215], [139, 220]]) { halo(x, y, 5, 'rgba(140,240,255,.5)'); P(x - 2, y - 1, 4, 2, '#d8ffff'); }
       g.globalCompositeOperation = 'source-over';
     }
     const L = -16, cx = 169, cy = 206 + L;
