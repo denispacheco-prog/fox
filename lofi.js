@@ -1077,7 +1077,7 @@ const Lofi = (() => {
   // op: { noite, n, cidade (canvas), cidadeX, ceu, caneca, digita }
   const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa], detetive: () => [fundoNoir, frenteNoir], mago: () => [fundoBiblio, frenteBiblio], otaku: () => [fundoOtaku, frenteOtaku], armadura: () => [fundoForja, frenteForja] };
   const quarto = t => (QUARTOS[t] || QUARTOS.couro)();
-  function fundo(ctx, op) { g = ctx; quarto(op.tema)[0](op); }
+  function fundo(ctx, op) { g = ctx; quarto(op.tema)[0](op); bichinho(op); }
   // ---------- A luz da janela: feixes entrando no quarto, que mudam de cor e de ângulo com o sol ----------
   // op.sol: 0 no nascer, 1 no pôr; op.tempo: o clima lá fora. De noite, só um brilho frio da cidade.
   // Persiana (couro, detetive) corta o feixe em listras. Poeirinha flutua dentro da luz.
@@ -1128,6 +1128,197 @@ const Lofi = (() => {
       if (a > 0.03) { g.fillStyle = cor(a); g.fillRect(x, Math.round(y), 1, 1); }
     }
     g.restore();
+  }
+
+  // ---------- Os bichinhos: um por quarto, cada um com seu jeito ----------
+  // desenha um bicho de texto: cada letra é uma cor do mapa, '.' é vazio; inclina segue o tampo torto do monitor
+  function bicho(x, y, linhas, cores, espelho, inclina = 0) {
+    const w = Math.max(...linhas.map(l => l.length));
+    linhas.forEach((l, j) => {
+      for (let i = 0; i < l.length; i++) {
+        const c = cores[l[i]]; if (!c) continue;
+        const xx = espelho ? x + w - 1 - i : x + i;
+        P(xx, y + j + Math.round((xx - x) * inclina), 1, 1, c);
+      }
+    });
+  }
+  const deNoite = (cores, noite, k = 0.35) => noite ? Object.fromEntries(Object.entries(cores).map(([c, v]) => [c, /^#/.test(v) && c !== 'e' ? escurecer(v, k) : v])) : cores;
+  const tampo = x => 124 + (x - 154) * 0.2;          // o tampo do monitor de tubo desce para a direita
+
+  // couro: o ratinho de estimação do punk anda pelo tampo do monitor, cheira o ar e volta
+  function ratinho(noite, n) {
+    const t = n % 240, anda = (t >= 60 && t < 90) || (t >= 150 && t < 180);
+    const x = t < 60 ? 164 : t < 90 ? 164 - (t - 60) * 0.25 : t < 150 ? 156.5 : t < 180 ? 156.5 + (t - 150) * 0.25 : 164;
+    const volta = t >= 150 && t < 180, fareja = !anda && (n >> 1) % 3 === 0, pe = anda && (n >> 1) % 2;
+    const C = deNoite({ w: '#ece4ec', s: '#a8a0b4', p: '#f0a0b4', P: '#c87890', k: N }, noite);
+    const X = Math.round(x), y0 = Math.round(tampo(X)) - 8;
+    bicho(X, y0, [
+      '.....pp.........',
+      '...wwpPw........',
+      '..wwwwwwwww.....',
+      '.wkwwwwwwwwww...',
+      (fareja ? '.' : 'p') + 'wwwwwwwwwwwwww.',
+      '.wwwwwwwwwwwwwws',
+      '..sswwwssswwwss.',
+      pe ? '..s...s...s...s.' : '...s..s....s..s.',
+    ], C, volta, 0.2);
+    for (let j = 0; j < 11; j++) {                      // o rabo pelado, balançando
+      const tx = volta ? X - 1 - j : X + 16 + j, ty = y0 + 5 + Math.round(j * j / 14 + Math.sin(n / 6 + j / 2) * (j / 4)) + Math.round((tx - X) * 0.2);
+      P(tx, ty, 1, 1, C.p);
+    }
+  }
+  // detetive: o gato preto deitado no tampo do monitor, quase sempre de olho fechado, o rabo pendurado
+  function gatoPreto(noite, n) {
+    const acorda = n % 200 < 40 && n % 50 > 1, orelha = n % 150 < 3;
+    const C = { c: '#2a2432', r: noite ? '#5a5068' : '#7a7090', e: noite ? '#f0e060' : '#e8c840', f: '#4e4660', p: '#c87890', k: N };
+    bicho(156, 115, [
+      orelha ? '..r..r..............' : '.r...r..............',
+      '.cp.pc..............',
+      'crrrrrc.............',
+      'ccccccc..rrrrrrr....',
+      'c' + (acorda ? 'e' : 'f') + 'ccccrrcccccccrr...',
+      'cccccccccccccccccr..',
+      'kccccccccccccccccccr',
+      '.cccccccccccccccccc.',
+      '.cc.cccccccccccc.cc.',
+    ], C, false, 0.2);
+    for (let j = 0; j < 16; j++) P(175 + Math.round(Math.sin(n / 10 + j / 5) * Math.min(j, 8) / 4), 129 + j, 2, 1, j < 2 ? C.c : C.c);
+  }
+  // botânico: borboleta voando pela estufa de dia; de noite, vaga-lumes
+  function borboleta(noite, n) {
+    if (noite) {
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 8; k++) {
+        const x = Math.round(30 + (k * 37) % 140 + Math.sin(n / (30 + k * 4) + k) * 12), y = Math.round(50 + (k * 23) % 130 + Math.sin(n / (24 + k * 3) + k * 2) * 8);
+        const a = Math.max(0, Math.sin(n / 9 + k * 1.7));
+        if (a > 0.1) { halo(x, y, 9, `rgba(210,255,110,${(0.55 * a).toFixed(2)})`); P(x, y, 2, 1, '#f0ffb0'); }
+      }
+      g.restore(); return;
+    }
+    const x = Math.round(120 + Math.sin(n / 37) * 20 + Math.sin(n / 11) * 5), y = Math.round(92 + Math.sin(n / 29 + 1) * 18 + Math.sin(n / 5) * 3);
+    const F = [
+      ['....d.d....', '.OOO.d.OOO.', 'OoyoO.OoyoO', 'OoooOdOoooO', '.OooOdOooO.', '..OOodoOO..', '.OooOdOooO.', '.OyoO.OoyO.', '..OO...OO..'],
+      ['....d.d....', '.....d.....', '..OO.d.OO..', '..OyOdOyO..', '..OoOdOoO..', '...OOdOO...', '..OoOdOoO..', '...O.d.O...'],
+      ['....d.d....', '.....d.....', '....OdO....', '....OdO....', '...OodoO...', '....OdO....', '....OdO....', '.....d.....'],
+    ];
+    bicho(x, y, F[[0, 1, 2, 1][(n >> 1) % 4]], { O: '#9a4a14', o: '#f08a30', y: '#ffe070', d: N });
+  }
+  // astronauta: um alienzinho de estimação flutuando sem gravidade em frente à escotilha, olhando em volta
+  function alienzinho(noite, n) {
+    const x = Math.round(122 + Math.sin(n / 50) * 9), y = Math.round(70 + Math.sin(n / 23) * 5), pisca = n % 70 < 3;
+    if (noite) { g.save(); g.globalCompositeOperation = 'lighter'; halo(x + 6, y + 7, 16, 'rgba(110,230,150,.3)'); g.restore(); }
+    const mexe = (n >> 2) % 2;
+    const L = [
+      '...t.....t...',
+      '....t...t....',
+      '....ggggg....',
+      '..ggLLgggggg.',
+      '.gLLgwwwwggs.',
+      '.gLgwwwwwwgs.',
+      'ggggwwwwwwgss',
+      'ggggwwwwwwgss',
+      '.gggwwwwwwgs.',
+      '.ggggwwwwggs.',
+      '..gggggggss..',
+      '..sgggggsss..',
+      mexe ? '..t.t.t.t.t..' : '.t.t.t.t.t...',
+      mexe ? '.t.t.t.t.t...' : '..t.t.t.t.t..',
+    ].map(l => pisca ? l.replace(/w/g, 'g') : l);
+    bicho(x, y, L, { g: '#6fd08a', L: '#b0f4c0', s: '#3e9a60', w: '#ffffff', t: '#4fb070' });
+    if (pisca) P(x + 4, y + 7, 6, 1, N);
+    else { const o = Math.round(Math.sin(n / 31) * 1.5), v = Math.round(Math.cos(n / 43)); P(x + 6 + o, y + 6 + v, 2, 2, N); P(x + 6 + o, y + 6 + v, 1, 1, '#ffffff'); }
+  }
+  // mago: o morceguinho pendurado embaixo da prateleira, que de vez em quando abre as asas
+  function morcego(noite, n) {
+    const t = n % 300, abre = t < 24, x = 62 + (Math.sin(n / 14) > 0.7 ? 1 : 0), pisca = n % 80 < 3;
+    const C = deNoite({ k: '#8a7a6a', b: '#3a2c4a', A: '#5a4870', a: '#6a5888', e: '#f0d040', p: '#f0e8d8' }, noite, 0.15);
+    const olhos = pisca ? 'bbbbbbb' : 'bebbbeb';
+    bicho(x - (abre ? 5 : 0), 13, abre ? [
+      '........k...k........',
+      '........b...b........',
+      'aa.....bbbbbbb.....aa',
+      'aaaa..bbbbbbbbb..aaaa',
+      '.aaaaabbbbbbbbbaaaaa.',
+      '..aaaabbbbbbbbbaaaa..',
+      '...aaa.bbbbbbb.aaa...',
+      '....a...bbbbb...a....',
+      '.......' + olhos + '.......',
+      '........bbpbb........',
+      '.......bb...bb.......',
+      '.......b.....b.......',
+    ] : [
+      '...k...k...',
+      '...b...b...',
+      '..bbbbbbb..',
+      '.bAbbbbbAb.',
+      'bbAAbbbAAbb',
+      'bbAAbbbAAbb',
+      'bbAbbbbbAbb',
+      '.bbbbbbbbb.',
+      '..bbbbbbb..',
+      '..' + olhos + '..',
+      '...bbpbb...',
+      '..bb...bb..',
+      '..b.....b..',
+    ], C);
+  }
+  // otaku: o gato laranja gordo dormindo em cima da estante de mangás, o rabo caído na frente dos livros
+  function gatoLaranja(noite, n) {
+    const respira = Math.sin(n / 10) > 0 ? 0 : 1, orelha = n % 170 < 3;
+    const C = deNoite({ o: '#f0903a', l: '#ffc070', s: '#c0602a', w: '#fff0e0', k: N, p: '#f0a0b4' }, noite);
+    bicho(3, 78 + respira, [
+      orelha ? '..o..o..............' : '.o..o...............',
+      '.op.po..............',
+      'oooooo.ollllll......',
+      'okooooolooooooool...',
+      'wwooooooosoooosooo..',
+      '.wwooosooooosooooso.',
+      '.ooooooooooooooooooo',
+    ].slice(0, 7 - respira), C);
+    for (let j = 0; j < 12; j++) P(19 + Math.round(Math.sin(n / 12 + j / 4) * Math.min(j, 6) / 3), 85 + j, 2, 1, j % 4 < 2 ? C.o : C.s);
+    const z = (n % 60) / 60;                            // o zzz subindo
+    if (n % 120 < 60) { g.globalAlpha = 1 - z; const zx = Math.round(9 + z * 6), zy = Math.round(73 - z * 12); P(zx, zy, 3, 1, '#ffffff'); P(zx + 1, zy + 1, 1, 1, '#ffffff'); P(zx, zy + 2, 3, 1, '#ffffff'); g.globalAlpha = 1; }
+  }
+  // escafandro: uma tartaruga marinha passando lá fora da janela redonda, de vez em quando
+  function tartaruga(noite, n) {
+    const t = n % 600; if (t > 380) return;
+    const x = Math.round(150 - t * 0.38), y = Math.round(108 + Math.sin(t / 20) * 3), nada = (n >> 3) % 2;
+    const C = deNoite({ b: '#3e6a2c', B: '#7ab05a', h: '#a8c880', c: '#d8d090', k: N }, noite, 0.45);
+    bicho(x, y, [
+      '...........bbbbbb........',
+      '........bbbBBbbBBbbb.....',
+      '.......bBBbBBBBbBBBBb....',
+      '.hhh..bBBBBbBBBbBBBBBb...',
+      'hhkhhhbbbbbbbbbbbbbbbbb..',
+      'hhhhhhccccccccccccccch...',
+      ...(nada ? ['.hhh.hhhh.........hhhh.hh', '.....hhh...........hh....']
+               : ['.hhh..hhh..........hhh.hh', '.....hhhhh........hhhh...', '......hhh................']),
+    ], C);
+  }
+  // armadura: o passarinho mecânico pousado no tubo do núcleo, com o olho de LED piscando
+  function passaroMecanico(noite, n) {
+    const t = n % 300, bate = t < 16 && (n >> 1) % 2, inclina = t > 150 && t < 200 ? 1 : 0;
+    const C = { m: '#8a90a8', M: '#c8d0e0', s: '#50566a', e: (n >> 3) % 6 ? '#4fe0d8' : '#1f8a98', b: '#f8d860', t: '#b28cf0' };
+    const cab = ['....mmmm......', '...mMMMMm.....', '..mMeeMMm.....', 'bbmMeeMmm.....'];
+    const corpo = [
+      '..mmMMmmmm....',
+      '...mmmmmmmmm..',
+      bate ? '...mm...mmmmmm' : '...mMMsMMmmmmm',
+      bate ? '...mm...mmmmmm' : '...mMsMMsmmmmm',
+      '....mmmmmmm..t',
+      '.....mmmmm..tt',
+      '......s.s.....',
+      '.....ss.ss....',
+    ];
+    bicho(160, 156, corpo, C);
+    bicho(160, 152 + inclina, cab, C);
+    if (bate) for (const [x, y] of [[164, 151], [165, 150], [166, 149], [167, 150], [168, 151], [169, 152]]) { P(x, y, 1, 1, '#c8d0e0'); P(x, y + 1, 1, 1, '#8a90a8'); }
+    if (noite) { g.save(); g.globalCompositeOperation = 'lighter'; halo(165, 155 + inclina, 6, 'rgba(79,224,216,.45)'); g.restore(); }
+  }
+  const BICHOS = { couro: ratinho, detetive: gatoPreto, botanico: borboleta, astronauta: alienzinho, mago: morcego, otaku: gatoLaranja, armadura: passaroMecanico };
+  function bichinho(op) {
+    const f = BICHOS[op.tema]; if (!f) return;
+    g.save(); g.translate(0, D); f(op.noite, op.n); g.restore();
   }
 
   function frente(ctx, op) { g = ctx; quarto(op.tema)[1](op); luzDaJanela(op); }
@@ -1461,6 +1652,7 @@ const Lofi = (() => {
     for (let k = 0; k < 7; k++) { const y = 170 - ((n * (0.6 + k % 3 * 0.3) + k * 29) % 110), x = 56 + (k * 23) % 84 + Math.round(Math.sin(n / 9 + k) * 2); P(x, y, 2, 2, 'rgba(200,250,255,.6)'); P(x, y, 1, 1, '#ffffff'); }
     const px = 40 + (n * 0.4) % 130, py = 104 + Math.round(Math.sin(n / 12) * 3);   // um peixinho passando
     P(px, py, 6, 3, '#f08040'); P(px + 6, py - 1, 2, 5, '#f08040'); P(px + 1, py, 1, 1, N);
+    tartaruga(noite, n);
     for (let k = 0; k < 4; k++) for (let j = 0; j < 14; j++) P(50 + k * 4 + Math.round(Math.sin(n / 10 + j / 3 + k) * 1.5), 170 - j * 2, 1, 2, '#2f8f4a');   // alga
     g.restore();
     for (let y = C[1] - R - 10; y <= C[1] + R + 10; y++) for (let x = C[0] - R - 10; x <= C[0] + R + 10; x++) {
