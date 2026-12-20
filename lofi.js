@@ -692,6 +692,10 @@ const Lofi = (() => {
   // O Fox: corpo e cabeça de perfil, com a luz da tela batendo do lado do rosto.
   // op: { paleta, chave, roupa, olhar, abertura, boca, antena, k, noite, x, y (deslocamento) }
   const [luz, lg] = (() => { const c = document.createElement('canvas'); c.width = 150; c.height = 186; return [c, c.getContext('2d')]; })();
+  const LUZ_DO_QUARTO = {                         // [cor, à noite, de dia]
+    couro: ['190,80,220', 0.1, 0.04], astronauta: ['150,190,255', 0.08, 0.05], escafandro: ['40,170,190', 0.14, 0.08],
+    botanico: ['255,210,140', 0.09, 0.05], detetive: ['255,170,80', 0.15, 0.1], armadura: ['79,224,216', 0.13, 0.07],
+  };
   function fox(ctx, op) {
     lg.clearRect(0, 0, 150, 186);
     lg.globalCompositeOperation = 'source-over';
@@ -705,6 +709,12 @@ const Lofi = (() => {
       d.addColorStop(0, 'rgba(120,230,255,0)'); d.addColorStop(1, op.noite ? 'rgba(120,230,255,.3)' : 'rgba(120,230,255,.12)');
       lg.fillStyle = d; lg.fillRect(0, 0, 150, 148);
     }
+    // a luz do quarto no Fox: um banho leve na cor do ambiente e as costas mais escuras, longe da tela
+    const [rgb, an, ad] = LUZ_DO_QUARTO[op.tema] || LUZ_DO_QUARTO.couro;
+    lg.fillStyle = `rgba(${rgb},${op.noite ? an : ad})`; lg.fillRect(0, 0, 150, 186);
+    const costas = lg.createLinearGradient(10, 0, 70, 0);
+    costas.addColorStop(0, `rgba(10,6,22,${op.noite ? 0.32 : 0.2})`); costas.addColorStop(1, 'rgba(10,6,22,0)');
+    lg.fillStyle = costas; lg.fillRect(0, 0, 150, 186);
     if (s && s.tipo === 'celular' && !s.selfie) {    // a tela do celular acende o rosto
       const d = lg.createRadialGradient(84, 92, 2, 84, 92, 26);
       d.addColorStop(0, 'rgba(140,220,255,.4)'); d.addColorStop(1, 'rgba(140,220,255,0)');

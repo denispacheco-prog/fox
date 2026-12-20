@@ -2360,7 +2360,7 @@
     const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
     if (fantasma) ctx.globalAlpha = 0.6;
     Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + ({ detetive: 'd', armadura: 'r' }[pose.estilo] || ''), olhar: lofiOlhar, abertura: pose.abertura,
-      boca: pose.boca, antena: pose.antena, k: maos.k, semBracos: bracosDeFrente(), noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
+      boca: pose.boca, antena: pose.antena, k: maos.k, semBracos: bracosDeFrente(), tema: temaDoLofi(), noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
     ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
