@@ -328,9 +328,15 @@
     if (objeto && !alerta && !dormindo()) poseDoObjeto(objeto);
     // Na cena lofi ele trabalha de lado; olha de relance de vez em quando e vira a cabeça
     // quando fala com você, reage, está numa ação ou num aviso.
-    lofiOlhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie || objeto.tipo === 'livro' || objeto.tipo === 'guitarra' ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
+    const olhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie || objeto.tipo === 'livro' || objeto.tipo === 'guitarra' ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
+    // ao virar para você (ou voltar), um giro de cartão: dois quadros da cabeça de antes se
+    // estreitando, dois da nova se abrindo
+    if ((olhar === 'virado') !== giro.virado) giro = { virado: olhar === 'virado', ini: n, antes: lofiOlhar };
+    const t = n - giro.ini;
+    lofiOlhar = t < 2 ? giro.antes : olhar;
+    lofiGiro = t < 4 ? [0.8, 0.55, 0.6, 0.85][t] : 1;
   }
-  let lofiOlhar = 'tela';
+  let lofiOlhar = 'tela', lofiGiro = 1, giro = { virado: false, ini: -9, antes: 'tela' };
   const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
   // virado para você com braços de frente (copo d'água): os de perfil somem
   const bracosDeFrente = () => lofiOlhar === 'virado' && acao() === 'agua';
@@ -2001,7 +2007,7 @@
     if (lofiOlhar !== 'virado') return;
     const X = FOX.x + dx + Lofi.CABECA_DE_FRENTE.x - Lofi.FOX.x, Y = FOX.y + dy + Lofi.CABECA_DE_FRENTE.y - Lofi.FOX.y, am = amasso();
     if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, W, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, W, CORTE - 44); }
-    else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, W, CORTE);
+    else { const l = Math.round(W * lofiGiro); tc.drawImage(img, 0, 0, W, CORTE, X + ((W - l) >> 1) + Math.round((1 - lofiGiro) * 14), Y + respiro, l, CORTE); }   // no giro, estreita e puxa para o lado da tela, como de 3/4
   }
   function desenharObjeto() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
@@ -2361,7 +2367,7 @@
   function mostrarMesa(c, fatias, maos) {
     const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
     if (fantasma) ctx.globalAlpha = 0.6;
-    Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + ({ detetive: 'd', armadura: 'r' }[pose.estilo] || ''), olhar: lofiOlhar, abertura: pose.abertura,
+    Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + ({ detetive: 'd', armadura: 'r' }[pose.estilo] || ''), olhar: lofiOlhar, giro: lofiGiro, abertura: pose.abertura,
       boca: pose.boca, antena: pose.antena, k: maos.k, semBracos: bracosDeFrente(), gesto: gestoDoLofi(), tema: temaDoLofi(), noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
     ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };

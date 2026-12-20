@@ -753,7 +753,11 @@ const Lofi = (() => {
     const s = naMao(op.segura), n = op.n || 0;
     op.fone = !!op.segura && op.segura.tipo === 'fone';
     lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.semBracos ? -3 : op.k, s, s && n % 8 < 4, op.gesto), 0, 0);
-    if (op.olhar !== 'virado') lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, op.respiro);
+    if (op.olhar !== 'virado') {                     // giro: a cabeça se estreita ao virar (1 = inteira)
+      const f = op.giro || 1;
+      lg.imageSmoothingEnabled = false;
+      lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, 0, 150, 186, Math.round(54 * (1 - f)), op.respiro, Math.round(150 * f), 186);
+    }
     lg.globalCompositeOperation = 'source-atop';
     if (op.olhar !== 'virado') {
       const d = lg.createLinearGradient(40, 0, 100, 0);
