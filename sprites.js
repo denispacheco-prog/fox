@@ -30,6 +30,7 @@ const Sprites = (() => {
     mecanico: ['#2f5a6a', '#4a7f90', '#1c3a46', '#2f5a6a'],
     escafandro: ['#7a735c', '#9a9276', '#4e4a3a', '#7a735c'],
     botanico: ['#d8cba4', '#f0e6c8', '#a8996e', '#e8dcb8'],
+    mago: ['#3a2c7a', '#5a48b0', '#241a50', '#1c1440'],
   };
 
   function nova() { return Array.from({ length: H }, () => new Array(W).fill(null)); }
@@ -388,6 +389,37 @@ const Sprites = (() => {
       for (let j = -2; j <= 2; j++) ponto(m, x, y + j, i % 3 ? 'faixa' : 'metalSombra');
     }
   }
+  // Mago: chapéu pontudo com a ponta caída, aba larga, faixa dourada com lua; manto de estrelas.
+  const CHAPEU = ['#2a1a60', '#4a2f9a', '#6a4fc8'];
+  const estrela = (m, x, y, c) => { ponto(m, x, y, c); ponto(m, x - 1, y, c); ponto(m, x + 1, y, c); ponto(m, x, y - 1, c); ponto(m, x, y + 1, c); };
+  function vestirMago(m, deCostas) {
+    semTachinhas(m);
+    const fica = c => ANTENA.includes(c) && c !== 'pele' && c !== 'jaquetaLuz';
+    const cone = [[25, 42], [71, 42], [64, 28], [60, 16], [62, 8], [70, 4], [78, 6], [74, 1], [64, 0], [54, 4], [47, 14], [36, 28]];
+    const tmp = nova(); poligono(tmp, cone, 1);
+    for (let y = 0; y < 44; y++) for (let x = 0; x < W; x++) if (/^moicano/.test(m[y][x] || '')) m[y][x] = null;   // o moicano fica dentro do chapéu
+    for (let y = 0; y < 44; y++) for (let x = 0; x < W; x++) if (tmp[y][x] && !fica(m[y][x])) {
+      const lado = x - (48 + (y < 20 ? (20 - y) * 0.5 : 0));
+      m[y][x] = lado < -11 + y * 0.12 ? CHAPEU[0] : lado > 6 ? CHAPEU[1] : CHAPEU[2];
+    }
+    for (let y = 36; y < 52; y++) for (let x = 6; x < 91; x++) {                 // a aba
+      const d = ((x - 48) / 42) ** 2 + ((y - 44) / 6) ** 2;
+      if (d > 1 || fica(m[y][x])) continue;
+      m[y][x] = y > 45 ? CHAPEU[0] : d > 0.8 ? CHAPEU[1] : CHAPEU[2];
+    }
+    for (let x = 27; x <= 69; x++) for (let y = 36; y <= 39; y++) if (!fica(m[y][x])) m[y][x] = y === 39 ? '#a87a20' : '#e8c050';   // faixa
+    if (!deCostas) {
+      elipse(m, 48, 37, 4, 4, '#f6e8a0'); elipse(m, 50, 36, 3, 3, CHAPEU[1]);       // a lua na faixa
+      for (const [x, y] of [[44, 24], [56, 30], [52, 12], [36, 34], [62, 6]]) estrela(m, x, y, '#f0d040');
+      ponto(m, 75, 3, '#f0d040');
+    }
+    if (deCostas) return;
+    for (let y = 100; y < H; y++) for (let x = 0; x < W; x++)                    // estrelinhas no manto
+      if (/^jaqueta/.test(m[y][x]) && ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 47 === 0) ponto(m, x, y, y % 2 ? '#f0d040' : '#f6e8a0');
+    linha(m, 26, 124, 70, 124, '#a87a20', 2); linha(m, 26, 123, 70, 123, '#e8c050');   // o cinto de corda
+    elipse(m, 48, 106, 4, 4, '#e8c050'); elipse(m, 49, 105, 3, 3, 'camiseta'); ponto(m, 46, 106, '#fff8c0');   // broche de lua
+    linha(m, 44, 125, 42, 133, '#e8c050'); linha(m, 52, 125, 54, 133, '#e8c050');    // as pontas do cinto
+  }
   // Botânico apotecário: camisa de linho, avental verde com bolso (lupa e lápis),
   // bandoleira de frascos e um raminho de ipê no moicano.
   function vestirBotanico(m, deCostas) {
@@ -442,6 +474,7 @@ const Sprites = (() => {
     if (roupa.includes('b')) vestirBotanico(m, c);
     if (roupa.includes('a')) vestirAstronauta(m, c);
     if (roupa.includes('e')) vestirEscafandro(m, c);
+    if (roupa.includes('w')) vestirMago(m, c);
     return contornar(m);
   }
 
@@ -471,6 +504,7 @@ const Sprites = (() => {
       if (d > 6 && d < 7.6 && c !== 'M' && c !== 'm') P(i, j, d < 6.8 ? 'cobre' : 'cobreSombra');
     }
     if (roupa.includes('b')) { P(10, 0, 'ipe'); P(9, 1, 'planta'); for (let i = 5; i < 10; i++) P(i, 15 + (i > 7), 'avental'); }
+    if (roupa.includes('w')) for (const [i, j, l, c] of [[3, 3, 10, '#4a2f9a'], [5, 2, 6, '#6a4fc8'], [5, 3, 6, '#e8c050'], [6, 1, 4, '#4a2f9a'], [7, 0, 2, '#4a2f9a'], [9, -1, 2, '#4a2f9a']]) { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, l, 1); }   // chapéu de mago
     if (roupa.includes('p')) { for (let i = 4; i < 11; i++) P(i, 4, 'couro'); P(5, 4, 'lente'); P(9, 4, 'lente'); }
 if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { if ((k + (roupa.includes('N') ? 1 : 0)) % 2) { ctx.fillStyle = cores['luz' + k % 3]; ctx.fillRect(x + i, y + j, 1, 1); } });
     if (roupa.includes('c')) { ctx.fillStyle = cores.cachecol; ctx.fillRect(x + 5, y + 11, 6, 2); }

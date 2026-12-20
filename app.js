@@ -345,8 +345,8 @@
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
-  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && (!pose.estilo || ['detetive', 'armadura'].includes(pose.estilo)) && !/[kpvm]/.test(pose.roupa);   // já têm quarto: o Fox base, o astronauta, o escafandro, o botânico, o detetive e a armadura
-  const temaDoLofi = () => pose.estilo ? pose.estilo : pose.roupa.includes('a') ? 'astronauta' : pose.roupa.includes('e') ? 'escafandro' : pose.roupa.includes('b') ? 'botanico' : 'couro';
+  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && (!pose.estilo || ['detetive', 'armadura'].includes(pose.estilo)) && !/[kpvm]/.test(pose.roupa);   // já têm quarto: o Fox base, o astronauta, o escafandro, o botânico, o detetive, a armadura e o mago
+  const temaDoLofi = () => pose.estilo ? pose.estilo : pose.roupa.includes('a') ? 'astronauta' : pose.roupa.includes('e') ? 'escafandro' : pose.roupa.includes('b') ? 'botanico' : pose.roupa.includes('w') ? 'mago' : 'couro';
   const FORA_DO_LOFI = ['planta'];
   // Olhos, boca e braços durante as ações do dia a dia
   function poseDoObjeto(o) {
@@ -946,6 +946,7 @@
     artdeco: ['Hoje eu sou só linha reta e mistério.', 'A noite é elegante. Eu também.', 'Meu moicano tem vinte andares.'],
     detetive: ['A cidade tem mil segredos. Anotei três.', 'Era uma tarde quente. O café, frio.', 'Siga o alfinete. Sempre siga o alfinete.'],
     armadura: ['Sistemas ligados. Moicano em 100%.', 'O visor abre. Só falo olhando no olho.', 'Armadura polida. Dá para se ver no meu ombro.'],
+    mago: ['Li três livros hoje. Um deles leu de volta.', 'Feitiço do dia: café que não esfria.', 'A coruja diz que a Paulista é mágica à noite.', 'Meu chapéu tem mais estrelas que o céu de SP.'],
     anime: ['Hoje acordei em outro episódio.', 'Meus olhos estão maiores ou é impressão?', 'Cabelo com brilho próprio. Literalmente.'],
   };
   const FALAS_BAIRRO = {
@@ -1901,6 +1902,7 @@
     // Estilos: o Fox por outro artista (estilos.js)
     { nome: 'DETETIVE', roupa: '', estilo: 'detetive' },
     { nome: 'ARMADURA', roupa: '', estilo: 'armadura' },
+    { nome: 'MAGO', roupa: 'w', cores: Sprites.TRAJES.mago },
   ];
   // No automático, cada dia tem o seu visual, sorteado pela data e nunca igual ao de ontem.
   // Dezembro põe o pisca-pisca e o frio, o cachecol.
