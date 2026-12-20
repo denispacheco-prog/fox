@@ -31,6 +31,7 @@ const Sprites = (() => {
     escafandro: ['#7a735c', '#9a9276', '#4e4a3a', '#7a735c'],
     botanico: ['#d8cba4', '#f0e6c8', '#a8996e', '#e8dcb8'],
     mago: ['#3a2c7a', '#5a48b0', '#241a50', '#1c1440'],
+    otaku: ['#e05a8a', '#ff8ab0', '#a03060', '#d04a7c'],
   };
 
   function nova() { return Array.from({ length: H }, () => new Array(W).fill(null)); }
@@ -420,6 +421,28 @@ const Sprites = (() => {
     elipse(m, 48, 106, 4, 4, '#e8c050'); elipse(m, 49, 105, 3, 3, 'camiseta'); ponto(m, 46, 106, '#fff8c0');   // broche de lua
     linha(m, 44, 125, 42, 133, '#e8c050'); linha(m, 52, 125, 54, 133, '#e8c050');    // as pontas do cinto
   }
+  // Otaku: moletom com capuz de orelhinhas caído nas costas, headset no pescoço,
+  // óculos redondos e um gatinho estampado no peito.
+  function vestirOtaku(m, deCostas) {
+    semTachinhas(m);
+    const capuz = nova(); poligono(capuz, [[18, 104], [24, 92], [36, 88], [60, 88], [72, 92], [78, 104]], 1);
+    for (let y = 80; y < 106; y++) for (let x = 0; x < W; x++) if (capuz[y][x] && !m[y][x]) m[y][x] = capuz[y - 1] && !capuz[y - 1][x] ? 'jaquetaLuz' : 'jaquetaSombra';
+    if (deCostas) for (const s of [0, 1]) { const X = x => s ? 96 - x : x; poligono(m, [[X(30), 104], [X(26), 92], [X(38), 100]], 'jaquetaSombra'); poligono(m, [[X(30), 102], [X(28), 95], [X(35), 100]], 'rosa'); }   // as orelhinhas do capuz
+    if (deCostas) return;
+    for (let x = 30; x <= 66; x++) { const y = Math.round(103 - ((x - 48) / 18) ** 2 * 5); for (let j = 0; j < 3; j++) ponto(m, x, y + j, j === 2 ? '#2a2438' : 'faixa'); }   // o headset no pescoço
+    for (const x of [28, 68]) { elipse(m, x, 99, 6, 7, 'faixa'); elipse(m, x, 99, 4, 5, '#2a2438'); elipse(m, x, 99, 2, 3, '#4fe0d8'); ponto(m, x - 1, 97, '#c8fff8'); }
+    linha(m, 42, 104, 41, 120, '#f0f0f0'); linha(m, 54, 104, 55, 120, '#f0f0f0');      // cordões do capuz
+    for (const x of [40, 54]) { ponto(m, x, 121, 'faixa'); ponto(m, x + 1, 121, 'faixa'); ponto(m, x, 122, 'faixa'); ponto(m, x + 1, 122, 'faixa'); }
+    const gato = ['.X.....X.', 'XXX...XXX', 'XXXXXXXXX', 'XOXXXXXOX', 'XXXXwXXXX', '.XXXXXXX.'];   // estampa: carinha de gato
+    gato.forEach((l, j) => [...l].forEach((c, i) => { if (c !== '.') ponto(m, 44 + i, 112 + j, c === 'O' ? 'faixa' : c === 'w' ? 'rosa' : '#f8f0f4'); }));
+    linha(m, 22, 128, 74, 128, 'jaquetaSombra');                                   // o bolso canguru
+    for (const cx of [35, 60]) for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) {   // óculos redondos
+      const r = Math.sqrt(x * x + y * y * 1.15);
+      if (r > 10 && r <= 12) ponto(m, cx + x, 64 + y, '#1a1424');
+      else if (r > 7 && r < 8.2 && x < -2 && y < -3) ponto(m, cx + x, 64 + y, '#e8f8ff');
+    }
+    linha(m, 46, 61, 49, 61, '#1a1424', 2); linha(m, 24, 62, 18, 59, '#1a1424', 2); linha(m, 71, 62, 77, 59, '#1a1424', 2);
+  }
   // Botânico apotecário: camisa de linho, avental verde com bolso (lupa e lápis),
   // bandoleira de frascos e um raminho de ipê no moicano.
   function vestirBotanico(m, deCostas) {
@@ -475,6 +498,7 @@ const Sprites = (() => {
     if (roupa.includes('a')) vestirAstronauta(m, c);
     if (roupa.includes('e')) vestirEscafandro(m, c);
     if (roupa.includes('w')) vestirMago(m, c);
+    if (roupa.includes('j')) vestirOtaku(m, c);
     return contornar(m);
   }
 
@@ -504,6 +528,7 @@ const Sprites = (() => {
       if (d > 6 && d < 7.6 && c !== 'M' && c !== 'm') P(i, j, d < 6.8 ? 'cobre' : 'cobreSombra');
     }
     if (roupa.includes('b')) { P(10, 0, 'ipe'); P(9, 1, 'planta'); for (let i = 5; i < 10; i++) P(i, 15 + (i > 7), 'avental'); }
+    if (roupa.includes('j')) for (const [i, j, l, c] of [[4, 12, 8, '#e05a8a'], [4, 13, 8, '#e05a8a'], [3, 14, 10, '#e05a8a'], [6, 11, 4, '#1a1a22'], [5, 7, 1, '#2a2438'], [10, 7, 1, '#2a2438']]) { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, l, 1); }   // moletom e óculos
     if (roupa.includes('w')) for (const [i, j, l, c] of [[3, 3, 10, '#4a2f9a'], [5, 2, 6, '#6a4fc8'], [5, 3, 6, '#e8c050'], [6, 1, 4, '#4a2f9a'], [7, 0, 2, '#4a2f9a'], [9, -1, 2, '#4a2f9a']]) { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, l, 1); }   // chapéu de mago
     if (roupa.includes('p')) { for (let i = 4; i < 11; i++) P(i, 4, 'couro'); P(5, 4, 'lente'); P(9, 4, 'lente'); }
 if (/n/i.test(roupa)) [[6, 2], [9, 1], [7, 0], [8, 3]].forEach(([i, j], k) => { if ((k + (roupa.includes('N') ? 1 : 0)) % 2) { ctx.fillStyle = cores['luz' + k % 3]; ctx.fillRect(x + i, y + j, 1, 1); } });

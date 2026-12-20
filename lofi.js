@@ -127,7 +127,7 @@ const Lofi = (() => {
     if (gesto) semBracos = true;   // semBracos: virado para você com os braços de frente (os de perfil somem)
     const m = nova(150, 186);
     // pernas: a coxa vai para baixo da mesa
-    const traje = /[aer]/.test(roupa), linho = roupa.includes('b'), noir = roupa.includes('d'), armor = roupa.includes('r'), mago = roupa.includes('w');
+    const traje = /[aer]/.test(roupa), linho = roupa.includes('b'), noir = roupa.includes('d'), armor = roupa.includes('r'), mago = roupa.includes('w'), otaku = roupa.includes('j');
     poligono(m, [[24, 150], [70, 150], [104, 156], [106, 170], [40, 174], [24, 168]], traje || mago ? 'jaqueta' : linho ? '#5a4a32' : noir ? '#3a2a22' : CALCA);
     linha(m, 44, 152, 102, 157, traje ? 'jaquetaLuz' : CALCA_LUZ, 1);
     // pescoço
@@ -137,7 +137,7 @@ const Lofi = (() => {
     poligono(m, [[23, 113], [30, 104], [36, 108], [29, 160], [24, 160], [19, 132]], 'jaquetaSombra');
     poligono(m, [[62, 103], [68, 106], [65, 118]], 'camiseta');
     poligono(m, [[42, 101], [51, 97], [60, 102], [52, 108]], 'jaquetaLuz');            // gola
-    if (!linho) linha(m, 68, 107, 82, 152, 'jaquetaLuz', 2);                           // a frente aberta
+    if (!linho && !otaku) linha(m, 68, 107, 82, 152, 'jaquetaLuz', 2);                           // a frente aberta
     if (noir) {                                       // detetive: sobretudo com gola levantada, cinto e a aba caindo no colo
       poligono(m, [[22, 148], [72, 150], [80, 167], [26, 171]], 'jaqueta');
       linha(m, 26, 170, 79, 166, 'jaquetaSombra', 2); linha(m, 46, 152, 50, 169, 'jaquetaSombra');
@@ -165,7 +165,16 @@ const Lofi = (() => {
       linha(m, 74, 144, 72, 156, '#e8c050'); linha(m, 77, 144, 77, 154, '#e8c050');
       elipse(m, 63, 109, 3.5, 3.5, '#e8c050'); elipse(m, 64, 108, 2.5, 2.5, 'camiseta'); ponto(m, 61, 109, '#fff8c0');
     }
-    if (!traje && !linho && !noir && !mago) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
+    if (otaku) {                                      // otaku: capuz de orelhinha nas costas, headset no pescoço, cordão, bolso
+      poligono(m, [[20, 116], [22, 100], [30, 93], [44, 94], [40, 104], [30, 114]], 'jaquetaSombra');
+      poligono(m, [[26, 96], [24, 86], [33, 93]], 'jaquetaSombra'); poligono(m, [[27, 94], [26, 89], [31, 93]], 'rosa');
+      linha(m, 22, 101, 30, 94, 'jaquetaLuz');
+      linha(m, 44, 99, 64, 103, 'faixa', 2); elipse(m, 52, 100, 4, 5, 'faixa'); elipse(m, 52, 100, 2, 3, '#4fe0d8'); ponto(m, 51, 98, '#c8fff8');
+      linha(m, 66, 105, 68, 121, '#f0f0f0'); P2(m, 67, 122, 2, 2, 'faixa');
+      linha(m, 56, 136, 80, 136, 'jaquetaSombra'); linha(m, 80, 136, 82, 148, 'jaquetaSombra');
+      linha(m, 22, 148, 82, 150, 'jaquetaSombra', 2);                                // a barra do moletom
+    }
+    if (!traje && !linho && !noir && !mago && !otaku) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
     // antebraço de trás: passa por trás do peito (só pinta onde não há corpo) e chega à mão de trás
     if ((!semBracos || gesto === 'joinha') && !(segura && segura.tipo === 'guitarra')) {
       const b = m.map(l => l.map(() => null)), antes = m.map(l => l.slice());
@@ -180,6 +189,7 @@ const Lofi = (() => {
     if (!semBracos) { poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta'); linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2); }
     if (linho) linha(m, 64, 142, 70, 152, 'jaquetaSombra', 2);                       // a manga dobrada no cotovelo
     else if (noir) linha(m, 66, 140, 73, 150, 'jaquetaSombra', 2);                   // presilha da manga
+    else if (otaku) { if (!semBracos) linha(m, 62, 150, 76, 143, 'jaquetaSombra', 2); }   // o punho do moletom
     else if (mago) { if (!semBracos) { poligono(m, [[60, 146], [74, 138], [80, 148], [66, 156]], 'jaquetaLuz'); linha(m, 66, 155, 80, 147, '#e8c050', 2); } }   // manga larga com barra dourada
     else if (!traje) for (const [x, y] of [[46, 112], [51, 120], [56, 128]]) tachinha(m, x, y);
     else if (armor) {                                // armadura: gola de aço, peitoral dourado com o núcleo, ombreira polida, cinto
@@ -495,6 +505,14 @@ const Lofi = (() => {
       poligono(m, [[34, 94], [68, 98], [68, 104], [34, 100]], 'metal');
       linha(m, 34, 94, 68, 98, 'metalSombra'); linha(m, 34, 100, 68, 104, 'metalSombra');
     }
+    if (roupa.includes('j')) {                       // otaku: óculos redondos de perfil, com reflexo
+      for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) {
+        const r = Math.sqrt(x * x + y * y * 1.1);
+        if (r > 9 && r <= 11) ponto(m, cx + x, cy + y, '#1a1424');
+        else if (r > 6.5 && r < 7.6 && x < -1 && y < -2) ponto(m, cx + x, cy + y, '#e8f8ff');
+      }
+      linha(m, 55, 62, 40, 61, '#1a1424', 2);
+    }
     if (roupa.includes('o')) {                       // óculos do modo foco, de perfil
       for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
         const b = Math.max(Math.abs(x) - 8, Math.abs(y) - 8);
@@ -589,7 +607,7 @@ const Lofi = (() => {
   function prateleira(tema, noite, n) {
     const Y = 54;
     P(-4, Y + 3, 188, 3, 'rgba(0,0,0,.3)');
-    for (const x of [12, 168]) { P(x, Y + 3, 3, 8, N); P(x, Y + 3, 2, 7, { astronauta: '#6f7684', escafandro: '#e8c050', botanico: '#8a6a3a', detetive: '#7a5030', armadura: '#8a90a8', mago: '#8a6418' }[tema] || '#4a3a6a'); }
+    for (const x of [12, 168]) { P(x, Y + 3, 3, 8, N); P(x, Y + 3, 2, 7, { astronauta: '#6f7684', escafandro: '#e8c050', botanico: '#8a6a3a', detetive: '#7a5030', armadura: '#8a90a8', mago: '#8a6418', otaku: '#c8c0d8' }[tema] || '#4a3a6a'); }
     if (tema === 'armadura') {
       disco(10, Y - 6, 7, N); disco(10, Y - 6, 6, '#7a50c4'); P(4, Y - 6, 13, 6, '#7a50c4'); disco(8, Y - 8, 2, '#b28cf0');   // capacete reserva
       P(9, Y - 7, 9, 4, '#0a404c'); P(11, Y - 6, 3, 1, '#4fe0d8'); P(3, Y - 1, 15, 1, N);
@@ -604,6 +622,18 @@ const Lofi = (() => {
       P(144, Y - 10, 16, 10, N); P(145, Y - 9, 14, 8, '#3a3e52'); for (let x = 145; x < 159; x += 4) poli([[x, Y - 9], [x + 2, Y - 9], [x, Y - 7]], '#f8d860');   // caixa de perigo
       poli([[172, Y - 14], [176, Y - 8], [172, Y - 4], [168, Y - 8]], '#4fe0d8'); P(171, Y - 11, 1, 4, '#c8fff8'); P(166, Y - 4, 12, 4, '#3a3e52');   // cristal
       P(-4, Y, 188, 3, '#6a6e84'); P(-4, Y, 188, 1, '#9aa2ae'); P(-4, Y + 3, 188, 1, N);
+      return;
+    }
+    if (tema === 'otaku') {
+      for (let i = 0; i < 12; i++) { const c = MANGAS[i % MANGAS.length]; P(2 + i * 4, Y - 14, 3, 14, c); P(2 + i * 4, Y - 12, 3, 1, N); P(3 + i * 4, Y - 4, 1, 2, '#ffffff'); }   // coleção de mangás
+      poli([[50, Y], [52, Y - 14], [55, Y - 14], [57, Y]], '#ff7fca'); disco(53, Y - 17, 3, '#f8d0a0'); P(50, Y - 21, 7, 3, '#ffd84a'); P(49, Y - 19, 2, 6, '#ffd84a'); P(56, Y - 19, 2, 6, '#ffd84a'); P(52, Y - 17, 1, 1, N); P(54, Y - 17, 1, 1, N);   // figure de garota mágica
+      P(64, Y - 16, 10, 16, '#e8e8f0'); P(66, Y - 14, 6, 3, '#4fe0d8'); P(62, Y - 11, 3, 8, '#c02f84'); P(73, Y - 11, 3, 8, '#c02f84'); P(65, Y - 6, 3, 6, '#3a4a8a'); P(70, Y - 6, 3, 6, '#3a4a8a'); P(68, Y - 19, 2, 3, '#ffd84a');   // robô
+      for (const [x, c] of [[82, '#ff5a5a'], [89, '#5ad0ff'], [96, '#7af0a0']]) { disco(x, Y - 4, 3, c); P(x - 3, Y - 4, 7, 1, '#f8f8ff'); }   // cápsulas
+      P(104, Y - 9, 20, 9, N); P(105, Y - 8, 18, 7, '#8a8a98'); P(107, Y - 6, 6, 3, '#1a1a22'); P(117, Y - 6, 2, 2, '#c02f84'); P(120, Y - 5, 2, 2, '#c02f84');   // console antigo
+      P(130, Y - 9, 12, 9, '#f0e8d8'); poli([[130, Y - 9], [131, Y - 14], [134, Y - 9]], '#f0e8d8'); poli([[142, Y - 9], [141, Y - 14], [138, Y - 9]], '#f0e8d8'); P(133, Y - 6, 1, 1, N); P(138, Y - 6, 1, 1, N); P(135, Y - 4, 2, 1, '#ff7fca');   // gatinho de pelúcia
+      for (const [x, y, l] of [[148, -3, 22], [150, -6, 18], [149, -9, 20]]) { P(x, Y + y, l, 3, N); P(x + 1, Y + y + 1, l - 2, 1, ['#2a6ad0', '#c02f84', '#2a9a5a'][(-y / 3 - 1)]); }   // pilha de jogos
+      P(172, Y - 12, 8, 12, '#ffd84a'); P(173, Y - 10, 6, 3, '#ff5a5a');                     // salgadinho
+      P(-4, Y, 188, 3, '#c8c0d8'); P(-4, Y, 188, 1, '#f0ecf8'); P(-4, Y + 3, 188, 1, N);
       return;
     }
     if (tema === 'mago') {
@@ -751,7 +781,7 @@ const Lofi = (() => {
 
   // Tudo o que fica atrás do Fox: parede, janela com a cidade, prateleiras, cadeira, mesa.
   // op: { noite, n, cidade (canvas), cidadeX, ceu, caneca, digita }
-  const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa], detetive: () => [fundoNoir, frenteNoir], mago: () => [fundoBiblio, frenteBiblio], armadura: () => [fundoForja, frenteForja] };
+  const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa], detetive: () => [fundoNoir, frenteNoir], mago: () => [fundoBiblio, frenteBiblio], otaku: () => [fundoOtaku, frenteOtaku], armadura: () => [fundoForja, frenteForja] };
   const quarto = t => (QUARTOS[t] || QUARTOS.couro)();
   function fundo(ctx, op) { g = ctx; quarto(op.tema)[0](op); }
   function frente(ctx, op) { g = ctx; quarto(op.tema)[1](op); }
@@ -846,7 +876,7 @@ const Lofi = (() => {
   const [luz, lg] = (() => { const c = document.createElement('canvas'); c.width = 150; c.height = 186; return [c, c.getContext('2d')]; })();
   const LUZ_DO_QUARTO = {                         // [cor, à noite, de dia]
     couro: ['190,80,220', 0.1, 0.04], astronauta: ['150,190,255', 0.08, 0.05], escafandro: ['40,170,190', 0.14, 0.08],
-    botanico: ['255,210,140', 0.09, 0.05], detetive: ['255,170,80', 0.15, 0.1], armadura: ['79,224,216', 0.13, 0.07], mago: ['190,140,255', 0.12, 0.06],
+    botanico: ['255,210,140', 0.09, 0.05], detetive: ['255,170,80', 0.15, 0.1], armadura: ['79,224,216', 0.13, 0.07], mago: ['190,140,255', 0.12, 0.06], otaku: ['255,110,210', 0.12, 0.06],
   };
   function fox(ctx, op) {
     lg.clearRect(0, 0, 150, 186);
@@ -1503,6 +1533,125 @@ const Lofi = (() => {
     if (noite) {
       const v = g.createRadialGradient(100, 160 + D, 80, 100, 160 + D, 210);
       v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(8,0,16,.5)');
+      g.fillStyle = v; g.fillRect(-4, -4, 188, 286);
+    }
+  }
+
+  // ---------- Quarto do otaku: mangás, pôsteres, fita de LED, monitor gamer e bagunça na mesa ----------
+  const MANGAS = ['#ff7fca', '#5ad0ff', '#f0d040', '#ff5a5a', '#7af0a0', '#f8f0f4', '#b28cf0', '#ff9a40'];
+  const arcoIris = (k, n) => `hsl(${(k * 24 + n * 6) % 360},90%,62%)`;
+  function fundoOtaku(op) {
+    const { noite, n } = op;
+    const parede = noite ? '#221a34' : '#6a5a8a', bolinha = noite ? '#2a2040' : '#7a6a9a';
+    P(-4, -4, 188, 290, parede);
+    for (let y = 4; y < 286; y += 12) for (let x = (y / 12 % 2) * 6; x < 184; x += 12) P(x, y, 2, 2, bolinha);   // papel de parede de bolinhas
+    P(-4, -4, 188, 10, noite ? '#16102a' : '#4a3a6a');
+    prateleira('otaku', noite, n);
+    for (let x = -4; x < 184; x += 3) { const c = arcoIris(x / 3, n); P(x, 64, 2, 2, c); if (noite && x % 12 === 2) halo(x + 1, 66, 8, c.replace('62%)', '62%,.25)').replace('hsl', 'hsla')); }   // fita de LED
+    g.save(); g.translate(0, D);
+    // janela com cortina meio puxada, um adesivo e o teru teru bozu pendurado
+    const J = { x: 50, y: 40, l: 96, a: 112 };
+    P(J.x - 4, J.y - 4, J.l + 8, J.a + 8, N); P(J.x - 3, J.y - 3, J.l + 6, J.a + 6, noite ? '#c8c0d8' : '#f0ecf8');
+    g.save(); g.beginPath(); g.rect(J.x, J.y, J.l, J.a); g.clip();
+    P(J.x, J.y, J.l, J.a, op.ceu);
+    const alt = op.cidade.height;
+    g.drawImage(op.cidade, op.cidadeX, 0, J.l, alt, J.x, J.y + J.a - alt + 10, J.l, alt);
+    P(J.x, J.y, J.l, J.a, noite ? 'rgba(60,20,80,.18)' : 'rgba(255,220,255,.06)');
+    g.restore();
+    P(J.x + J.l / 2 - 1, J.y, 2, J.a, noite ? '#c8c0d8' : '#f0ecf8'); P(J.x, J.y + 52, J.l, 2, noite ? '#c8c0d8' : '#f0ecf8');
+    disco(J.x + 80, J.y + 20, 4, '#ffd84a'); P(J.x + 79, J.y + 19, 1, 1, N); P(J.x + 81, J.y + 19, 1, 1, N); P(J.x + 79, J.y + 22, 3, 1, '#c02f84');   // adesivo de carinha
+    for (const [x, l, c] of [[J.x - 6, 22, '#ff7fca'], [J.x + J.l - 14, 20, '#ff7fca']]) {   // cortinas
+      P(x, J.y - 8, l, J.a + 18, N); P(x + 1, J.y - 7, l - 2, J.a + 16, noite ? '#a04a7a' : c);
+      for (let k = 3; k < l - 2; k += 5) P(x + k, J.y - 7, 1, J.a + 16, noite ? '#7a3a5a' : '#e05a9a');
+    }
+    P(J.x - 10, J.y - 10, J.l + 20, 3, '#c8c0d8');
+    const bz = Math.round(Math.sin(n / 16) * 2);   // teru teru bozu balançando
+    P(J.x + 30, J.y - 7, 1, 10 + bz, '#c8c0d8'); disco(J.x + 30 + bz, J.y + 6, 4, '#f8f8ff'); poli([[J.x + 26 + bz, J.y + 9], [J.x + 34 + bz, J.y + 9], [J.x + 36 + bz, J.y + 16], [J.x + 24 + bz, J.y + 16]], '#f8f8ff');
+    P(J.x + 28 + bz, J.y + 5, 1, 1, N); P(J.x + 31 + bz, J.y + 5, 1, 1, N);
+    // pôsteres: olhos de anime à esquerda, robô gigante à direita, e post-its
+    P(2, 34, 36, 48, N); P(3, 35, 34, 46, '#f8e8f0');
+    for (const x of [8, 22]) { P(x, 50, 10, 12, N); P(x + 1, 51, 8, 10, '#5ad0ff'); P(x + 2, 53, 5, 7, '#2a4a8a'); P(x + 2, 52, 3, 3, '#ffffff'); P(x + 6, 57, 1, 1, '#ffffff'); }
+    P(6, 44, 28, 2, '#c02f84'); P(14, 68, 12, 1, '#c02f84'); P(4, 74, 32, 5, '#c02f84'); P(6, 75, 28, 1, '#ffd84a');
+    P(154, 30, 28, 52, N); P(155, 31, 26, 50, '#1a2a4a');
+    P(162, 40, 12, 10, '#e8e8f0'); P(164, 43, 8, 3, '#4fe0d8'); P(160, 50, 16, 16, '#c02f84'); P(156, 52, 4, 12, '#e8e8f0'); P(176, 52, 4, 12, '#e8e8f0'); P(162, 66, 4, 12, '#e8e8f0'); P(170, 66, 4, 12, '#e8e8f0'); P(166, 34, 4, 6, '#ffd84a');
+    for (const [x, y, c] of [[40, 90, '#ffd84a'], [44, 98, '#7af0a0'], [150, 92, '#ff7fca']]) { P(x, y, 8, 8, c); P(x + 1, y + 2, 5, 1, 'rgba(0,0,0,.3)'); P(x + 1, y + 4, 4, 1, 'rgba(0,0,0,.3)'); }
+    // estante de mangás à esquerda, numerados, com caixas de jogos deitadas
+    P(-4, 88, 40, 66, N); P(-3, 89, 38, 64, '#3a2a3a');
+    for (let k = 0; k < 3; k++) {
+      const y = 90 + k * 21;
+      if (k === 1) { for (let j = 0; j < 4; j++) { P(-1 + j, y + 16 - j * 4, 30, 4, N); P(0 + j, y + 17 - j * 4, 28, 2, ['#2a6ad0', '#c02f84', '#2a9a5a', '#e8c050'][j]); } }
+      else for (let i = 0; i < 9; i++) { const c = MANGAS[(i + k * 3) % MANGAS.length]; P(-2 + i * 4, y + 3, 3, 15, c); P(-2 + i * 4, y + 5, 3, 1, N); P(-1 + i * 4, y + 13, 1, 2, '#ffffff'); }
+      P(-3, y + 18, 38, 3, '#6a4a5a');
+    }
+    // cadeira gamer rosa e preta, com um bichinho de pelúcia
+    poli([[4, 138], [30, 134], [40, 150], [42, 250], [8, 252], [2, 240]], N);
+    poli([[6, 140], [30, 136], [38, 152], [40, 248], [9, 250], [4, 238]], '#1a1a22');
+    poli([[10, 146], [28, 142], [32, 152], [34, 236], [14, 238]], '#3ab0c8');
+    P(18, 150, 6, 80, '#1a1a22');
+    disco(18, 134, 7, N); disco(18, 134, 6, '#f0e8d8'); poli([[12, 130], [13, 122], [17, 128]], '#f0e8d8'); poli([[24, 130], [23, 122], [19, 128]], '#f0e8d8');   // pelúcia de gato
+    P(15, 133, 1, 1, N); P(21, 133, 1, 1, N); P(17, 136, 3, 1, '#ff7fca');
+    // mesa
+    poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#2a2a3a' : '#5a5a72');
+    P(58, 228, 126, 6, noite ? '#1a1a26' : '#3a3a4a'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#121220' : '#2a2a3a');
+    // bagunça na mesa: copo de macarrão com hashi, latinhas (uma caída), controle, papel de bala
+    P(74, 206, 20, 2, 'rgba(0,0,0,.35)');
+    poli([[76, 190], [90, 190], [88, 206], [78, 206]], N); poli([[77, 191], [89, 191], [87, 205], [79, 205]], '#f8f0e0');
+    P(78, 196, 10, 4, '#c02f84'); P(80, 197, 6, 2, '#ffd84a');
+    traco(84, 191, 92, 180, '#c8a060'); traco(86, 191, 94, 181, '#c8a060');
+    for (let k = 0; k < 3; k++) { const f = (n / 30 + k / 3) % 1; P(79 + k * 3 + Math.round(Math.sin(f * 6) * 2), 188 - f * 14, 1, 2, 'rgba(240,240,255,.5)'); }
+    for (const [x, c] of [[98, '#4fe0d8'], [106, '#7af0a0']]) { P(x, 192, 7, 13, N); P(x + 1, 193, 5, 11, c); P(x + 1, 196, 5, 3, '#1a1a22'); P(x + 2, 192, 3, 1, '#c0c8d0'); P(x + 1, 193, 1, 11, 'rgba(255,255,255,.4)'); }
+    P(114, 202, 12, 6, N); P(115, 203, 10, 4, '#ff5a5a'); P(115, 203, 2, 4, '#c0c8d0');   // latinha caída
+    P(120, 212, 18, 7, N); P(121, 213, 16, 5, '#e8e8f0'); P(123, 214, 2, 3, '#1a1a22'); P(122, 215, 4, 1, '#1a1a22'); P(132, 214, 2, 2, '#ff5a5a'); P(135, 215, 2, 2, '#5ad0ff');   // controle
+    P(100, 214, 5, 3, '#ffd84a'); P(98, 215, 2, 1, '#ffd84a'); P(105, 215, 2, 1, '#ffd84a');   // papel de bala
+    if (op.caneca) { const x0 = 66, y0 = 194; P(x0 - 1, y0 - 1, 10, 13, N); P(x0, y0, 8, 11, '#5ad0ff'); P(x0 + 8, y0 + 3, 3, 5, N); P(x0 + 8, y0 + 4, 2, 3, '#5ad0ff'); P(x0 + 2, y0 + 4, 4, 3, '#ffffff'); P(x0 + 3, y0 + 5, 1, 1, N); }
+    // monitor gamer com borda de LED e um joguinho de plataforma na tela
+    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
+    poli([[151, 124], [184, 120], [184, 204], [151, 203]], '#1a1a22');
+    poli([[135, 129], [151, 125], [151, 203], [135, 203]], '#2a2a36');
+    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#1a2a5a');
+    for (let y = 134; y < 196; y += 2) { const c = arcoIris(y / 2, n); P(136, y, 1, 2, c); }
+    const pulo = Math.abs(Math.sin(n / 5)) * 8;
+    P(139, 182, 10, 2, '#4fae6a'); P(139, 184, 10, 10, '#8a5a2a'); P(144, 168, 5, 2, '#4fae6a');
+    P(141, 176 - pulo, 3, 5, '#ff5a5a'); P(141, 175 - pulo, 3, 2, '#f8d0a0');
+    if ((n >> 2) % 2) P(146, 162, 2, 3, '#ffd84a');
+    for (const [x, y, c] of [[152, 130, '#ffd84a'], [160, 186, '#7af0a0']]) P(x, y, 7, 7, c);   // post-its na lateral
+    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, '#2a2a36');
+    teclado(op);
+    g.globalAlpha = 1;
+    g.restore();
+  }
+  // Na frente: teclas acesas, a máquina de gachapon (de vez em quando cai uma cápsula) e o brilho do LED
+  function frenteOtaku(op) {
+    const { noite, n } = op;
+    g.save(); g.translate(0, D);
+    if (op.digita) {
+      g.globalCompositeOperation = 'lighter';
+      for (const [x, y] of op.k ? [[141, 212], [135, 223]] : [[137, 215], [139, 220]]) { halo(x, y, 5, 'rgba(255,140,240,.5)'); P(x - 2, y - 1, 4, 2, '#ffe0ff'); }
+      g.globalCompositeOperation = 'source-over';
+    }
+    const L = -16, cx = 169;
+    P(155, 238 + L, 28, 3, 'rgba(0,0,0,.35)');
+    P(157, 214 + L, 24, 24, N); P(158, 215 + L, 22, 22, '#e03a4a'); P(158, 215 + L, 22, 2, '#ff6a7a');
+    disco(cx, 226 + L, 4, '#f0f0f0'); P(cx - 4, 225 + L, 9, 2, '#c0c0c8');   // a manivela
+    P(173, 231 + L, 6, 5, N); P(174, 232 + L, 4, 3, '#2a1a22');
+    disco(cx, 200 + L, 13, N); disco(cx, 200 + L, 12, 'rgba(200,230,255,.35)');
+    for (const [x, y, c] of [[-6, 6, '#ff7fca'], [0, 7, '#5ad0ff'], [6, 6, '#ffd84a'], [-3, 1, '#7af0a0'], [4, 0, '#ff5a5a'], [-7, -1, '#b28cf0'], [1, -6, '#ff9a40']]) {
+      disco(cx + x, 200 + L + y, 3, c); P(cx + x - 2, 200 + L + y, 5, 1, '#f8f8ff');
+    }
+    disco(cx - 5, 195 + L, 2, 'rgba(255,255,255,.6)');
+    const t = n % 96;                                   // uma cápsula sai e rola
+    if (t < 24) { const x = 176 - Math.min(t, 12) * 0.2, y = 233 + L + Math.min(2, t / 6); disco(Math.round(x), Math.round(y), 2, '#ff7fca'); P(Math.round(x) - 1, Math.round(y), 3, 1, '#f8f8ff'); }
+    if (noite) {
+      g.globalCompositeOperation = 'lighter';
+      halo(142, 166, 50, `hsla(${(n * 6) % 360},90%,60%,.14)`);
+      halo(cx, 200 + L, 26, 'rgba(255,120,200,.18)');
+      halo(97, 96, 70, 'rgba(120,160,255,.06)');
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.restore();
+    if (noite) {
+      const v = g.createRadialGradient(100, 160 + D, 80, 100, 160 + D, 210);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,0,20,.5)');
       g.fillStyle = v; g.fillRect(-4, -4, 188, 286);
     }
   }
