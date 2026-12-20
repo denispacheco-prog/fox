@@ -335,8 +335,8 @@
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
-  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && (!pose.estilo || pose.estilo === 'detetive') && !/[kpvm]/.test(pose.roupa);   // já têm quarto: o Fox base, o astronauta, o escafandro, o botânico e o detetive
-  const temaDoLofi = () => pose.estilo === 'detetive' ? 'detetive' : pose.roupa.includes('a') ? 'astronauta' : pose.roupa.includes('e') ? 'escafandro' : pose.roupa.includes('b') ? 'botanico' : 'couro';
+  const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && (!pose.estilo || ['detetive', 'armadura'].includes(pose.estilo)) && !/[kpvm]/.test(pose.roupa);   // já têm quarto: o Fox base, o astronauta, o escafandro, o botânico, o detetive e a armadura
+  const temaDoLofi = () => pose.estilo ? pose.estilo : pose.roupa.includes('a') ? 'astronauta' : pose.roupa.includes('e') ? 'escafandro' : pose.roupa.includes('b') ? 'botanico' : 'couro';
   const FORA_DO_LOFI = ['lados', 'costas', 'espiar', 'perto', 'fora', 'planta', 'flutuar', 'parafuso'];
   // Olhos, boca e braços durante as ações do dia a dia
   function poseDoObjeto(o) {
@@ -2465,7 +2465,7 @@
   function mostrarMesa(c, fatias, maos) {
     const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
     if (fantasma) ctx.globalAlpha = 0.6;
-    Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + (pose.estilo === 'detetive' ? 'd' : ''), olhar: lofiOlhar, abertura: pose.abertura,
+    Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + ({ detetive: 'd', armadura: 'r' }[pose.estilo] || ''), olhar: lofiOlhar, abertura: pose.abertura,
       boca: pose.boca, antena: pose.antena, k: maos.k, noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
     ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
