@@ -122,6 +122,10 @@ const Lofi = (() => {
   }
 
   // ---------- O Fox de perfil (olhando para a direita) ----------
+  // o esqueleto do braço da frente e a linha das costas (arredondada, de leve corcunda para a tela)
+  const OMBRO = [47, 114], COTOVELO = [63, 146], PULSO = [100, 145];
+  const COSTAS_PTS = [[96, 48], [99, 42], [102, 37], [106, 33.5], [112, 31.5], [122, 30.5], [140, 30.5], [154, 31], [164, 32]];
+  const COSTAS = y => { for (let i = 1; i < COSTAS_PTS.length; i++) { const [y0, x0] = COSTAS_PTS[i - 1], [y1, x1] = COSTAS_PTS[i]; if (y <= y1) return x0 + (x1 - x0) * (y - y0) / (y1 - y0); } return 24; };
   function corpo(roupa, segura, semBracos, gesto) {   // gesto: 'cima0'/'cima1' (braços para cima) ou 'joinha', desenhados de perfil
     const cima = /^cima/.test(gesto || '');
     if (gesto) semBracos = true;   // semBracos: virado para você com os braços de frente (os de perfil somem)
@@ -131,7 +135,7 @@ const Lofi = (() => {
     poligono(m, [[24, 150], [70, 150], [104, 156], [106, 170], [40, 174], [24, 168]], traje || mago ? 'jaqueta' : linho ? '#5a4a32' : noir ? '#3a2a22' : CALCA);
     linha(m, 44, 152, 102, 157, traje ? 'jaquetaLuz' : CALCA_LUZ, 1);
     // pescoço
-    poligono(m, [[46, 86], [60, 90], [63, 112], [45, 112]], 'peleSombra');
+    poligono(m, [[44, 84], [61, 88], [64, 108], [43, 108]], 'peleSombra');
     // jaqueta: costas curvadas à esquerda, peito à direita
     poligono(m, [[30, 104], [48, 99], [64, 103], [74, 116], [81, 134], [83, 160], [24, 160], [19, 132], [23, 113]], 'jaqueta');
     poligono(m, [[23, 113], [30, 104], [36, 108], [29, 160], [24, 160], [19, 132]], 'jaquetaSombra');
@@ -166,38 +170,45 @@ const Lofi = (() => {
       elipse(m, 63, 109, 3.5, 3.5, '#e8c050'); elipse(m, 64, 108, 2.5, 2.5, 'camiseta'); ponto(m, 61, 109, '#fff8c0');
     }
     if (otaku) {                                      // otaku: capuz de orelhinha nas costas, headset no pescoço, cordão, bolso
-      poligono(m, [[20, 116], [22, 100], [30, 93], [44, 94], [40, 104], [30, 114]], 'jaquetaSombra');
-      poligono(m, [[26, 96], [24, 86], [33, 93]], 'jaquetaSombra'); poligono(m, [[27, 94], [26, 89], [31, 93]], 'rosa');
-      linha(m, 22, 101, 30, 94, 'jaquetaLuz');
       linha(m, 44, 99, 64, 103, 'faixa', 2); elipse(m, 52, 100, 4, 5, 'faixa'); elipse(m, 52, 100, 2, 3, '#4fe0d8'); ponto(m, 51, 98, '#c8fff8');
       linha(m, 66, 105, 68, 121, '#f0f0f0'); P2(m, 67, 122, 2, 2, 'faixa');
       linha(m, 56, 136, 80, 136, 'jaquetaSombra'); linha(m, 80, 136, 82, 148, 'jaquetaSombra');
       linha(m, 22, 148, 82, 150, 'jaquetaSombra', 2);                                // a barra do moletom
     }
-    if (!traje && !linho && !noir && !mago && !otaku) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
+    if (!traje && !linho && !noir && !mago && !otaku) for (const [x, y] of [[38, 106], [44, 103], [33, 116], [33, 126], [33, 136], [33, 146]]) tachinha(m, x, y);
+    // costas retas e magras: corta tudo o que passa da linha das costas (o tronco era fundo demais e parecia corcunda)
+    for (let y = 92; y < 176; y++) { const lim = COSTAS(Math.min(y, 164)); for (let x = 0; x < lim; x++) if (m[y][x] && !/^pele/.test(m[y][x])) m[y][x] = null; }
+    for (let y = 100; y < 160; y++) { const x = Math.ceil(COSTAS(y)); if (/^jaqueta/.test(m[y][x] || '')) m[y][x] = 'jaquetaSombra'; }
+    if (otaku) {                                      // o capuz caído nas costas, com a orelhinha
+      poligono(m, [[28, 120], [29, 104], [36, 96], [48, 96], [44, 106], [36, 116]], 'jaquetaSombra');
+      poligono(m, [[33, 99], [31, 89], [39, 96]], 'jaquetaSombra'); poligono(m, [[34, 97], [33, 92], [37, 96]], 'rosa');
+      linha(m, 30, 104, 36, 97, 'jaquetaLuz');
+    }
     // antebraço de trás: passa por trás do peito (só pinta onde não há corpo) e chega à mão de trás
     if ((!semBracos || gesto === 'joinha') && !(segura && segura.tipo === 'guitarra')) {
       const b = m.map(l => l.map(() => null)), antes = m.map(l => l.slice());
-      poligono(b, [[60, 126], [96, 128], [107, 130], [107, 139], [60, 138]], 'jaqueta');
-      linha(b, 60, 137, 107, 138, 'jaquetaSombra', 1); linha(b, 60, 138, 107, 139, 'jaquetaSombra', 1);
+      membro(b, [70, 128], [106, 134], 9, 'jaqueta'); membro(b, [70, 128], [70, 128], 9, 'jaqueta');
+      linha(b, 70, 132, 106, 138, 'jaquetaSombra', 1);
       for (let y = 0; y < b.length; y++) for (let x = 0; x < b[0].length; x++) {
         if (!b[y][x] || antes[y][x]) continue;
         m[y][x] = antes[y][x - 1] ? 'jaquetaSombra' : b[y][x];   // costura de sombra onde sai de trás do peito
       }
     }
     // braço da frente: ombro, cotovelo, antebraço até o teclado
-    if (!semBracos) { poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta'); linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2); }
-    if (linho) linha(m, 64, 142, 70, 152, 'jaquetaSombra', 2);                       // a manga dobrada no cotovelo
-    else if (noir) linha(m, 66, 140, 73, 150, 'jaquetaSombra', 2);                   // presilha da manga
-    else if (otaku) { if (!semBracos) linha(m, 62, 150, 76, 143, 'jaquetaSombra', 2); }   // o punho do moletom
-    else if (mago) { if (!semBracos) { poligono(m, [[60, 146], [74, 138], [80, 148], [66, 156]], 'jaquetaLuz'); linha(m, 66, 155, 80, 147, '#e8c050', 2); } }   // manga larga com barra dourada
-    else if (!traje) for (const [x, y] of [[46, 112], [51, 120], [56, 128]]) tachinha(m, x, y);
+    if (!semBracos) {                                // ombro redondo e o braço descendo até o cotovelo, com um contorno que o separa do peito
+      membro(m, OMBRO, COTOVELO, 17, 'jaquetaSombra'); elipse(m, OMBRO[0], OMBRO[1], 10.5, 10.5, 'jaquetaSombra');
+      membro(m, OMBRO, COTOVELO, 14, 'jaqueta'); elipse(m, OMBRO[0], OMBRO[1], 9, 9, 'jaqueta');
+      for (let a = -2.4; a < -0.6; a += 0.08) ponto(m, OMBRO[0] + Math.cos(a) * 7, OMBRO[1] + Math.sin(a) * 7, 'jaquetaLuz');   // a luz no alto do ombro
+      linha(m, OMBRO[0] + 5, OMBRO[1] + 3, COTOVELO[0] + 5, COTOVELO[1] - 3, 'jaquetaLuz', 2);
+    }
+    if (linho || noir || otaku || mago) { /* os detalhes da manga vão no antebraço */ }
+    else if (!traje) { if (!semBracos) for (const f of [0.25, 0.5, 0.75]) tachinha(m, OMBRO[0] + (COTOVELO[0] - OMBRO[0]) * f + 3, OMBRO[1] + (COTOVELO[1] - OMBRO[1]) * f - 2); }
     else if (armor) {                                // armadura: gola de aço, peitoral dourado com o núcleo, ombreira polida, cinto
       const ROXO = ['#f0dcff', '#b28cf0', '#7a50c4', '#482a86'];
       poligono(m, [[44, 94], [62, 97], [66, 106], [42, 106]], '#8a90a8'); linha(m, 44, 97, 62, 99, '#d8dcec'); linha(m, 43, 102, 64, 103, '#d8dcec');
       poligono(m, [[60, 106], [74, 112], [81, 130], [66, 134], [58, 120]], '#d89a28'); poligono(m, [[60, 106], [74, 112], [76, 118], [61, 113]], '#f8d860'); linha(m, 66, 134, 81, 130, '#8a5414');
       elipse(m, 70, 122, 3.5, 3.5, '#0c3a48'); elipse(m, 70, 122, 2.5, 2.5, '#4fe0d8'); ponto(m, 69, 121, '#ffffff');
-      linha(m, 22, 148, 82, 150, '#d89a28', 2);
+      linha(m, 32, 148, 82, 150, '#d89a28', 2);
       for (let y = 96; y < 121; y++) for (let x = 30; x < 59; x++) {
         const r = ((x - 44) / 13) ** 2 + ((y - 108) / 11.5) ** 2;
         if (r > 1) continue;
@@ -212,19 +223,21 @@ const Lofi = (() => {
       linha(m, 34, 100, 64, 100, 'cobreSombra');
       for (let k = 0; k < 7; k++) { const x = 32 + k * 7, y = 118 + Math.round(Math.abs(k - 3) / 2); ponto(m, x, y, 'cobreSombra'); ponto(m, x + 1, y, 'cobreSombra'); }
     } else {                                          // traje: faixa laranja no braço, painel no peito, bandeirinha
-      linha(m, 52, 118, 60, 115, 'camiseta', 2);
+      if (!semBracos) { linha(m, 44, 126, 56, 122, 'camiseta', 2); }
       poligono(m, [[70, 118], [78, 120], [80, 132], [72, 131]], 'metalSombra');
       for (const [y, cor] of [[122, 'luz1'], [125, 'luz0'], [128, 'luz2']]) { ponto(m, 74, y, cor); ponto(m, 75, y, cor); }
       poligono(m, [[30, 112], [38, 110], [38, 116], [30, 118]], '#2a4a8a'); ponto(m, 33, 113, '#eef0f4'); ponto(m, 35, 112, '#eef0f4');
     }
-    if (!semBracos && !armor) { linha(m, 58, 148, 64, 152, 'jaquetaSombra'); linha(m, 60, 127, 66, 137, 'jaquetaSombra'); }   // dobras do tecido no cotovelo
-    if (!segura && !semBracos) {
-      poligono(m, [[62, 145], [75, 141], [104, 139], [106, 149], [72, 155]], 'jaqueta');
-      linha(m, 72, 142, 102, 140, 'jaquetaLuz', 2);
-      linha(m, 100, 140, 103, 149, 'jaquetaSombra', 2);
-      if (noir) linha(m, 94, 140, 96, 150, 'jaquetaSombra', 2);
-      if (armor) { elipse(m, 66, 147, 4, 4, '#d89a28'); elipse(m, 66, 147, 2, 2, '#8a5414'); linha(m, 94, 140, 96, 150, '#d89a28', 2); }
-      if (linho) { linha(m, 90, 140, 93, 150, 'jaquetaLuz', 3); linha(m, 89, 141, 91, 150, 'jaquetaSombra'); }   // manga arregaçada
+    if (!segura && !semBracos) {                     // o antebraço: do cotovelo para a frente, afinando até o punho
+      membro(m, COTOVELO, PULSO, 13, 'jaquetaSombra'); membro(m, COTOVELO, PULSO, 11, 'jaqueta'); elipse(m, COTOVELO[0], COTOVELO[1], 7, 7, 'jaqueta');
+      linha(m, COTOVELO[0] + 2, COTOVELO[1] - 5, PULSO[0] - 2, PULSO[1] - 4, 'jaquetaLuz', 2);
+      linha(m, COTOVELO[0] - 4, COTOVELO[1] + 3, COTOVELO[0] + 2, COTOVELO[1] + 6, 'jaquetaSombra');                 // a dobra do cotovelo
+      linha(m, PULSO[0] - 2, PULSO[1] - 5, PULSO[0], PULSO[1] + 4, 'jaquetaSombra', 2);                             // o punho
+      if (noir) linha(m, PULSO[0] - 8, PULSO[1] - 5, PULSO[0] - 6, PULSO[1] + 5, 'jaquetaSombra', 2);
+      if (otaku) for (const d of [-7, -5, -3]) linha(m, PULSO[0] + d, PULSO[1] - 5, PULSO[0] + d + 1, PULSO[1] + 5, 'jaquetaSombra');   // a barra canelada
+      if (armor) { elipse(m, COTOVELO[0], COTOVELO[1], 4, 4, '#d89a28'); elipse(m, COTOVELO[0], COTOVELO[1], 2, 2, '#8a5414'); linha(m, PULSO[0] - 6, PULSO[1] - 5, PULSO[0] - 4, PULSO[1] + 5, '#d89a28', 2); }
+      if (linho) { linha(m, PULSO[0] - 12, PULSO[1] - 6, PULSO[0] - 9, PULSO[1] + 5, 'jaquetaLuz', 3); linha(m, PULSO[0] - 13, PULSO[1] - 5, PULSO[0] - 11, PULSO[1] + 5, 'jaquetaSombra'); }   // manga arregaçada
+      if (mago) { poligono(m, [[PULSO[0] - 12, PULSO[1] - 5], [PULSO[0] - 1, PULSO[1] - 8], [PULSO[0], PULSO[1] + 9], [PULSO[0] - 12, PULSO[1] + 6]], 'jaquetaLuz'); linha(m, PULSO[0] - 12, PULSO[1] + 6, PULSO[0], PULSO[1] + 9, 'jaquetaSombra'); linha(m, PULSO[0] - 1, PULSO[1] - 8, PULSO[0], PULSO[1] + 9, '#e8c050', 2); }   // manga larga com barra dourada
     }
     if (roupa.includes('c')) {                       // cachecol do frio, com a ponta caindo na frente
       poligono(m, [[42, 92], [62, 94], [68, 106], [40, 106]], 'cachecol');
@@ -253,16 +266,16 @@ const Lofi = (() => {
     // mãos espalmadas sobre as teclas: costas da mão chata e três dedos compridos apontando
     // para a frente. k: qual mão levanta um dedo (0 a de trás, 1 a da frente); -1: apoiadas.
     const mao = (x, y, c, sombra, sobe) => {
-      poligono(m, [[x, y + 1], [x + 6, y - 1], [x + 14, y], [x + 15, y + 9], [x + 2, y + 10]], c);   // costas da mão
-      linha(m, x + 3, y + 7, x + 12, y + 7, sombra);
+      poligono(m, [[x + 2, y + 1], [x + 7, y - 1], [x + 14, y], [x + 15, y + 8], [x + 4, y + 9]], c);   // costas da mão
+      linha(m, x + 5, y + 6, x + 12, y + 6, sombra);
       [0, 3, 6].forEach((dy, i) => {                                                                   // três dedos curtos, dobrados na tecla
-        const s = sobe === i ? 2 : 0, fim = x + 21 - i;
+        const s = sobe === i ? 2 : 0, fim = x + 19 - i;
         linha(m, x + 14, y + dy, fim, y + dy + 1 - s, c); linha(m, x + 14, y + dy + 1, fim, y + dy + 2 - s, c);
         ponto(m, fim + 1, y + dy + 2 - s, c); ponto(m, fim + 1, y + dy + 3 - s, c);                   // a ponta descendo na tecla
         if (c === 'pele') ponto(m, x + 14, y + dy, 'peleLuz');                                       // o nó do dedo pega luz
       });
       if (c === 'pele') linha(m, x + 4, y, x + 12, y, 'peleLuz');
-      linha(m, x + 5, y + 10, x + 10, y + 12, c, 2);                                                   // o polegar
+      linha(m, x + 6, y + 9, x + 10, y + 10, c, 2);                                                    // o polegar
     };
     mao(106, 132, 'peleSombra', 'peleSombra', k === 0 ? 1 : -1);      // a de trás, no fundo do teclado
     if (k !== -2) mao(101, 140, 'pele', 'peleSombra', k === 1 ? 2 : -1);   // -2: a da frente está segurando algo
@@ -281,7 +294,7 @@ const Lofi = (() => {
   // gira em volta de H: a > 0 inclina o topo para trás, para o rosto
   const girar = (H, a) => ([x, y]) => [H[0] + x * Math.cos(a) + y * Math.sin(a), H[1] - x * Math.sin(a) + y * Math.cos(a)];
   function antebraco(m, H) {                         // do cotovelo, apoiado perto da mesa, até a mão
-    const E = [68, 147], d = Math.hypot(H[0] - E[0], H[1] - E[1]), px = -(H[1] - E[1]) / d, py = (H[0] - E[0]) / d;
+    const E = COTOVELO, d = Math.hypot(H[0] - E[0], H[1] - E[1]), px = -(H[1] - E[1]) / d, py = (H[0] - E[0]) / d;
     poligono(m, [[E[0] + px * 5, E[1] + py * 5], [E[0] - px * 5, E[1] - py * 5], [H[0] - px * 3.5, H[1] - py * 3.5], [H[0] + px * 3.5, H[1] + py * 3.5]], 'jaqueta');
     linha(m, E[0] - px * 3, E[1] - py * 3, H[0] - px * 2, H[1] - py * 2, 'jaquetaLuz');
   }
@@ -607,10 +620,10 @@ const Lofi = (() => {
   // O lado que se vê é a lateral do encosto; a faixa clara da frente é o estofado que encosta nas costas do Fox.
   const escurecer = (hex, k) => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return '#' + v.map((c, i) => Math.round(c * (1 - k) + [16, 8, 24][i] * k).toString(16).padStart(2, '0')).join(''); };
   const TOPOS = {
-    redondo: [[-2, 158], [0, 148], [6, 142], [18, 139], [27, 142], [31, 150]],
-    gotico: [[-2, 158], [1, 146], [8, 136], [14, 126], [20, 136], [27, 145], [31, 152]],
-    leque: [[-3, 162], [-6, 148], [-3, 134], [6, 125], [19, 122], [30, 128], [35, 140], [32, 156]],
-    reto: [[-2, 158], [-2, 143], [29, 139], [31, 150]],
+    redondo: [[6, 158], [8, 148], [14, 142], [26, 139], [35, 142], [39, 150]],
+    gotico: [[6, 158], [9, 146], [16, 136], [22, 126], [28, 136], [35, 145], [39, 152]],
+    leque: [[5, 162], [2, 148], [5, 134], [14, 125], [27, 122], [38, 128], [43, 140], [40, 156]],
+    reto: [[6, 158], [6, 143], [37, 139], [39, 150]],
   };
   const CADEIRAS = {   // cor, luz, sombra, estofado da frente, topo, costura
     couro: { cor: '#5a4888', luz: '#8a74b0', sombra: '#3a2c5c', frente: '#7a64a8', topo: 'redondo', costura: '#b8c0d0' },
@@ -624,16 +637,17 @@ const Lofi = (() => {
   };
   function cadeira(tipo, noite, n) {
     const c = CADEIRAS[tipo], k = noite ? 0.38 : 0, E = h => k ? escurecer(h, k) : h;
-    const pts = [...TOPOS[c.topo], [30, 166], [30, 182], [33, 200], [35, 212], [34, 224], [8, 224], [2, 206], [-1, 186], [-2, 168]];
-    // o assento, que some debaixo do Fox, e a coluna
-    g.globalAlpha = 0.25; P(-4, 232, 60, 3, '#000'); g.globalAlpha = 1;
-    poli([[-4, 220], [52, 220], [54, 233], [-4, 233]], N);
-    poli([[-4, 221], [51, 221], [53, 232], [-4, 232]], E(c.cor)); P(-4, 221, 55, 2, E(c.luz)); P(-4, 230, 57, 2, E(c.sombra));
-    if (tipo === 'botanico') for (let x = -2; x < 50; x += 4) P(x, 224 + (x % 8 ? 0 : 3), 2, 1, E(c.sombra));
+    // o encosto na altura do ombro, com a frente seguindo a linha das costas do Fox (um pouco por baixo dele);
+    // desce até sair do quadro, então o assento não aparece
+    const fx = ty => 17 + COSTAS(Math.min(Math.max(ty - 76, 106), 164));
+    const T = TOPOS[c.topo], ft = T[T.length - 1], dx = Math.round(fx(178) - ft[0]), dy = 178 - ft[1];
+    const topo = T.map(([x, y]) => [x + dx, y + dy]), frente = [];
+    for (let ty = 186; ty < 240; ty += 8) frente.push([Math.round(fx(ty)), ty]);
+    const pts = [...topo, ...frente, [Math.round(fx(240)), 240], [topo[0][0] + 3, 240]];
     const ys = pts.map(p => p[1]), y0 = Math.min(...ys);
     // sombra do encosto na parede
     g.globalAlpha = 0.25; poli(pts.map(([x, y]) => [x - 5, y + 3]), '#000'); g.globalAlpha = 1;
-    for (let y = Math.floor(y0); y < 224; y++) {   // pinta pixel a pixel pela posição dentro da linha (0 atrás, 1 na frente)
+    for (let y = Math.floor(y0); y < 240; y++) {   // pinta pixel a pixel pela posição dentro da linha (0 atrás, 1 na frente)
       const yc = y + 0.5, xs = [];
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, ay] = pts[i], [bx, by] = pts[j]; if ((ay > yc) !== (by > yc)) xs.push(ax + (yc - ay) * (bx - ax) / (by - ay)); }
       xs.sort((a, b) => a - b);
@@ -657,7 +671,8 @@ const Lofi = (() => {
       }
     }
     borda(pts, 1, N);
-    // detalhes de cada uma
+    // detalhes de cada uma (desenhados para o encosto antigo, 8 px mais para trás)
+    g.save(); g.translate(8 + dx, dy);
     if (tipo === 'couro') { P(8, 208, 8, 6, N); P(9, 209, 6, 4, E('#b8c0d0')); P(10, 209, 2, 1, '#ffffff'); }                 // regulagem do encosto
     if (tipo === 'escafandro' || tipo === 'mago') for (let y = 152; y < 220; y += 8) P(27 + Math.round(Math.max(0, y - 186) / 8), y, 2, 2, E('#e8c050'));   // tachas
     if (tipo === 'mago') { disco(14, 124, 3, N); disco(14, 124, 2, E('#e8c050')); P(13, 123, 1, 1, '#fff8c0'); }          // a pinha no alto
@@ -670,6 +685,7 @@ const Lofi = (() => {
     if (tipo === 'armadura') for (const y of [172, 204]) { P(-2, y, 32, 3, N); P(-2, y + 1, 31, 1, E('#2a2e40')); P(12, y, 4, 3, E('#d89a28')); }   // cintos de segurança
     if (tipo === 'astronauta') { P(4, 142, 24, 8, N); P(5, 143, 22, 6, E('#f4f6fa')); P(6, 144, 6, 1, '#ffffff'); }        // apoio de cabeça
     if (tipo === 'detetive') { poli([[29, 148], [38, 154], [38, 174], [32, 180]], N); poli([[30, 150], [37, 155], [37, 173], [32, 178]], E(c.luz)); }   // a orelha da poltrona
+    g.restore();
   }
 
   // ---------- O monitor, em 3/4: a tela virada para o Fox, mas larga o bastante para se ver o que passa nela ----------
