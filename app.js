@@ -2330,7 +2330,7 @@
       const marco = { se: 82, farialima: 74, centro: 84, estaiada: 88, paulista: 70, liberdade: 82 }[bairro] || 80;
       const x = Math.round(Math.max(0, Math.min(JAN.l - Lofi.JANELA.l, marco - 79 + (Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) - 0.5) * 16)));
       Lofi.fundo(ctx, { noite: c.noite, n, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0],
-        tema: temaDoLofi(), chuva: ['garoa', 'chuva', 'tempestade'].includes(c.tipo), caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita, videogame: !!objeto && objeto.tipo === 'videogame' });
+        tema: temaDoLofi(), chuva: ['garoa', 'chuva', 'tempestade'].includes(c.tipo), tempo: c.tipo, caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita, videogame: !!objeto && objeto.tipo === 'videogame' });
     } else if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
     else {
       const base = JAN.y + (JAN.a + JAN.ceu) * 2;

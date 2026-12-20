@@ -1077,7 +1077,36 @@ const Lofi = (() => {
   // op: { noite, n, cidade (canvas), cidadeX, ceu, caneca, digita }
   const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa], detetive: () => [fundoNoir, frenteNoir], mago: () => [fundoBiblio, frenteBiblio], otaku: () => [fundoOtaku, frenteOtaku], armadura: () => [fundoForja, frenteForja] };
   const quarto = t => (QUARTOS[t] || QUARTOS.couro)();
-  function fundo(ctx, op) { g = ctx; quarto(op.tema)[0](op); bichinho(op); }
+  // ---------- Chuva em todas as janelas: riscos caindo e gotas escorrendo, por cima da cidade ----------
+  // Pinta numa cópia da cidade, então segue o formato de cada janela. O detetive tem a chuva dele; o escafandro está debaixo d'água.
+  const [chuvaTela, cg] = (() => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; })();
+  function comChuva(op) {
+    const c = op.cidade, n = op.n || 0, tempo = op.tempo || 'chuva', noite = op.noite;
+    if (chuvaTela.width !== c.width || chuvaTela.height !== c.height) { chuvaTela.width = c.width; chuvaTela.height = c.height; }
+    const W = c.width, H = c.height, x0 = op.cidadeX || 0, l = 104;
+    cg.globalAlpha = 1; cg.drawImage(c, 0, 0);
+    cg.fillStyle = noite ? 'rgba(10,14,30,.25)' : 'rgba(90,100,120,.22)'; cg.fillRect(0, 0, W, H);   // o céu de chuva apaga a cidade
+    const fortes = tempo === 'tempestade' ? 44 : tempo === 'garoa' ? 14 : 28, comp = tempo === 'garoa' ? 4 : 7;
+    cg.fillStyle = noite ? '#9ab0d8' : '#e4ecf4';
+    for (let i = 0; i < fortes; i++) {
+      const x = x0 + (i * 37 + n * 3) % l, y = (i * 53 + n * (tempo === 'garoa' ? 5 : 9)) % (H + comp) - comp;
+      cg.globalAlpha = (noite ? 0.4 : 0.45) * (0.6 + (i % 3) * 0.2);
+      for (let j = 0; j < comp; j++) cg.fillRect(Math.round(x - j * 0.3), y + j, 1, 1);
+    }
+    cg.globalAlpha = noite ? 0.5 : 0.6;                // gotas escorrendo no vidro
+    for (let i = 0; i < 8; i++) {
+      const x = x0 + 6 + i * 12 + (i % 2) * 3, y = ((i * 41 + n * (0.5 + i % 3 * 0.4)) % (H + 20)) - 10;
+      cg.fillStyle = noite ? '#b8c8e8' : '#f0f6fc'; cg.fillRect(x, Math.round(y), 2, 3); cg.fillRect(x, Math.round(y) - 4, 1, 4);
+    }
+    if (tempo === 'tempestade' && (n % 170 < 2 || n % 170 === 4)) { cg.globalAlpha = 0.55; cg.fillStyle = '#ffffff'; cg.fillRect(0, 0, W, H); }   // relâmpago
+    cg.globalAlpha = 1;
+    return chuvaTela;
+  }
+  function fundo(ctx, op) {
+    g = ctx;
+    if (op.chuva && op.cidade && op.tema !== 'detetive' && op.tema !== 'escafandro') op = { ...op, cidade: comChuva(op) };
+    quarto(op.tema)[0](op); bichinho(op);
+  }
   // ---------- A luz da janela: feixes entrando no quarto, que mudam de cor e de ângulo com o sol ----------
   // op.sol: 0 no nascer, 1 no pôr; op.tempo: o clima lá fora. De noite, só um brilho frio da cidade.
   // Persiana (couro, detetive) corta o feixe em listras. Poeirinha flutua dentro da luz.
@@ -1393,6 +1422,7 @@ const Lofi = (() => {
   // O Fox: corpo e cabeça de perfil, com a luz da tela batendo do lado do rosto.
   // op: { paleta, chave, roupa, olhar, abertura, boca, antena, k, noite, x, y (deslocamento) }
   const [luz, lg] = (() => { const c = document.createElement('canvas'); c.width = 150; c.height = 186; return [c, c.getContext('2d')]; })();
+  const [sombra, sg] = (() => { const c = document.createElement('canvas'); c.width = 150; c.height = 186; return [c, c.getContext('2d')]; })();
   const LUZ_DO_QUARTO = {                         // [cor, à noite, de dia]
     couro: ['190,80,220', 0.1, 0.04], astronauta: ['150,190,255', 0.08, 0.05], escafandro: ['40,170,190', 0.14, 0.08],
     botanico: ['255,210,140', 0.09, 0.05], detetive: ['255,170,80', 0.15, 0.1], armadura: ['79,224,216', 0.13, 0.07], mago: ['190,140,255', 0.12, 0.06], otaku: ['255,110,210', 0.12, 0.06],
@@ -1434,6 +1464,11 @@ const Lofi = (() => {
     }
     lg.globalCompositeOperation = 'source-over';
     const X = FOX.x + op.x, Y = FOX.y + op.y;
+    if (op.noite) {                                   // de noite, a luz da tela joga a sombra dele na parede, para trás
+      sg.globalCompositeOperation = 'copy'; sg.drawImage(luz, 0, 0);
+      sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgb(6,2,16)'; sg.fillRect(0, 0, 150, 186);
+      ctx.save(); ctx.globalAlpha = 0.32; ctx.drawImage(sombra, X - 9, Y - 4); ctx.globalAlpha = 0.16; ctx.drawImage(sombra, X - 12, Y - 5); ctx.restore();
+    }
     ctx.drawImage(luz, X, Y);
     if (s && s.tipo === 'cafe' && s.gole < 0.1) for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) {   // fumaça
       ctx.fillStyle = `rgba(220,225,240,${0.55 - j * 0.1})`;
