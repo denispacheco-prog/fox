@@ -28,7 +28,8 @@ const Lofi = (() => {
     const r = m.map(l => l.slice());
     for (let y = 0; y < m.length; y++) for (let x = 0; x < m[0].length; x++) {
       if (m[y][x]) continue;
-      if (m[y][x - 1] || m[y][x + 1] || (m[y - 1] && m[y - 1][x]) || (m[y + 1] && m[y + 1][x])) r[y][x] = 'contorno';
+      const viz = m[y][x - 1] || m[y][x + 1] || (m[y - 1] && m[y - 1][x]) || (m[y + 1] && m[y + 1][x]);
+      if (viz) r[y][x] = '~' + viz;                    // contorno no tom mais escuro da cor vizinha
     }
     return r;
   }
@@ -113,6 +114,7 @@ const Lofi = (() => {
       for (const [y, cor] of [[122, 'luz1'], [125, 'luz0'], [128, 'luz2']]) { ponto(m, 74, y, cor); ponto(m, 75, y, cor); }
       poligono(m, [[30, 112], [38, 110], [38, 116], [30, 118]], '#2a4a8a'); ponto(m, 33, 113, '#eef0f4'); ponto(m, 35, 112, '#eef0f4');
     }
+    if (!semBracos && !armor) { linha(m, 58, 148, 64, 152, 'jaquetaSombra'); linha(m, 60, 127, 66, 137, 'jaquetaSombra'); }   // dobras do tecido no cotovelo
     if (!segura && !semBracos) {
       poligono(m, [[62, 145], [75, 141], [104, 139], [106, 149], [72, 155]], 'jaqueta');
       linha(m, 72, 142, 102, 140, 'jaquetaLuz', 2);
@@ -135,11 +137,13 @@ const Lofi = (() => {
     const mao = (x, y, c, sombra, sobe) => {
       poligono(m, [[x, y + 1], [x + 6, y - 1], [x + 14, y], [x + 15, y + 9], [x + 2, y + 10]], c);   // costas da mão
       linha(m, x + 3, y + 7, x + 12, y + 7, sombra);
-      [0, 3, 6].forEach((dy, i) => {                                                                   // três dedos, com uma fresta entre eles
-        const s = sobe === i ? 2 : 0, fim = x + 23 - i * 2;
-        linha(m, x + 15, y + dy, fim, y + dy + 1 - s, c); linha(m, x + 15, y + dy + 1, fim, y + dy + 2 - s, c);
-        ponto(m, fim + 1, y + dy + 3 - s, c);                                                         // a ponta curvada na tecla
+      [0, 3, 6].forEach((dy, i) => {                                                                   // três dedos curtos, dobrados na tecla
+        const s = sobe === i ? 2 : 0, fim = x + 21 - i;
+        linha(m, x + 14, y + dy, fim, y + dy + 1 - s, c); linha(m, x + 14, y + dy + 1, fim, y + dy + 2 - s, c);
+        ponto(m, fim + 1, y + dy + 2 - s, c); ponto(m, fim + 1, y + dy + 3 - s, c);                   // a ponta descendo na tecla
+        if (c === 'pele') ponto(m, x + 14, y + dy, 'peleLuz');                                       // o nó do dedo pega luz
       });
+      if (c === 'pele') linha(m, x + 4, y, x + 12, y, 'peleLuz');
       linha(m, x + 5, y + 10, x + 10, y + 12, c, 2);                                                   // o polegar
     };
     mao(106, 132, 'peleSombra', 'peleSombra', k === 0 ? 1 : -1);      // a de trás, no fundo do teclado
@@ -258,7 +262,7 @@ const Lofi = (() => {
     const CAB = [[30, 50], [42, 41], [58, 40], [70, 46], [76, 56], [78, 66], [82, 72], [79, 76], [78, 82], [74, 90], [66, 96], [56, 98], [46, 93], [37, 85], [30, 75], [27, 62]];
     poligono(m, CAB, 'peleSombra');
     poligono(m, CAB.map(([x, y]) => [x * 0.95 + 4, y * 0.96 + 1.6]), 'pele');
-    poligono(m, [[56, 44], [68, 47], [62, 51], [52, 52]], 'peleLuz');
+    for (let y = 44; y < 55; y++) for (let x = 50; x < 74; x++) if (m[y][x] === 'pele' && ((x - 61) / 8.5) ** 2 + ((y - 49) / 3.4) ** 2 < 1) m[y][x] = 'peleLuz';   // brilho da testa
     poligono(m, [[27, 62], [30, 50], [36, 48], [34, 64], [31, 78], [30, 75]], 'peleSombra');   // nuca
     poligono(m, [[68, 45], [62, 41], [52, 40], [42, 42], [33, 48], [36, 51], [43, 46], [52, 44], [61, 45], [66, 49]], 'moicano');   // raiz da crista
     // orelha pontuda para trás, com brinco
@@ -285,8 +289,14 @@ const Lofi = (() => {
     if (ab === 0) for (let x = -6; x <= 6; x++) ponto(m, cx + x, cy + (x / 7) ** 2 * 4, 'contorno');
     linha(m, 58, olhar === 'voce' ? 53 : 54, 72, olhar === 'voce' ? 52 : 54, 'moicanoSombra', 2);
     // boca
-    if (boca === 0) { linha(m, 66, 86, 72, 87, 'boca', 2); linha(m, 72, 87, 77, 84, 'boca', 2); ponto(m, 73, 88, 'olho'); }
+    if (boca === 0) { linha(m, 68, 87, 73, 88, 'boca'); linha(m, 73, 88, 76, 86, 'boca'); ponto(m, 77, 85, 'boca'); ponto(m, 67, 86, 'boca'); ponto(m, 74, 89, 'olho'); }
     else elipse(m, 73, 86, [3, 3, 2][boca - 1] || 3, [2, 3, 3][boca - 1] || 3, 'boca');
+    // acabamento: a sombra passa para a luz com um pontilhado, e a borda da frente pega a luz da tela
+    {
+      const a = m.map(l => l.slice());
+      for (let y = 44; y < 99; y++) for (let x = 1; x < 90; x++) if (a[y][x] === 'pele' && (a[y][x - 1] === 'peleSombra' || a[y + 1] && a[y + 1][x] === 'peleSombra') && (x + y) % 2) m[y][x] = 'peleSombra';
+      for (let y = 50; y < 95; y++) { let x = 95; while (x > 40 && !/^pele/.test(a[y][x] || '')) x--; if (a[y][x] === 'pele') m[y][x] = 'peleLuz'; }
+    }
     if (comFone) fone(m);
     if (roupa.includes('b')) {                       // raminho com flor de ipê preso no moicano
       linha(m, 66, 44, 74, 26, 'folha');
@@ -374,13 +384,19 @@ const Lofi = (() => {
 
   // ---------- Camadas guardadas ----------
   const guardados = new Map();
+  // O tom do contorno: a cor vizinha bem escurecida, puxada para o roxo da noite
+  function escuro(hex, paleta) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return paleta.contorno || '#07040c';
+    const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    return '#' + v.map((c, i) => Math.round(c * 0.22 + [10, 6, 22][i] * 0.78).toString(16).padStart(2, '0')).join('');
+  }
   function pintar(m, paleta) {
     const c = document.createElement('canvas'); c.width = m[0].length; c.height = m.length;
     const g = c.getContext('2d');
     for (let y = 0; y < m.length; y++) for (let x = 0; x < m[0].length;) {
       const cor = m[y][x]; let f = x + 1;
       while (f < m[0].length && m[y][f] === cor) f++;
-      if (cor) { g.fillStyle = paleta[cor] || cor; g.fillRect(x, y, f - x, 1); }
+      if (cor) { g.fillStyle = cor[0] === '~' ? escuro(paleta[cor.slice(1)] || cor.slice(1), paleta) : paleta[cor] || cor; g.fillRect(x, y, f - x, 1); }
       x = f;
     }
     return c;
@@ -410,9 +426,33 @@ const Lofi = (() => {
   const JANELA = { x: 46, y: 50 + D, l: 102, a: 146 };
   let g = null;
   const P = (x, y, l, a, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), l, a); };
-  const poli = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
+  // Formas e linhas pixel a pixel (o preenchimento do navegador borra as diagonais)
+  const poli = (pts, c) => {
+    g.fillStyle = c;
+    const ys = pts.map(p => p[1]), y1 = Math.ceil(Math.max(...ys));
+    for (let y = Math.floor(Math.min(...ys)); y < y1; y++) {
+      const yc = y + 0.5, xs = [];
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[j];
+        if ((ay > yc) !== (by > yc)) xs.push(ax + (yc - ay) * (bx - ax) / (by - ay));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) { const a = Math.round(xs[k]), b = Math.round(xs[k + 1]); if (b > a) g.fillRect(a, y, b - a, 1); }
+    }
+  };
   const halo = (x, y, r, cor) => { const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, cor); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2); };
-  const traco = (x0, y0, x1, y1, cor) => { g.strokeStyle = cor; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 0.5, y0 + 0.5); g.lineTo(x1 + 0.5, y1 + 0.5); g.stroke(); };
+  const traco = (x0, y0, x1, y1, cor, w = 1) => {   // Bresenham; w: largura do pincel quadrado
+    g.fillStyle = cor; x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, o = w >> 1;
+    for (let e = dx + dy; ;) {
+      g.fillRect(x0 - o, y0 - o, w, w);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * e;
+      if (e2 >= dy) { e += dy; x0 += sx; }
+      if (e2 <= dx) { e += dx; y0 += sy; }
+    }
+  };
+  const borda = (pts, w, cor) => pts.forEach((p, i) => { const q = pts[(i || pts.length) - 1]; traco(q[0], q[1], p[0], p[1], cor, w); });
 
   const disco = (cx, cy, r, cor) => { for (let y = -r; y <= r; y++) { const l = Math.floor(Math.sqrt(r * r - y * y)); P(cx - l, cy + y, l * 2 + 1, 1, cor); } };
   // A prateleira do alto, onde a fala aparece: coisas de cada visual (some atrás da caixa de fala)
@@ -1058,8 +1098,8 @@ const Lofi = (() => {
     P(46, topo, 102, 2, ferro);
     for (let k = 1; k < 6; k++) { const a = Math.PI + k / 6 * Math.PI; traco(cx, topo, Math.round(cx + Math.cos(a) * R), Math.round(topo + Math.sin(a) * R), ferro); }
     g.restore();
-    g.lineWidth = 4; g.strokeStyle = N; arco(); g.stroke();
-    g.lineWidth = 2; g.strokeStyle = '#2a3a2e'; arco(); g.stroke(); g.lineWidth = 1;
+    const contornoArco = [[cx - R, 196], ...Array.from({ length: 33 }, (_, k) => { const a = Math.PI + k / 32 * Math.PI; return [Math.round(cx + Math.cos(a) * R), Math.round(topo + Math.sin(a) * R)]; }), [cx + R, 196]];
+    borda(contornoArco, 4, N); borda(contornoArco, 2, '#2a3a2e');
     P(cx - R - 6, 196, R * 2 + 12, 5, noite ? '#4a3a2a' : '#8a6a4a'); P(cx - R - 6, 201, R * 2 + 12, 2, N);
     for (let j = 0; j < 150; j += 3) {                // trepadeira subindo pela moldura
       const t = j / 150, a = Math.PI + Math.min(1, Math.max(0, (t - 0.55) / 0.45)) * Math.PI * 0.55;
@@ -1325,8 +1365,8 @@ const Lofi = (() => {
     g.globalAlpha = 0.12; for (const x of [60, 96]) poli([[x, J.y], [x + 8, J.y], [x - 22, J.y + J.a], [x - 30, J.y + J.a]], '#e8ffff'); g.globalAlpha = 1;
     P(97, J.y, 2, J.a, '#2a2e40'); P(J.x, 120, J.l, 2, '#2a2e40');
     g.restore();
-    g.lineWidth = 4; g.strokeStyle = N; forma(); g.stroke();
-    g.lineWidth = 2; g.strokeStyle = noite ? '#482a86' : '#7a50c4'; forma(); g.stroke(); g.lineWidth = 1;
+    const cantos = [[J.x + c, J.y], [J.x + J.l - c, J.y], [J.x + J.l, J.y + c], [J.x + J.l, J.y + J.a], [J.x, J.y + J.a], [J.x, J.y + c]];
+    borda(cantos, 4, N); borda(cantos, 2, noite ? '#482a86' : '#7a50c4');
     for (const [x, y] of [[J.x + 2, J.y + 14], [J.x + J.l - 3, J.y + 14], [J.x + 2, J.y + 150], [J.x + J.l - 3, J.y + 150]]) P(x - 1, y, 2, 2, '#f8d860');
     P(J.x - 6, 196, J.l + 12, 5, noite ? '#3a3e52' : '#6a6e84'); P(J.x - 6, 201, J.l + 12, 2, N);
     for (let x = J.x - 6; x < J.x + J.l + 6; x += 8) poli([[x, 196], [x + 4, 196], [x + 1, 201], [x - 3, 201]], '#d89a28');
@@ -1371,7 +1411,7 @@ const Lofi = (() => {
     const tom = Math.floor(n / 50) % 4 === 1 ? 1 : 0, pisca = n % 50 < 2;
     P(110, 204, 20, 2, 'rgba(0,0,0,.35)');
     P(113, 196, 14, 9, N); P(114, 197, 12, 7, '#7a50c4'); P(114, 197, 12, 2, '#b28cf0'); P(112, 204, 16, 2, '#2a2e40');
-    g.save(); g.translate(120, 194); g.rotate(tom ? -0.25 : 0);
+    g.save(); g.translate(120 - tom, 194 + tom);   // entorta a cabeça sem sair da grade
     P(-8, -11, 16, 11, N); P(-7, -10, 14, 9, '#b28cf0'); P(-6, -8, 12, 5, '#0a404c');
     if (!pisca) { P(-4, -7, 3, 3, '#4fe0d8'); P(2, -7, 3, 3, '#4fe0d8'); } else { P(-4, -6, 3, 1, '#4fe0d8'); P(2, -6, 3, 1, '#4fe0d8'); }
     P(0, -15, 1, 4, '#8a90a8'); P(-1, -17, 3, 3, n % 24 < 12 ? '#e0369a' : '#ff8fd0');
