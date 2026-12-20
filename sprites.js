@@ -346,41 +346,44 @@ const Sprites = (() => {
     for (const [x, y] of [[64, 79], [66, 80], [65, 81], [67, 78]]) ponto(m, x, y, 'contorno');
   }
 
-  // Escafandro à Júlio Verne: capacete de cobre com escotilha, peitoral de latão e mangueira de ar.
-  // O moicano e as antenas saem pelo alto do capacete.
+  // Escafandro retrô-futurista: bolha d'água com o rosto à mostra (os peixinhos vêm do Lofi),
+  // peitoral de latão e mangueira de ar. As antenas atravessam a bolha.
+  const AGUA = ['rgba(110,215,230,.4)', 'rgba(60,170,200,.48)', 'rgba(25,110,155,.6)'], CAUSTICA = 'rgba(210,250,255,.55)';
   function vestirEscafandro(m, deCostas) {
     semTachinhas(m);
-    const fora = c => /^moicano/.test(c || '') || ANTENA.slice(0, 5).includes(c);
-    for (let y = 26; y < 100; y++) for (let x = 0; x < W; x++) {
-      const d = ((x - 48) / 39) ** 2 + ((y - 64) / 35) ** 2;
-      if (d > 1 || y < 46 && fora(m[y][x])) continue;
-      const e = ((x - 48) / 25) ** 2 + ((y - 71) / 21) ** 2;          // a escotilha da frente
-      if (!deCostas && e <= 1) {
-        if (!m[y][x] || /^pele/.test(m[y][x]) && e > 0.93) m[y][x] = 'vidro';
-        if (e > 0.6 && e < 0.8 && x < 40 && y < 66) m[y][x] = 'vidroLuz';   // reflexo no vidro
-        continue;
-      }
-      m[y][x] = !deCostas && e < 1.45 ? (e < 1.2 ? 'latao' : 'lataoSombra')
-        : d > 0.86 && (x > 60 || y > 80) ? 'cobreSombra' : (x - 32) ** 2 + (y - 44) ** 2 < 90 ? 'cobreLuz' : 'cobre';
+    const cx = 48, cy = 50, rx = 41, ry = 49, dentro = (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    const cheio = (x, y) => m[y] && m[y][x] && !/^rgba/.test(m[y][x]);
+    const borda = [];
+    for (let y = 1; y < 100; y++) for (let x = 1; x < W - 1; x++)
+      if (!m[y][x] && dentro(x, y) <= 0.9 && (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1))) borda.push([x, y]);
+    for (const [x, y] of borda) m[y][x] = 'contorno';
+    for (let y = 1; y < 100; y++) for (let x = 0; x < W; x++) {
+      const d = dentro(x, y);
+      if (d > 1) continue;
+      const c = m[y][x], ang = Math.atan2(y - cy, x - cx);
+      if (d > 0.9) { if (!ANTENA.includes(c)) m[y][x] = ang > -2.6 && ang < -1.6 ? '#c8f6fa' : y > cy + ry * 0.3 ? '#2a7f96' : '#68c4d4'; continue; }
+      if (d > 0.62 && d < 0.74 && ang > -2.7 && ang < -2.0) { m[y][x] = '#e8feff'; continue; }   // reflexo
+      if (c) continue;
+      const t = (y - cy + ry) / (2 * ry);
+      m[y][x] = t < 0.45 && y % 4 === 0 && (x + Math.round(Math.sin(y * 0.7) * 3)) % 7 < 2 ? CAUSTICA : AGUA[t < 0.32 ? 0 : t < 0.7 ? 1 : 2];
     }
-    for (let k = 0; k < 10; k++) {                                     // parafusos em volta da escotilha
-      const a = k / 10 * Math.PI * 2, x = Math.round(48 + Math.cos(a) * 28.5), y = Math.round(71 + Math.sin(a) * 24);
-      if (deCostas) continue;
-      ponto(m, x, y, 'cobreSombra'); ponto(m, x + 1, y, 'cobreSombra'); ponto(m, x, y + 1, 'lataoSombra');
+    for (const [x, y, r] of [[22, 70, 2], [19, 60, 1], [25, 50, 1], [72, 30, 1], [76, 74, 1]]) {
+      if (r > 1) { for (const [i, j] of [[-1, -2], [0, -2], [-2, -1], [1, -1], [-2, 0], [1, 0], [-1, 1], [0, 1]]) ponto(m, x + i, y + j, '#d8fbff'); ponto(m, x - 1, y - 1, '#ffffff'); }
+      else { ponto(m, x, y, '#d8fbff'); ponto(m, x + 1, y, '#d8fbff'); }
     }
-    for (const s of [0, 1]) if (!deCostas) {                            // janelinhas dos lados
-      const cx = s ? 85 : 11;
-      elipse(m, cx, 60, 4, 6, 'lataoSombra'); elipse(m, cx, 60, 2, 4, 'vidro'); ponto(m, cx - 1, 58, 'vidroLuz');
-    }
-    elipse(m, 31, 35, 3, 2, 'latao'); linha(m, 31, 31, 31, 33, 'lataoSombra', 2);   // a válvula, de onde saem as bolhas
     // Peitoral de latão com rebites
     poligono(m, [[12, 122], [20, 104], [36, 96], [60, 96], [76, 104], [84, 122], [66, 127], [30, 127]], 'latao');
     poligono(m, [[12, 122], [20, 104], [26, 101], [22, 112], [30, 127]], 'lataoSombra');
     poligono(m, espelho([[12, 122], [20, 104], [26, 101], [22, 112], [30, 127]]), 'lataoSombra');
     for (let k = 0; k < 9; k++) { const x = 22 + k * 6.5, y = 117 + Math.round(Math.abs(k - 4) ** 1.4 / 1.6); ponto(m, x, y, 'cobreSombra'); ponto(m, x + 1, y, 'cobreSombra'); }
-    for (let x = 34; x <= 62; x++) { ponto(m, x, 97, 'cobreSombra'); ponto(m, x, 98, 'cobre'); }   // a gola, onde o capacete rosqueia
+    for (let x = 26; x <= 70; x++) {                // a gola de latão, onde a bolha rosqueia
+      ponto(m, x, 95, 'lataoSombra');
+      for (let y = 96; y < 100; y++) ponto(m, x, y, x % 7 === 0 && y === 97 ? 'cobreSombra' : 'latao');
+      ponto(m, x, 100, 'lataoSombra');
+    }
     // Mangueira de ar, sanfonada, saindo pelo lado direito
-    for (let i = 0; i <= 16; i++) {
+    elipse(m, 84, 78, 4, 4, 'lataoSombra'); elipse(m, 84, 78, 3, 3, 'latao'); ponto(m, 83, 77, '#f8e8a0');   // o engate na bolha
+    for (let i = 2; i <= 16; i++) {
       const t = i / 16, x = 84 + t * 11, y = 78 + t * t * 34;
       for (let j = -2; j <= 2; j++) ponto(m, x, y + j, i % 3 ? 'faixa' : 'metalSombra');
     }

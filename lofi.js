@@ -50,6 +50,77 @@ const Lofi = (() => {
   const tachinha = (m, x, y) => { ponto(m, x, y, 'metal'); ponto(m, x + 1, y, 'metal'); ponto(m, x, y + 1, 'metalSombra'); ponto(m, x + 1, y + 1, 'metalSombra'); };
   const CALCA = '#2a2f4a', CALCA_LUZ = '#3c4466';
 
+  // A bolha d'água do escafandro (de perfil): água translúcida, borda clara, reflexo e bolhinhas de ar.
+  // borda(c): a cor do contorno do rosto dentro d'água (a água ocupa o vazio em volta dele).
+  const AGUA = ['rgba(110,215,230,.4)', 'rgba(60,170,200,.48)', 'rgba(25,110,155,.6)'], CAUSTICA = 'rgba(210,250,255,.55)';
+  const BOLHA_DE_LADO = { cx: 48, cy: 52, rx: 43, ry: 48 };
+  function bolha(m, { cx, cy, rx, ry }, borda) {
+    const dentro = (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    const H = m.length, L = m[0].length, cheio = (x, y) => y >= 0 && y < H && x >= 0 && x < L && m[y][x] && !/^rgba/.test(m[y][x]);
+    const contorno = [];
+    for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
+      if (y < 0 || x < 0 || y >= H || x >= L || m[y][x] || dentro(x, y) > 0.9) continue;
+      const v = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].find(([i, j]) => cheio(i, j));
+      if (v) contorno.push([x, y, borda(m[v[1]][v[0]])]);
+    }
+    for (const [x, y, c] of contorno) m[y][x] = c;
+    for (let y = Math.max(0, cy - ry); y <= cy + ry && y < H; y++) for (let x = Math.max(0, cx - rx); x <= cx + rx && x < L; x++) {
+      const d = dentro(x, y);
+      if (d > 1) continue;
+      const c = m[y][x], ang = Math.atan2(y - cy, x - cx);
+      if (d > 0.9) { if (!c || /^rgba/.test(c) || d > 0.95) m[y][x] = ang > -2.6 && ang < -0.9 ? '#c8f6fa' : y > cy + ry * 0.3 ? '#2a7f96' : '#68c4d4'; continue; }
+      if (d > 0.62 && d < 0.74 && ang > -2.5 && ang < -1.9) { m[y][x] = '#e8feff'; continue; }   // reflexo
+      if (c) continue;
+      const t = (y - cy + ry) / (2 * ry);
+      m[y][x] = t < 0.45 && y % 4 === 0 && (x + Math.round(Math.sin(y * 0.7) * 3)) % 7 < 2 ? CAUSTICA : AGUA[t < 0.32 ? 0 : t < 0.7 ? 1 : 2];
+    }
+    for (const [x, y, r] of [[cx - rx * 0.55, cy + ry * 0.25, 2], [cx - rx * 0.62, cy + ry * 0.05, 1], [cx - rx * 0.5, cy - ry * 0.12, 1], [cx + rx * 0.6, cy - ry * 0.45, 1]]) {
+      const X = Math.round(x), Y = Math.round(y);
+      if (r > 1) { for (const [i, j] of [[-1, -2], [0, -2], [-2, -1], [1, -1], [-2, 0], [1, 0], [-1, 1], [0, 1]]) ponto(m, X + i, Y + j, '#d8fbff'); ponto(m, X - 1, Y - 1, '#ffffff'); }
+      else { ponto(m, X, Y, '#d8fbff'); ponto(m, X + 1, Y, '#d8fbff'); }
+    }
+  }
+  // Peixinhos que dão a volta na cabeça, de vez em quando: atrás dela só aparecem na água.
+  const MASCARAS = new WeakMap();
+  const [aq, ag] = (() => { const c = document.createElement('canvas'); c.width = 150; c.height = 186; return [c, c.getContext('2d')]; })();
+  function mascaraDeAgua(img) {
+    let c = MASCARAS.get(img);
+    if (c) return c;
+    c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 3; i < p.length; i += 4) p[i] = p[i] > 0 && p[i] < 250 ? 255 : 0;
+    x.putImageData(d, 0, 0); MASCARAS.set(img, c);
+    return c;
+  }
+  const PEIXES = { lado: { cx: 50, rx: 33, ry: 4, alturas: [88, 34] }, frente: { cx: 48, rx: 34, ry: 4, alturas: [84, 30] } };   // um no queixo, outro no moicano
+  function peixes(ctx, img, X, Y, n, onde) {
+    const t = n % 360, DUR = 110;                  // a cada 30 s, duas voltas em ~9 s
+    if (t >= DUR) return;
+    const b = PEIXES[onde], tras = [], frente = [];
+    for (const [k, cor, rabo] of [[0, '#f08a2a', '#f8c050'], [1, '#5ad0ff', '#c8f0ff']]) {
+      const a = -Math.PI / 2 + (t / DUR) * Math.PI * 4 + k * 2.2;
+      const x = b.cx + Math.cos(a) * b.rx, y = b.alturas[k] + Math.sin(a) * b.ry;
+      (Math.sin(a) > 0 ? frente : tras).push([x, y, -Math.sin(a) >= 0 ? 1 : -1, cor, rabo, Math.cos(a) * Math.cos(a) < 0.15]);
+    }
+    const peixe = (g2, ox, oy, [x, y, dir, cor, rabo, deFrente]) => {
+      const P = (i, j, l, h, c) => { g2.fillStyle = c; g2.fillRect(Math.round(ox + x + (dir > 0 ? i : -i - l)), Math.round(oy + y + j), l, h); };
+      if (deFrente) { P(-2, -2, 5, 6, cor); P(-1, -3, 3, 8, cor); P(-1, 5, 3, 1, rabo); P(-2, -1, 1, 1, '#07040c'); P(2, -1, 1, 1, '#07040c'); P(0, 2, 1, 1, '#07040c'); return; }   // de frente: só o focinho
+      P(-4, -2, 8, 5, cor); P(-3, -3, 6, 1, cor); P(-3, 3, 6, 1, cor); P(-2, -4, 3, 1, rabo);   // corpo e nadadeira de cima
+      P(-1, 1, 3, 1, rabo);                                                                   // a barriga clara
+      P(-7, -3, 2, 2, rabo); P(-6, -1, 2, 3, rabo); P(-7, 2, 2, 2, rabo);                   // o rabo
+      P(1, -1, 1, 1, '#ffffff'); P(2, -1, 1, 1, '#07040c');
+    };
+    if (tras.length) {
+      ag.clearRect(0, 0, 150, 186); ag.globalCompositeOperation = 'source-over';
+      tras.forEach(f => peixe(ag, 0, 0, f));
+      ag.globalCompositeOperation = 'destination-in'; ag.drawImage(mascaraDeAgua(img), 0, 0);
+      ag.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.65; ctx.drawImage(aq, X, Y); ctx.globalAlpha = 1;
+    }
+    frente.forEach(f => peixe(ctx, X, Y, f));
+  }
+
   // ---------- O Fox de perfil (olhando para a direita) ----------
   function corpo(roupa, segura, semBracos, gesto) {   // gesto: 'cima0'/'cima1' (braços para cima) ou 'joinha', desenhados de perfil
     const cima = /^cima/.test(gesto || '');
@@ -384,24 +455,13 @@ const Lofi = (() => {
       for (let y = 50; y < 56; y++) for (let x = 28; x < 72; x++) if (/^moicano/.test(m[y][x] || '')) m[y][x] = 'peleSombra';
       if (boca === 0) { linha(m, 76, 85, 87, 81, '#e8d9b0'); ponto(m, 88, 80, '#f2c66a'); }   // o palito
     }
-    if (roupa.includes('e')) {                       // capacete de cobre de perfil: janela do lado, vigia na frente, mangueira atrás
-      const fora = c => /^moicano/.test(c || '') || c === 'bola';
-      for (let y = 26; y < 102; y++) for (let x = 0; x < 100; x++) {
-        const d = ((x - 52) / 40) ** 2 + ((y - 65) / 36) ** 2;
-        if (d > 1 || y < 48 && fora(m[y][x])) continue;
-        const e = ((x - 66) / 12) ** 2 + ((y - 65) / 11) ** 2;
-        if (e <= 1) {
-          if (!m[y][x] || /^pele/.test(m[y][x]) && e > 0.9) m[y][x] = 'vidro';
-          if (e > 0.55 && e < 0.8 && x < 64 && y < 62) m[y][x] = 'vidroLuz';
-          continue;
-        }
-        m[y][x] = e < 1.5 ? (e < 1.25 ? 'latao' : 'lataoSombra') : d > 0.84 && (x < 34 || y > 86) ? 'cobreSombra' : (x - 70) ** 2 + (y - 42) ** 2 < 110 ? 'cobreLuz' : 'cobre';
-      }
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ponto(m, 66 + Math.cos(a) * 14.5, 65 + Math.sin(a) * 13.5, 'cobreSombra'); }
-      poligono(m, [[88, 50], [93, 53], [93, 80], [88, 84]], 'latao'); linha(m, 88, 51, 88, 83, 'lataoSombra'); linha(m, 92, 54, 92, 79, 'vidro');   // a vigia da frente
-      elipse(m, 30, 34, 3, 2, 'latao'); linha(m, 30, 30, 30, 32, 'lataoSombra', 2);   // a válvula
-      for (let i = 0; i <= 20; i++) { const t = i / 20, x = 14 - t * 8, y = 74 + t * 44; elipse(m, x, y, 3, 2, i % 2 ? 'lataoSombra' : '#4e4a3a'); }   // mangueira de ar
-      linha(m, 30, 98, 72, 102, 'cobreSombra', 2);
+    if (roupa.includes('e')) {                       // bolha d'água retrô-futurista: o rosto aparece, e os peixinhos moram nela
+      bolha(m, BOLHA_DE_LADO, c => '~' + c);
+      poligono(m, [[34, 94], [68, 98], [68, 105], [34, 101]], 'latao');
+      linha(m, 34, 94, 68, 98, 'lataoSombra'); linha(m, 34, 101, 68, 105, 'lataoSombra');
+      for (let k = 0; k < 5; k++) ponto(m, 38 + k * 7, 98 + k * 0.6, 'cobreSombra');
+      for (let i = 0; i <= 20; i++) { const t = i / 20, x = 12 - t * 6, y = 80 + t * 38; elipse(m, x, y, 3, 2, i % 2 ? 'lataoSombra' : '#4e4a3a'); }   // mangueira de ar
+      elipse(m, 12, 79, 4, 4, 'lataoSombra'); elipse(m, 12, 79, 3, 3, 'latao'); ponto(m, 11, 78, '#f8e8a0');   // o engate na bolha
     }
     if (roupa.includes('a')) {                       // o aquário de vidro, como o de frente, e o anel no pescoço
       for (let y = 0; y < 104; y++) for (let x = 0; x < 96; x++) {
@@ -756,7 +816,9 @@ const Lofi = (() => {
     if (op.olhar !== 'virado') {                     // giro: a cabeça se estreita ao virar (1 = inteira)
       const f = op.giro || 1;
       lg.imageSmoothingEnabled = false;
-      lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, 0, 150, 186, Math.round(54 * (1 - f)), op.respiro, Math.round(150 * f), 186);
+      const cab = cabecaCom(op.paleta, op.chave, op);
+      lg.drawImage(cab, 0, 0, 150, 186, Math.round(54 * (1 - f)), op.respiro, Math.round(150 * f), 186);
+      if (f === 1 && op.roupa.includes('e')) peixes(lg, cab, 0, op.respiro, n, 'lado');
     }
     lg.globalCompositeOperation = 'source-atop';
     if (op.olhar !== 'virado') {
@@ -1522,5 +1584,5 @@ const Lofi = (() => {
     }
   }
 
-  return { FOX, CABECA_DE_FRENTE, JANELA, DE_LADO, fundo, fox, frente };
+  return { FOX, CABECA_DE_FRENTE, JANELA, DE_LADO, fundo, fox, frente, peixes };
 })();

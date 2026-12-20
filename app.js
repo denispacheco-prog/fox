@@ -2007,7 +2007,8 @@
     if (lofiOlhar !== 'virado') return;
     const X = FOX.x + dx + Lofi.CABECA_DE_FRENTE.x - Lofi.FOX.x, Y = FOX.y + dy + Lofi.CABECA_DE_FRENTE.y - Lofi.FOX.y, am = amasso();
     if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, W, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, W, CORTE - 44); }
-    else { const l = Math.round(W * lofiGiro); tc.drawImage(img, 0, 0, W, CORTE, X + ((W - l) >> 1) + Math.round((1 - lofiGiro) * 14), Y + respiro, l, CORTE); }   // no giro, estreita e puxa para o lado da tela, como de 3/4
+    else { const l = Math.round(W * lofiGiro); tc.drawImage(img, 0, 0, W, CORTE, X + ((W - l) >> 1) + Math.round((1 - lofiGiro) * 14), Y + respiro, l, CORTE);
+      if (lofiGiro === 1 && pose.roupa.includes('e')) Lofi.peixes(tc, img, X, Y + respiro, n, 'frente'); }   // no giro, estreita e puxa para o lado da tela, como de 3/4
   }
   function desenharObjeto() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
