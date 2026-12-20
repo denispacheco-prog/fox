@@ -717,7 +717,7 @@ const Lofi = (() => {
         for (let y = 7; y < 60; y += 4) { const l = (y * 7 + (n >> 2)) % 12 + 4, x = 2 + ((y * 3) % 3) * 2; q(x, y, l, 1, ['#5ad0ff', '#ff7fca', '#7af0a0', '#c8c8f0'][(y >> 2) % 4]); ult = y + 4; }
         if ((n >> 2) % 2) q(4, Math.min(ult, 60), 3, 2, '#f0f0ff');
       },
-      extra: (E) => { P(167, 146, 10, 9, N); P(168, 147, 8, 7, '#4fae6a'); P(169, 149, 2, 2, N); P(173, 149, 2, 2, N); P(170, 152, 3, 1, N); } },
+    },
     astronauta: { moldura: '#eef0f4', luz: '#ffffff', sombra: '#a8b0bc', lateral: '#d8dce4', led: '#e07a2a', brilho: '80,220,140', fundo: '#06140c',
       tela: (q, n) => {
         q(0, 0, TW, 4, '#0e3a22'); q(2, 1, 8, 2, '#4fd08a');
@@ -728,7 +728,7 @@ const Lofi = (() => {
         for (let y = 55; y < 62; y += 3) q(2, y, 6 + (y + (n >> 2)) % 10, 1, '#4fd08a');
         if (n % 12 < 6) q(20, 1, 2, 2, '#ff5a5a');
       },
-      extra: (E) => { disco(172, 144, 5, N); disco(172, 144, 4, '#e07a2a'); P(170, 143, 5, 2, '#eef0f4'); } },
+    },
     escafandro: { moldura: '#e8c050', luz: '#fff0a0', sombra: '#8a6418', lateral: '#b8902c', led: '#4fd08a', brilho: '63,208,138', fundo: '#04140c',
       tela: (q, n) => {
         const cx = 12, cy = 22;
@@ -740,7 +740,7 @@ const Lofi = (() => {
         q(2, 38, 20, 1, '#1f6a4a');
         for (let y = 42; y < 62; y += 4) q(2, y, 4 + (y * 5 + (n >> 3)) % 14, 2, '#3fd08a');
       },
-      extra: (E) => { for (let y = 130; y < 192; y += 8) for (let x = 166; x < 184; x += 6) P(x, y, 1, 1, E('#ffe890')); for (const [x, y] of [[133, 124], [160, 128], [133, 196], [160, 193]]) P(x, y, 2, 2, E('#8a6418')); } },
+    },
     botanico: { moldura: '#b08a50', luz: '#d8b070', sombra: '#6a4a2a', lateral: '#8a6a3a', led: '#6fd08a', brilho: '110,210,140', fundo: '#06140a',
       tela: (q, n) => {
         for (let y = 8; y < 56; y += 8) q(0, y, TW, 1, '#0e2a16');
@@ -749,14 +749,14 @@ const Lofi = (() => {
         q(3, 2, 4, 3, '#4fae6a'); q(6, 1, 2, 2, '#6fd08a'); q(4, 5, 1, 2, '#2f7a50');
         for (let y = 59; y < 63; y += 2) q(9, y, 8 + (y + (n >> 3)) % 6, 1, '#6fd08a');
       },
-      extra: (E) => { for (let y = 130; y < 192; y += 5) P(164, y, 20, 1, E('#7a5a2e')); P(138, 116, 6, 7, N); P(139, 117, 4, 6, '#c8683a'); P(140, 111, 1, 6, '#2f8f4a'); P(138, 112, 2, 2, '#4fae6a'); P(141, 110, 2, 2, '#6fd08a'); } },
+    },
     mago: { moldura: '#c8a030', luz: '#f8e070', sombra: '#8a6418', lateral: '#4a2a18', led: '#c02f84', brilho: '160,110,255', fundo: '#120a28',
       tela: (q, n) => {
         for (let k = 0; k < 40; k++) { const a = n / 24 + k * 0.5, r = 1 + k * 0.6; q(Math.round(12 + Math.cos(a) * r * 0.9), Math.round(30 + Math.sin(a) * r * 1.6), 1, 1, k % 5 ? '#7a5ac8' : '#f0d040'); }
         for (let k = 0; k < 8; k++) if ((n + k * 7) % 30 < 15) q((k * 7) % 22 + 1, (k * 13) % 60 + 2, 1, 1, '#ffffff');
         q(11, 29, 2, 2, '#f8e8ff');
       },
-      extra: (E) => { for (const y of [132, 160, 188]) { disco(132, y, 2, N); disco(132, y, 1, '#c02f84'); } poli([[140, 123], [147, 116], [154, 124]], N); poli([[142, 123], [147, 118], [152, 124]], E('#c8a030')); P(146, 119, 2, 2, '#4fe0d8'); } },
+    },
     otaku: { moldura: '#2a2a36', luz: '#4a4a5a', sombra: '#14141c', lateral: '#1a1a22', led: '#ff7fca', brilho: '255,120,220', fundo: '#3a6ad0',
       tela: (q, n) => {
         q(0, 0, TW, 30, '#4a8ae0'); q(0, 30, TW, 20, '#6aa8f0');
@@ -768,7 +768,7 @@ const Lofi = (() => {
         if ((n >> 2) % 2) q(16, 34, 2, 3, '#ffd84a'); else q(16, 34, 1, 3, '#ffd84a');
         q(1, 1, 8, 2, '#ffffff'); q(18, 1, 2, 2, '#ff5a5a'); q(21, 1, 2, 2, '#ff5a5a');
       },
-      extra: (E, n) => { for (let y = 124; y < 197; y += 2) P(131, y, 1, 2, arcoIris(y / 2, n)); for (const [x, y, c] of [[166, 134, '#ffd84a'], [174, 168, '#7af0a0']]) { P(x, y, 7, 7, c); P(x + 1, y + 2, 4, 1, 'rgba(0,0,0,.3)'); } disco(170, 154, 3, '#ff7fca'); P(169, 153, 2, 1, '#ffffff'); } },
+    },
     detetive: { moldura: '#7a5030', luz: '#a8784a', sombra: '#4a2a18', lateral: '#5a3420', led: '#f2a040', brilho: '255,170,80', fundo: '#140a04',
       tela: (q, n) => {
         for (let y = 2; y < 40; y += 6) q(0, y, TW, 1, '#2a1608'); for (let x = 2; x < TW; x += 6) q(x, 0, 1, 40, '#2a1608');
@@ -779,7 +779,7 @@ const Lofi = (() => {
         for (let y = 46; y < 62; y += 3) q(2, y, 6 + (y * 7) % 14, 1, '#c88a40');
         if ((n >> 2) % 2) q(2 + (14 % 14), 61, 2, 2, '#f2a040');
       },
-      extra: (E) => { for (let y = 128; y < 194; y += 6) P(164, y, 20, 1, E('#4a2a18')); P(142, 195, 12, 3, E('#e8c050')); } },
+    },
     armadura: { moldura: '#7a50c4', luz: '#b28cf0', sombra: '#482a86', lateral: '#482a86', led: '#4fe0d8', brilho: '79,224,216', fundo: '#041418',
       tela: (q, n) => {
         q(9, 4, 6, 6, '#2fb0b8'); q(10, 6, 4, 2, '#041418'); q(8, 11, 8, 14, '#2fb0b8'); q(5, 12, 3, 11, '#2fb0b8'); q(16, 12, 3, 11, '#2fb0b8'); q(9, 25, 3, 12, '#2fb0b8'); q(13, 25, 3, 12, '#2fb0b8');
@@ -787,7 +787,7 @@ const Lofi = (() => {
         const sc = (n * 2) % 40; q(4, sc, 16, 1, 'rgba(160,255,250,.5)');
         for (let k = 0; k < 4; k++) { const l = 4 + ((k * 3 + (n >> 4)) % 14); q(2, 44 + k * 5, l, 2, k === 3 ? '#f8d860' : '#4fe0d8'); }
       },
-      extra: (E, n) => { const p = 0.6 + Math.sin(n / 6) * 0.4; g.globalAlpha = p; P(166, 130, 2, 60, '#4fe0d8'); g.globalAlpha = 1; } },
+    },
   };
   function jogoDeNave(q, n) {                       // o joguinho que aparece quando ele pega o videogame
     q(0, 0, TW, TH, '#14102a');
@@ -797,35 +797,104 @@ const Lofi = (() => {
     for (let k = 0; k < 2; k++) q(4 + k * 10, 6 + ((n * 2 + k * 23) % 40), 4, 3, ['#ff7fca', '#f0d040'][k]);
     if (n % 6 < 3) q(nx + 2, 48 - (n % 6) * 6, 1, 4, '#f0d040');
   }
+  // a imagem da telinha esticada num trapézio: x0..x0+w, com o alto e o pé de cada ponta (perspectiva)
+  function mapear(x0, w, t0, b0, t1, b1) {
+    for (let i = 0; i < w; i++) {
+      const f = w > 1 ? i / (w - 1) : 0, t = Math.round(t0 + (t1 - t0) * f), b = Math.round(b0 + (b1 - b0) * f);
+      g.drawImage(telinha, Math.min(TW - 1, Math.floor(i * TW / w)), 0, 1, TH, x0 + i, t, 1, b - t);
+    }
+  }
+  const varredura = (x0, w, y0, y1, noite) => { g.globalAlpha = noite ? 0.14 : 0.08; for (let y = y0; y < y1; y += 2) P(x0, y, w, 1, '#000'); g.globalAlpha = 1; };
+  // O aparelho de cada quarto, quase de lado: a tela vira para o Fox (estreita para quem olha) e a lateral aparece.
   function monitor(op, tema) {
     const { noite, n } = op, m = MONITORES[tema], k = noite ? 0.3 : 0, E = h => k ? escurecer(h, k) : h;
-    // a traseira, o pé e a base
-    poli([[160, 127], [184, 123], [184, 194], [160, 193]], N);
-    poli([[161, 128], [184, 124], [184, 193], [161, 192]], E(m.lateral));
-    for (let y = 134; y < 186; y += 4) P(176, y, 6, 1, E(m.sombra));                         // grade de ventilação
-    P(164, 192, 9, 12, N); P(165, 192, 7, 12, E(m.sombra)); P(165, 192, 2, 12, E(m.lateral));
-    P(144, 206, 42, 2, 'rgba(0,0,0,.35)');
-    poli([[146, 207], [184, 207], [184, 201], [152, 201]], N); poli([[147, 206], [184, 206], [184, 202], [152, 202]], E(m.moldura)); P(152, 202, 32, 1, E(m.luz));
-    // a moldura, com queixo embaixo
-    poli([[131, 122], [163, 126], [163, 196], [131, 200]], N);
-    poli([[132, 123], [162, 127], [162, 195], [132, 199]], E(m.moldura));
-    traco(132, 123, 162, 127, E(m.luz)); traco(132, 123, 132, 198, E(m.luz));
-    traco(133, 199, 162, 195, E(m.sombra));
-    P(156, 195, 2, 1, (n >> 3) % 8 ? m.led : E(m.sombra));                                   // o LED de ligado
-    // a imagem: pintada na telinha e esticada no trapézio
     tg.clearRect(0, 0, TW, TH);
     const q = (x, y, l, a, c) => { tg.fillStyle = c; tg.fillRect(Math.round(x), Math.round(y), l, a); };
     q(0, 0, TW, TH, m.fundo);
     if (op.videogame) jogoDeNave(q, n); else m.tela(q, n, op);
-    for (let i = 0; i < TW; i++) {
-      const t = Math.round(127 + i * 3 / TW), b = Math.round(193 - i * 3 / TW);
-      g.drawImage(telinha, i, 0, 1, TH, 135 + i, t, 1, b - t);
+    const brilho = (x, y, r) => { if (noite) { g.globalCompositeOperation = 'lighter'; halo(x, y, r, `rgba(${m.brilho},.16)`); halo(x - 6, 206, 18, `rgba(${m.brilho},.12)`); g.globalCompositeOperation = 'source-over'; } };
+    const sombraNaMesa = (x, l) => P(x, 206, l, 2, 'rgba(0,0,0,.35)');
+    if (tema === 'couro' || tema === 'detetive' || tema === 'botanico') {
+      // monitor de tubo: caixa funda que some para a direita, tela curva com cantos arredondados
+      const caixa = E(m.lateral), frente = E(m.moldura);
+      sombraNaMesa(140, 46);
+      P(150, 198, 16, 8, N); P(151, 198, 14, 7, E(m.sombra)); P(144, 204, 28, 3, N); P(145, 204, 26, 2, frente);   // o pé
+      poli([[154, 124], [184, 130], [184, 190], [154, 200]], N); poli([[155, 126], [184, 131], [184, 189], [155, 198]], caixa);
+      for (let x = 160; x < 182; x += 4) P(x, 134 + Math.round((x - 155) * 0.2), 2, 48 - Math.round((x - 155) * 0.6), E(m.sombra));   // as frestas de ventilação
+      if (tema === 'botanico') for (let y = 132; y < 194; y += 6) P(156, y, 28, 1, E(m.sombra));   // as tábuas
+      poli([[135, 130], [155, 124], [155, 200], [135, 194]], N); poli([[136, 131], [154, 125], [154, 199], [136, 193]], frente);
+      traco(136, 131, 154, 125, E(m.luz)); traco(136, 131, 136, 192, E(m.luz));
+      poli([[139, 135], [151, 131], [151, 192], [139, 189]], N);
+      mapear(140, 11, 136, 188, 132, 191);
+      for (const [x, y] of [[140, 136], [150, 132], [140, 187], [150, 190]]) P(x, y, 1, 1, N);   // cantos redondos
+      varredura(140, 11, 132, 191, noite);
+      g.globalAlpha = 0.16; poli([[141, 146], [146, 134], [148, 134], [142, 150]], '#ffffff'); g.globalAlpha = 1;   // o vidro curvo
+      P(144, 194, 6, 2, E(m.sombra)); P(152, 193, 1, 1, (n >> 3) % 8 ? m.led : E(m.sombra));
+      if (tema === 'couro') { P(166, 146, 9, 8, N); P(167, 147, 7, 6, '#4fae6a'); P(168, 149, 2, 1, N); P(171, 149, 2, 1, N); }   // adesivo de alien
+      if (tema === 'detetive') { P(141, 196, 10, 2, E('#e8c050')); P(170, 140, 10, 1, E('#c8a060')); }
+      if (tema === 'botanico') { P(160, 116, 7, 8, N); P(161, 117, 5, 7, '#c8683a'); P(163, 110, 1, 7, '#2f8f4a'); P(160, 111, 3, 2, '#4fae6a'); P(164, 109, 3, 2, '#6fd08a'); }   // mudinha em cima
+      brilho(140, 162, 34);
+    } else if (tema === 'otaku' || tema === 'astronauta') {
+      // tela fina num braço articulado: moldura estreita, quase toda tela, e o pé redondo
+      sombraNaMesa(146, 38);
+      P(161, 150, 4, 50, N); P(162, 150, 2, 50, E(m.sombra));                                   // a haste
+      poli([[150, 203], [178, 203], [182, 207], [146, 207]], N); poli([[151, 204], [177, 204], [180, 206], [148, 206]], E(m.lateral));
+      poli([[154, 122], [160, 124], [160, 198], [154, 200]], N); poli([[155, 124], [159, 125], [159, 197], [155, 198]], E(m.lateral));   // a espessura
+      poli([[137, 128], [155, 122], [155, 200], [137, 194]], N); poli([[138, 129], [154, 123], [154, 199], [138, 193]], E(m.moldura));
+      mapear(139, 15, 131, 191, 125, 197);
+      varredura(139, 15, 125, 197, noite);
+      g.globalAlpha = 0.12; poli([[140, 150], [148, 128], [150, 127], [141, 154]], '#ffffff'); g.globalAlpha = 1;
+      if (tema === 'otaku') { for (let y = 124; y < 199; y += 2) P(160, y + Math.round((y - 124) * 0.01), 1, 2, arcoIris(y / 2, n)); for (const [x, y, c] of [[165, 132, '#ffd84a'], [167, 170, '#7af0a0']]) { P(x, y, 7, 7, c); P(x + 1, y + 2, 4, 1, 'rgba(0,0,0,.3)'); } }
+      else { disco(170, 140, 5, N); disco(170, 140, 4, '#e07a2a'); P(168, 139, 5, 2, '#eef0f4'); P(139, 194, 12, 2, E('#e07a2a')); }
+      P(151, 197, 2, 1, (n >> 3) % 8 ? m.led : E(m.sombra));
+      brilho(142, 162, 34);
+    } else if (tema === 'escafandro') {
+      // caixa de latão com a tela redonda de escotilha, rebites e manômetro do lado
+      const lat = E(m.lateral), fr = E(m.moldura);
+      sombraNaMesa(138, 46);
+      P(140, 200, 34, 6, N); P(141, 201, 32, 4, lat);
+      poli([[154, 126], [184, 130], [184, 196], [154, 200]], N); poli([[155, 127], [184, 131], [184, 195], [155, 199]], lat);
+      for (let y = 134; y < 194; y += 8) for (let x = 160; x < 184; x += 6) P(x, y, 1, 1, E('#ffe890'));
+      disco(172, 150, 6, N); disco(172, 150, 5, '#f0ead8'); traco(172, 150, 174 + Math.round(Math.sin(n / 9) * 2), 146, '#c02f84');   // manômetro
+      poli([[134, 130], [155, 124], [155, 200], [134, 196]], N); poli([[135, 131], [154, 125], [154, 199], [135, 195]], fr);
+      mapear(138, 14, 134, 192, 130, 196);
+      const cx = 145, cy = 163;
+      for (let x = 136; x < 154; x++) for (let y = 126; y < 199; y++) {            // a escotilha: só o miolo oval mostra a tela
+        const d = ((x - cx) / 7.5) ** 2 + ((y - cy) / 30) ** 2;
+        if (d > 1 && d <= 1.35) P(x, y, 1, 1, d < 1.18 ? E('#8a6418') : E(m.luz)); else if (d > 1.35 && x > 137 && x < 153 && y > 128 && y < 197) P(x, y, 1, 1, fr);
+      }
+      for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; P(Math.round(cx + Math.cos(t) * 9.5), Math.round(cy + Math.sin(t) * 34), 2, 2, E('#8a6418')); }
+      g.globalAlpha = 0.18; poli([[140, 150], [144, 138], [145, 138], [141, 154]], '#ffffff'); g.globalAlpha = 1;
+      brilho(144, 162, 30);
+    } else if (tema === 'mago') {
+      // o espelho oval num pedestal de madeira, moldura dourada com pedras
+      sombraNaMesa(140, 40);
+      P(146, 194, 4, 10, N); P(158, 194, 4, 10, N); P(147, 194, 2, 10, E('#4a2a18')); P(159, 194, 2, 10, E('#4a2a18'));
+      poli([[140, 203], [168, 203], [170, 207], [138, 207]], N); poli([[141, 204], [167, 204], [168, 206], [140, 206]], E('#5a3420'));
+      const cx = 152, cy = 160;
+      for (let x = 136; x < 170; x++) for (let y = 118; y < 204; y++) {
+        const d = ((x - cx) / 11) ** 2 + ((y - cy) / 40) ** 2;
+        if (d <= 1 && d > 0.66) P(x, y, 1, 1, d > 0.94 ? N : x < cx - 4 && y < cy ? E(m.luz) : d > 0.8 ? E(m.moldura) : E(m.sombra));
+      }
+      tg.globalCompositeOperation = 'destination-in';                                            // a imagem só dentro do oval
+      tg.beginPath(); tg.ellipse(TW / 2, TH / 2, TW / 2, TH / 2, 0, 0, Math.PI * 2); tg.fill(); tg.globalCompositeOperation = 'source-over';
+      mapear(144, 16, 127, 193, 125, 195);
+      for (const y of [124, 160, 196]) { disco(cx - 10 + (y === 160 ? -1 : 2), y, 2, N); disco(cx - 10 + (y === 160 ? -1 : 2), y, 1, '#c02f84'); }
+      poli([[147, 121], [152, 113], [157, 121]], N); poli([[148, 121], [152, 115], [156, 121]], E(m.moldura)); P(151, 117, 2, 2, '#4fe0d8');
+      g.globalAlpha = 0.14; poli([[146, 140], [150, 130], [151, 130], [147, 146]], '#ffffff'); g.globalAlpha = 1;
+      brilho(150, 160, 34);
+    } else if (tema === 'armadura') {
+      // holograma: um projetor na mesa e a tela de luz flutuando, translúcida, sem moldura
+      sombraNaMesa(144, 34);
+      P(144, 198, 32, 8, N); P(145, 199, 30, 6, E('#2a2e40')); P(145, 199, 30, 1, E('#4a4e64')); P(152, 201, 16, 2, '#4fe0d8');
+      const p = 0.7 + Math.sin(n / 5) * 0.08;
+      g.globalAlpha = 0.12; poli([[152, 199], [168, 199], [158, 128], [138, 132]], '#4fe0d8'); g.globalAlpha = 1;   // o feixe
+      g.globalAlpha = p; mapear(138, 16, 132, 186, 126, 190); g.globalAlpha = 1;
+      varredura(138, 16, 126, 190, true);
+      g.globalAlpha = 0.9; traco(138, 132, 153, 126, '#8af0ff'); traco(138, 186, 153, 190, '#8af0ff'); traco(138, 132, 138, 186, '#8af0ff'); traco(153, 126, 153, 190, '#8af0ff'); g.globalAlpha = 1;
+      if (n % 40 < 2) { g.globalAlpha = 0.5; P(138, 140 + (n % 7) * 6, 16, 2, '#c8fff8'); g.globalAlpha = 1; }   // falha de sinal
+      g.globalCompositeOperation = 'lighter'; halo(146, 158, 30, `rgba(${m.brilho},${noite ? 0.2 : 0.1})`); g.globalCompositeOperation = 'source-over';
     }
-    poli([[135, 127], [159, 130], [159, 131], [135, 128]], 'rgba(0,0,0,.35)');             // a sombra da moldura no alto da tela
-    g.globalAlpha = noite ? 0.12 : 0.08; for (let y = 128; y < 193; y += 2) P(135, y, 24, 1, '#000'); g.globalAlpha = 1;   // linhas de varredura
-    g.globalAlpha = 0.14; poli([[136, 146], [146, 131], [150, 131], [138, 150]], '#ffffff'); poli([[136, 156], [152, 132], [153, 132], [136, 158]], '#ffffff'); g.globalAlpha = 1;   // reflexo no vidro
-    m.extra(E, n);
-    if (noite) { g.globalCompositeOperation = 'lighter'; halo(147, 162, 40, `rgba(${m.brilho},.16)`); halo(140, 206, 22, `rgba(${m.brilho},.12)`); g.globalCompositeOperation = 'source-over'; }
   }
 
   // A prateleira do alto, onde a fala aparece: coisas de cada visual (some atrás da caixa de fala)
