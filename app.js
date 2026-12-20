@@ -332,12 +332,14 @@
   }
   let lofiOlhar = 'tela';
   const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
+  // virado para você com braços de frente (para cima, joinha, copo d'água, guitarra): os de perfil somem
+  const bracosDeFrente = () => lofiOlhar === 'virado' && !!(pose.bracos || (gesto && gesto.tipo === 'joinha') || acao() === 'agua' || (objeto && objeto.tipo === 'guitarra'));
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
   const comLofi = () => !jogo && !(comDebug && qs.get('lofi') === '0') && (!pose.estilo || ['detetive', 'armadura'].includes(pose.estilo)) && !/[kpvm]/.test(pose.roupa);   // já têm quarto: o Fox base, o astronauta, o escafandro, o botânico, o detetive e a armadura
   const temaDoLofi = () => pose.estilo ? pose.estilo : pose.roupa.includes('a') ? 'astronauta' : pose.roupa.includes('e') ? 'escafandro' : pose.roupa.includes('b') ? 'botanico' : 'couro';
-  const FORA_DO_LOFI = ['lados', 'costas', 'espiar', 'perto', 'fora', 'planta', 'flutuar', 'parafuso'];
+  const FORA_DO_LOFI = ['planta'];
   // Olhos, boca e braços durante as ações do dia a dia
   function poseDoObjeto(o) {
     if (o.tipo === 'jornal') { pose.dx = [-3, -1, 1, 3][Math.floor(n / 9) % 4]; pose.dy = 2; }
@@ -348,7 +350,6 @@
     else if (o.tipo === 'comida') { pose.dy = 2; if (n < o.mastiga) pose.boca = Math.floor(n / 3) % 2; }
     else if (o.tipo === 'fone') { if (n % 24 < 12) pose.abertura = 0.5; if (Math.floor(n / 48) % 3 === 0) pose.boca = [1, 2, 1, 0][Math.floor(n / 4) % 4]; }
     else if (o.tipo === 'videogame') { pose.dx = Math.floor(n / 6) % 2 ? 1 : -1; pose.dy = 0; }
-    else if (o.tipo === 'parafuso') { pose.dx = 3; pose.dy = 3; }
     else if (o.tipo === 'livro') { pose.dx = [-2, 0, 2][Math.floor(n / 10) % 3]; pose.dy = 3; }
   }
 
@@ -1504,8 +1505,8 @@
 
   // ---------- Topo (nome, humor, o que ele está fazendo) e console ----------
   const FAZENDO = { jornal: 'LENDO', livro: 'LENDO', celular: 'NO CELULAR', cafe: 'CAFEZINHO', comida: 'COMENDO', lanche: 'LANCHE',
-    fone: 'NO FONE', videogame: 'JOGANDO', flutuar: 'FLUTUANDO', parafuso: 'CONSERTO',
-    conserto: 'CONSERTO', planta: 'NA PLANTA', guitarra: 'GUITARRA', visitante: 'COM VISITA', fantasma: 'FANTASMA', fora: 'PASSEANDO', comercial: 'INTERVALO' };
+    fone: 'NO FONE', videogame: 'JOGANDO',
+    planta: 'NA PLANTA', guitarra: 'GUITARRA', visitante: 'COM VISITA', fantasma: 'FANTASMA' };
   const minutosDoFoco = () => Math.max(1, Math.ceil((foco.fim - Date.now()) / 60000));
   function situacao() {                            // [placa, cor do ponto, segunda linha]
     const b = blocoAtual();
@@ -1578,8 +1579,8 @@
 
   // ---------- Passeios: cada um é uma sequência, um passo por quadro ----------
   const vista = { x: 0, y: 0, zoom: 1, larg: 1 };
-  let anuncio = null, visita = null, pretoBranco = false, fantasma = false;
-  let objeto = null, mini = null, passeio = null, passeioEm = seg(comDebug ? 5 : 20), ultimoPasseio = '';
+  let visita = null, pretoBranco = false, fantasma = false;
+  let objeto = null, passeio = null, passeioEm = seg(comDebug ? 5 : 20), ultimoPasseio = '';
   function* espera(s) { for (let i = seg(s); i > 0; i--) yield; }
   function* ir(x, y, v = 3) {
     while (vista.x !== x || vista.y !== y) {
@@ -1588,17 +1589,8 @@
       yield;
     }
   }
-  function* virar(deCostas) {
-    vista.larg = 0.6; yield; vista.larg = 0.25; yield;
-    pose.costas = deCostas; yield;
-    vista.larg = 0.6; yield; vista.larg = 1;
-  }
-  const RAROS = ['fantasma', 'pretobranco', 'comercial', 'visitante'];
-  const ANUNCIOS = [
-    { nome: 'GEL RÍGIDO', linhas: ['Moicano em pé', 'até em furacão!'] },
-    { nome: 'ANTENA TURBO', linhas: ['Pega até os canais', 'de outra galáxia!'] },
-    { nome: 'ALFINETÃO', linhas: ['Fura tudo,', 'menos o seu estilo!'] },
-  ];
+
+  const RAROS = ['fantasma', 'pretobranco', 'visitante'];
   // Capa do jornal: manchete de verdade (das que o Reader publica) ou uma inventada
   const MANCHETES_FOX = ['Fox é eleito o mais punk do console', 'Moicano bate recorde de altura', 'Antena do Fox pega 900 rádios', 'Alienígena adota planta e ela cresce'];
   function dobrar(texto, col, max) {
@@ -1631,10 +1623,9 @@
     yield* espera(2);
     objeto = null;
   }
-  // Flutuar e parafuso só com a roupa certa (o parafuso é do mecânico, guardado por enquanto).
+  // Café só de manhã e comida só no almoço.
   const QUANDO = {
     cafe: () => periodo() === 'manha', comida: () => periodo() === 'almoco',
-    flutuar: () => pose.roupa.includes('a'), parafuso: () => pose.roupa.includes('k'),
     lanche: () => false,       // o lanche só vem pela agenda do trabalho
   };
   const PASSEIOS = {
@@ -1651,21 +1642,6 @@
       falaEm = n + seg(45);
       yield* espera(2);
       objeto = null;
-    },
-    *flutuar() {
-      falar('Gravidade zero! Uhuu!'); falaEm = n + seg(45);
-      for (let i = 0; i < seg(9); i++) { vista.y = Math.round(Math.sin(i / 10) * 10) - 6; vista.x = Math.round(Math.sin(i / 23) * 8); yield; }
-      yield* ir(0, 0, 2);
-    },
-    *parafuso() {
-      objeto = { tipo: 'parafuso', gira: 0, brilho: 0 };
-      yield* ir(-26, 0, 2);
-      for (let i = seg(4); i > 0; i--) { objeto.gira++; yield; }
-      objeto.brilho = n + seg(1);
-      yield* espera(1.5);
-      falar('Parafuso apertado. Console novo!'); falaEm = n + seg(45);
-      objeto = null;
-      yield* ir(0, 0, 2);
     },
     *jornal() {
       objeto = { tipo: 'jornal', linhas: capaDoJornal(), vira: -1 };
@@ -1727,12 +1703,6 @@
       yield* espera(14);
       glitch = { tipo: 'corte', ini: n, ate: n + 6 };
     },
-    *comercial() {
-      chiadoAte = n + 5; yield* espera(0.5);
-      anuncio = { ...ANUNCIOS[Math.random() * ANUNCIOS.length | 0], ini: n };
-      yield* espera(10);
-      anuncio = null; chiadoAte = n + 5;
-    },
     *visitante() {
       if (!voador && !dormindo()) voador = { nome: 'disco', dir: 1, l: 17, x: -30, y: 18, ini: n, pausa: 0 };
       yield* espera(10);
@@ -1765,60 +1735,9 @@
       for (let i = seg(entre(8, 13)); i > 0; i--) { vista.y = Math.floor(n / 3) % 2 * 2; yield; }
       vista.y = 0; objeto = null;
     },
-    *conserto() {
-      glitch = { tipo: 'corte', ini: n, ate: n + seg(1) }; yield* espera(1.5);
-      objeto = { tipo: 'chave' };
-      yield* ir(6, 0, 2);
-      for (let k = 0; k < 4; k++) {
-        yield* espera(entre(0.8, 1.6));
-        objeto.bate = n + 4;
-        glitch = { tipo: k % 2 ? 'cor' : 'corte', ini: n, ate: n + 5 };
-        yield* espera(0.6);
-      }
-      yield* espera(1);
-      objeto = null;
-      if (!dormindo()) { falar('Consertei o console. Ou quase.'); falaEm = n + seg(45); }
-      yield* ir(0, 0, 2);
-    },
-    *lados() {
-      const lado = Math.random() < 0.5 ? -1 : 1;
-      yield* ir(lado * 14, 0, 1); yield* espera(entre(1, 3));
-      yield* ir(-lado * 14, 0, 1); yield* espera(entre(1, 3));
-      yield* ir(0, 0, 2);
-    },
-    *costas() {
-      yield* virar(1); yield* espera(entre(3, 6));
-      if (Math.random() < 0.5) { yield* ir(Math.random() < 0.5 ? -14 : 14, 0, 1); yield* espera(1.5); yield* ir(0, 0, 2); }
-      yield* virar(0);
-    },
-    *espiar() {
-      yield* ir(0, 130, 6); yield* espera(1.5);
-      yield* ir(0, 66, 3); yield* espera(entre(2, 4));
-      yield* ir(0, 0, 8);
-    },
-    *perto() {
-      vista.zoom = 2; yield* espera(entre(3, 5)); vista.zoom = 1;
-    },
-    *fora() {
-      const lado = Math.random() < 0.5 ? -1 : 1;
-      yield* ir(lado * 130, 0, 4); yield* espera(1);
-      const de = lado > 0 ? 148 : 16, ate = 164 - de;
-      mini = { x: de, y: 132, anda: false };
-      while (mini.y > 110) { mini.y -= 2; yield; }   // sobe por trás do console
-      const meio = 40 + Math.random() * 80 | 0;
-      for (const alvo of [meio, ate]) {
-        mini.anda = true;
-        while (mini.x !== alvo) { mini.x += Math.sign(alvo - mini.x); yield; }
-        mini.anda = false; yield* espera(entre(1, 2.5));
-      }
-      while (mini.y < 132) { mini.y += 2; yield; }
-      mini = null;
-      vista.x = -lado * 130;                         // volta pelo outro lado
-      yield* ir(0, 0, 4);
-    },
   };
   function cancelarPasseio() {
-    passeio = null; mini = null; objeto = null; anuncio = null; visita = null; pretoBranco = false; fantasma = false; pose.costas = 0;
+    passeio = null; objeto = null; visita = null; pretoBranco = false; fantasma = false; pose.costas = 0;
     Object.assign(vista, { x: 0, y: 0, zoom: 1, larg: 1 });
     passeioEm = n + seg((humor() === 'animado' ? entre(10, 20) : entre(20, 45)) * (emTrabalho() ? 1.5 : 1));
   }
@@ -2107,12 +2026,6 @@
         const f = ((n - objeto.ini) / 30 + k / 3) % 1, nx = 36 + k * 5 + Math.sin(f * 9) * 3, ny = 90 - f * 80, cor = ['#ff7fca', '#f0d040', '#5ad0ff'][k];
         P(nx, ny, 4, 3, cor); P(nx + 3, ny - 7, 1, 8, cor); P(nx + 3, ny - 7, 4, 2, cor);
       }
-    } else if (objeto.tipo === 'chave') {
-      const bate = n < (objeto.bate || 0) ? -7 : 0;
-      const x = x0 + 78 + bate * -1, y = y0 + 84;
-      P(x, y, 4, 24, '#6f7684'); P(x - 3, y - 6, 4, 8, '#b9c0cc'); P(x + 3, y - 6, 4, 8, '#b9c0cc'); P(x - 2, y, 8, 3, '#b9c0cc');
-      P(x - 4, y + 16, 11, 9, paleta.pele);
-      if (bate) for (const [i, j] of [[8, -8], [11, -2], [7, 4], [13, -11]]) P(x + i, y + j, 2, 2, '#f0d040');
     } else desenharDiaADia(objeto, P, x0, y0);
   }
   function desenharDiaADia(o, P, x0, y0) {
@@ -2197,35 +2110,14 @@
       [['#c03a3a', 26, 4], ['#f0d040', 30, 2], ['#5ad0ff', 30, 6], ['#4fae6a', 34, 4]].forEach(([cor, i, j], k) =>
         P(gx + i - 1, gy + j - 1, 3, 3, k === o.aperta && n % 4 < 2 ? '#f4f0e0' : cor));
       P(gx - 4, gy + 8, 8, 8, mao); P(gx + 32, gy + 8, 8, 8, mao);
-    } else if (o.tipo === 'parafuso') {
-      const sx = 114, sy = 112, k = Math.floor(o.gira / 3) % 4;
-      bola(sx, sy, 3, 3, '#56606e'); bola(sx, sy, 2, 2, '#9aa2ae');
-      const [[a, b], [c2, d]] = [[[-2, 0], [2, 0]], [[-1, -1], [1, 1]], [[0, -2], [0, 2]], [[-1, 1], [1, -1]]][k];
-      for (let s = 0; s <= 4; s++) P(sx + a + (c2 - a) * s / 4, sy + b + (d - b) * s / 4, 1, 1, '#23212e');   // fenda girando
-      if (!o.brilho) { P(sx - 16, sy - 1, 13, 2, '#b9c0cc'); P(sx - 28, sy - 3, 12, 6, '#e0b020'); P(sx - 32, sy - 4, 6, 8, mao); }
-      if (n < o.brilho) for (const [i, j] of [[0, -6], [0, 5], [-6, 0], [5, 0], [4, -4]]) P(sx + i, sy + j, 2, 2, '#f0d040');
+
     }
   }
   function bola(cx, cy, rx, ry, cor) {
     tc.fillStyle = cor;
     for (let y = -ry; y <= ry; y++) { const l = Math.round(rx * Math.sqrt(1 - (y / ry) ** 2)); tc.fillRect(cx - l, cy + y, l * 2 + 1, 1); }
   }
-  function desenharAnuncio() {
-    const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(x, y, l, a); };
-    const t = n - anuncio.ini, meio = (s, y, cor, e) => Sprites.texto(tc, s, Math.round((TV.l - s.length * 6 * e) / 2), y, cor, e);
-    P(0, 0, TV.l, TV.a, '#14081e');
-    for (let k = 0; k < 8; k++) P(0, 96 + k * k * 1.2 | 0, TV.l, 1, '#5a1a6a');            // chão em perspectiva
-    for (let k = -6; k <= 6; k++) for (let j = 0; j < 52; j += 2) P(Math.round(78 + k * (6 + j * 0.5)), 96 + j, 1, 2, '#5a1a6a');
-    bola(78, 62, 34, 32, '#8a3a1c'); bola(78, 62, 28, 26, '#b8641c');
-    meio('INTERVALO', 0, '#5ad0ff', 1);
-    const y = 48 + Math.round(Math.sin(t / 8) * 3);
-    if (anuncio.nome === 'GEL RÍGIDO') { P(64, y, 28, 32, '#2f7de0'); P(66, y - 6, 24, 6, '#d8d4c8'); P(68, y + 8, 20, 14, '#e8e4c8'); for (const [i, h] of [[70, 6], [75, 10], [80, 10], [85, 6]]) P(i, y + 20 - h, 3, h, '#e0369a'); }
-    else if (anuncio.nome === 'ANTENA TURBO') { for (let k = 0; k < 24; k++) { P(77 - k, y + 24 - k, 3, 2, '#b9c0cc'); P(77 + k, y + 24 - k, 3, 2, '#b9c0cc'); } bola(55, y, 4, 4, '#f0d040'); bola(101, y, 4, 4, '#f0d040'); P(64, y + 24, 28, 10, '#6f7684'); }
-    else { P(52, y + 4, 52, 3, '#b9c0cc'); P(56, y + 18, 44, 3, '#b9c0cc'); P(100, y + 4, 4, 17, '#b9c0cc'); bola(52, y + 12, 8, 10, '#6f7684'); bola(52, y + 12, 4, 6, '#b8641c'); }
-    if (t > 12) meio(anuncio.nome, 14, '#f0d040', 2);
-    if (t > 36) anuncio.linhas.forEach((l, i) => meio(l, 108 + i * 12, '#ff7fca', 1));
-    if (t > 70) meio('NÃO VENDIDO EM LOJAS', 134, '#b9c0cc', 1);
-  }
+
   function desenharVisita() {
     const P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
     const cx = 98, h = visita.feixe;
@@ -2374,7 +2266,7 @@
       tc.fillStyle = ['#ff7fca', '#f0d040', '#5ad0ff', '#6fd08a'][k % 4];
       tc.fillRect((k * 37 + Math.sin(n / 9 + k) * 4) % TV.l, (k * 53 + n * (1.5 + k % 3)) % TV.a, 2, 2);
     }
-    if (acao() === 'noticia') {                       // microfone
+    if (acao() === 'noticia' && !comLofi()) {        // microfone (na cena lofi ele não segura nada)
       const x = FOX.x + 60, y = FOX.y + 82;
       tc.fillStyle = '#07040c'; tc.fillRect(x - 1, y - 1, 11, 12);
       tc.fillStyle = '#6f7684'; tc.fillRect(x, y, 9, 9);
@@ -2401,10 +2293,10 @@
     sc.globalCompositeOperation = 'source-in'; sc.fillStyle = '#05040a'; sc.fillRect(0, 0, TV.l, TV.a);
   }
   function desenharJanelinha() {
-    popA = menu ? alturaDoMenu() : anuncio || alerta && n - alerta.ini < alerta.vinheta ? TV.a : 0;
+    popA = menu ? alturaDoMenu() : alerta && n - alerta.ini < alerta.vinheta ? TV.a : 0;
     if (!popA) return;
     tc = pc;
-    if (menu) desenharMenu(); else if (anuncio) desenharAnuncio(); else desenharVinheta();
+    if (menu) desenharMenu(); else desenharVinheta();
     tc = cena;
   }
   function mostrarCena(c) {
@@ -2415,7 +2307,9 @@
     ctx.beginPath(); ctx.rect(-4, -4, LARG + 8, (lofi ? VISOR.y : CENA.fim) + 4); ctx.clip();
     const maos = lofi && maosDoLofi();
     if (lofi) {                                      // a cidade sem ampliar, na janela do quarto
-      const x = Math.round(Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) * (JAN.l - Lofi.JANELA.l));
+      // a cabeça cobre a metade esquerda da janela: o marco do bairro fica na metade da direita, balançando pouco
+      const marco = { se: 82, farialima: 74, centro: 84, estaiada: 88, paulista: 70, liberdade: 82 }[bairro] || 80;
+      const x = Math.round(Math.max(0, Math.min(JAN.l - Lofi.JANELA.l, marco - 79 + (Math.max(0, Math.min(1, vistaX / (JAN.l - LARG / 2))) - 0.5) * 16)));
       Lofi.fundo(ctx, { noite: c.noite, n, cidade: janela, cidadeX: x, ceu: CEUS[c.noite ? 'noite' : CEUS[c.tipo] ? c.tipo : 'nublado'][0],
         tema: temaDoLofi(), chuva: ['garoa', 'chuva', 'tempestade'].includes(c.tipo), caneca: !(objeto && objeto.tipo === 'cafe'), digita: maos.digita, videogame: !!objeto && objeto.tipo === 'videogame' });
     } else if (comNeon() && !jogo) ctx.drawImage(neon, CENA.x, CENA.y, TV.l * 2, TV.a * 2);
@@ -2466,7 +2360,7 @@
     const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
     if (fantasma) ctx.globalAlpha = 0.6;
     Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + ({ detetive: 'd', armadura: 'r' }[pose.estilo] || ''), olhar: lofiOlhar, abertura: pose.abertura,
-      boca: pose.boca, antena: pose.antena, k: maos.k, noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
+      boca: pose.boca, antena: pose.antena, k: maos.k, semBracos: bracosDeFrente(), noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
     ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
@@ -2648,13 +2542,6 @@
       ctx.drawImage(pop, 0, 0, TV.l, popA, JANELINHA.x, JANELINHA.y, TV.l, popA);
     }
     mostrarFala(); mostrarReacoes();
-    if (mini) {                                      // passeia em cima do console
-      ctx.save();
-      const topo = topoDoConsole();
-      ctx.beginPath(); ctx.rect(0, topo - 26, LARG, 26); ctx.clip();
-      Sprites.mini(ctx, mini.x, mini.y + topo - 132, mini.anda ? Math.floor(n / 3) % 2 : 0, paleta, pose.roupa);
-      ctx.restore();
-    }
     mostrarConsole();
     // Madrugada: tela bem escura, um pouco menos se algo acontece. Cochilo e "vou sair": meia-luz.
     const escuro = madrugada() ? (dormindo() ? 0.72 : 0.35) : dormindo() && !alerta ? 0.35 : 0;

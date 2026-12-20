@@ -37,7 +37,7 @@ const Lofi = (() => {
   const CALCA = '#2a2f4a', CALCA_LUZ = '#3c4466';
 
   // ---------- O Fox de perfil (olhando para a direita) ----------
-  function corpo(roupa, segura) {
+  function corpo(roupa, segura, semBracos) {   // semBracos: virado para você com os braços de frente (os de perfil somem)
     const m = nova(150, 186);
     // pernas: a coxa vai para baixo da mesa
     const traje = /[aer]/.test(roupa), linho = roupa.includes('b'), noir = roupa.includes('d'), armor = roupa.includes('r');
@@ -74,7 +74,7 @@ const Lofi = (() => {
     }
     if (!traje && !linho && !noir) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
     // antebraço de trás: passa por trás do peito (só pinta onde não há corpo) e chega à mão de trás
-    {
+    if (!semBracos) {
       const b = m.map(l => l.map(() => null)), antes = m.map(l => l.slice());
       poligono(b, [[60, 126], [96, 128], [107, 130], [107, 139], [60, 138]], 'jaqueta');
       linha(b, 60, 137, 107, 138, 'jaquetaSombra', 1); linha(b, 60, 138, 107, 139, 'jaquetaSombra', 1);
@@ -84,8 +84,7 @@ const Lofi = (() => {
       }
     }
     // braço da frente: ombro, cotovelo, antebraço até o teclado
-    poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta');
-    linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2);
+    if (!semBracos) { poligono(m, [[38, 108], [55, 105], [76, 144], [63, 152]], 'jaqueta'); linha(m, 51, 108, 73, 145, 'jaquetaLuz', 2); }
     if (linho) linha(m, 64, 142, 70, 152, 'jaquetaSombra', 2);                       // a manga dobrada no cotovelo
     else if (noir) linha(m, 66, 140, 73, 150, 'jaquetaSombra', 2);                   // presilha da manga
     else if (!traje) for (const [x, y] of [[46, 112], [51, 120], [56, 128]]) tachinha(m, x, y);
@@ -114,7 +113,7 @@ const Lofi = (() => {
       for (const [y, cor] of [[122, 'luz1'], [125, 'luz0'], [128, 'luz2']]) { ponto(m, 74, y, cor); ponto(m, 75, y, cor); }
       poligono(m, [[30, 112], [38, 110], [38, 116], [30, 118]], '#2a4a8a'); ponto(m, 33, 113, '#eef0f4'); ponto(m, 35, 112, '#eef0f4');
     }
-    if (!segura) {
+    if (!segura && !semBracos) {
       poligono(m, [[62, 145], [75, 141], [104, 139], [106, 149], [72, 155]], 'jaqueta');
       linha(m, 72, 142, 102, 140, 'jaquetaLuz', 2);
       linha(m, 100, 140, 103, 149, 'jaquetaSombra', 2);
@@ -395,7 +394,7 @@ const Lofi = (() => {
   const corpoCom = (paleta, chave, roupa, k, s, p) => {
     const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p, s.qual, Math.round((s.leva || 0) * 5), s.resto, s.capa, s.aperta].join() : '';
     return camada('c' + chave + k + st, () => {
-      const m = corpo(roupa, s); maos(m, s ? -2 : k); if (s) segurar(m, s, p);
+      const m = corpo(roupa, s, k === -3); if (k !== -3) maos(m, s ? -2 : k); if (s) segurar(m, s, p);
       const troca = roupa.includes('a') ? LUVA : roupa.includes('e') ? ESMALTE : roupa.includes('b') ? BARRO : roupa.includes('d') ? XICARA : roupa.includes('r') ? LATA : null;
       if (troca) for (const l of m) for (let x = 66; x < l.length; x++) if (troca[l[x]]) l[x] = troca[l[x]];
       return contornar(m);
@@ -658,7 +657,7 @@ const Lofi = (() => {
     lg.globalCompositeOperation = 'source-over';
     const s = naMao(op.segura), n = op.n || 0;
     op.fone = !!op.segura && op.segura.tipo === 'fone';
-    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.k, s, s && n % 8 < 4), 0, 0);
+    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.semBracos ? -3 : op.k, s, s && n % 8 < 4), 0, 0);
     if (op.olhar !== 'virado') lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, op.respiro);
     lg.globalCompositeOperation = 'source-atop';
     if (op.olhar !== 'virado') {
