@@ -603,6 +603,198 @@ const Lofi = (() => {
   const borda = (pts, w, cor) => pts.forEach((p, i) => { const q = pts[(i || pts.length) - 1]; traco(q[0], q[1], p[0], p[1], cor, w); });
 
   const disco = (cx, cy, r, cor) => { for (let y = -r; y <= r; y++) { const l = Math.floor(Math.sqrt(r * r - y * y)); P(cx - l, cy + y, l * 2 + 1, 1, cor); } };
+  // ---------- A cadeira, de perfil: o encosto inclinado atrás das costas, com espessura e acabamento de cada quarto ----------
+  // O lado que se vê é a lateral do encosto; a faixa clara da frente é o estofado que encosta nas costas do Fox.
+  const escurecer = (hex, k) => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return '#' + v.map((c, i) => Math.round(c * (1 - k) + [16, 8, 24][i] * k).toString(16).padStart(2, '0')).join(''); };
+  const TOPOS = {
+    redondo: [[-2, 158], [0, 148], [6, 142], [18, 139], [27, 142], [31, 150]],
+    gotico: [[-2, 158], [1, 146], [8, 136], [14, 126], [20, 136], [27, 145], [31, 152]],
+    leque: [[-3, 162], [-6, 148], [-3, 134], [6, 125], [19, 122], [30, 128], [35, 140], [32, 156]],
+    reto: [[-2, 158], [-2, 143], [29, 139], [31, 150]],
+  };
+  const CADEIRAS = {   // cor, luz, sombra, estofado da frente, topo, costura
+    couro: { cor: '#5a4888', luz: '#8a74b0', sombra: '#3a2c5c', frente: '#7a64a8', topo: 'redondo', costura: '#b8c0d0' },
+    astronauta: { cor: '#d0d4de', luz: '#f4f6fa', sombra: '#8a92a0', frente: '#e8eaf0', topo: 'redondo', costura: '#e07a2a' },
+    escafandro: { cor: '#7a4228', luz: '#a8643c', sombra: '#4a2416', frente: '#8a4c2e', topo: 'redondo', costura: '#e8c050' },
+    botanico: { cor: '#c8a060', luz: '#e8c888', sombra: '#8a6a38', frente: '#d8b070', topo: 'leque', costura: '#9a7840' },
+    mago: { cor: '#5a3420', luz: '#8a5a32', sombra: '#341c10', frente: '#5a2f8a', topo: 'gotico', costura: '#e8c050' },
+    otaku: { cor: '#22222c', luz: '#44444f', sombra: '#121218', frente: '#2a2a36', topo: 'reto', costura: '#3ab0c8' },
+    detetive: { cor: '#6a2a20', luz: '#9a4a36', sombra: '#3a1410', frente: '#7a3226', topo: 'redondo', costura: '#4a1a14' },
+    armadura: { cor: '#482a86', luz: '#7a50c4', sombra: '#2a1650', frente: '#5a3a9a', topo: 'reto', costura: '#4fe0d8' },
+  };
+  function cadeira(tipo, noite, n) {
+    const c = CADEIRAS[tipo], k = noite ? 0.38 : 0, E = h => k ? escurecer(h, k) : h;
+    const pts = [...TOPOS[c.topo], [30, 166], [30, 182], [33, 200], [35, 212], [34, 224], [8, 224], [2, 206], [-1, 186], [-2, 168]];
+    // o assento, que some debaixo do Fox, e a coluna
+    g.globalAlpha = 0.25; P(-4, 232, 60, 3, '#000'); g.globalAlpha = 1;
+    poli([[-4, 220], [52, 220], [54, 233], [-4, 233]], N);
+    poli([[-4, 221], [51, 221], [53, 232], [-4, 232]], E(c.cor)); P(-4, 221, 55, 2, E(c.luz)); P(-4, 230, 57, 2, E(c.sombra));
+    if (tipo === 'botanico') for (let x = -2; x < 50; x += 4) P(x, 224 + (x % 8 ? 0 : 3), 2, 1, E(c.sombra));
+    const ys = pts.map(p => p[1]), y0 = Math.min(...ys);
+    // sombra do encosto na parede
+    g.globalAlpha = 0.25; poli(pts.map(([x, y]) => [x - 5, y + 3]), '#000'); g.globalAlpha = 1;
+    for (let y = Math.floor(y0); y < 224; y++) {   // pinta pixel a pixel pela posição dentro da linha (0 atrás, 1 na frente)
+      const yc = y + 0.5, xs = [];
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, ay] = pts[i], [bx, by] = pts[j]; if ((ay > yc) !== (by > yc)) xs.push(ax + (yc - ay) * (bx - ax) / (by - ay)); }
+      xs.sort((a, b) => a - b);
+      if (xs.length < 2) continue;
+      const a = Math.round(xs[0]), b = Math.round(xs[xs.length - 1]);
+      for (let x = a; x < b; x++) {
+        const u = (x - a + 0.5) / (b - a), topo = y - y0;
+        let cor = u < 0.2 ? c.sombra : u > 0.8 ? c.frente : c.cor;
+        if (u > 0.74 && u <= 0.8) cor = c.luz;                                      // a quina entre a lateral e o estofado
+        if (topo < 2 && u < 0.8) cor = c.luz;                                       // luz no alto do encosto
+        if (Math.abs(u - 0.3) < 0.03 && y % 4 < 2 && topo > 4) cor = c.costura;   // pesponto
+        if (u > 0.2 && u < 0.74 && (y === 172 || y === 198) && !['botanico', 'mago'].includes(tipo)) cor = c.sombra;   // as almofadas do encosto
+        if (u > 0.2 && u < 0.74 && (y === 173 || y === 199) && !['botanico', 'mago'].includes(tipo)) cor = c.luz;
+        if (tipo === 'couro' && u > 0.24 && u < 0.7 && (x + y) % 3 === 0) cor = c.sombra;                  // tela de mesh
+        if (tipo === 'astronauta' && u > 0.48 && u < 0.6) cor = c.costura;                                 // faixa laranja
+        if (tipo === 'otaku' && (Math.abs(u - 0.58) < 0.05)) cor = '#3ab0c8';                               // faixa do gamer
+        if (tipo === 'armadura' && Math.abs(u - 0.5) < 0.06) cor = c.costura;
+        if (tipo === 'botanico' && u < 0.8) cor = ((x + (y >> 1)) % 4 < 2) !== (y % 4 < 2) ? c.cor : c.sombra === cor ? c.sombra : c.luz;   // trançado
+        if (tipo === 'detetive' && u > 0.22 && u < 0.72 && (y + (x % 12 < 6 ? 0 : 5)) % 10 === 0 && x % 6 === 2) cor = c.sombra;   // capitonê
+        P(x, y, 1, 1, E(cor));
+      }
+    }
+    borda(pts, 1, N);
+    // detalhes de cada uma
+    if (tipo === 'couro') { P(8, 208, 8, 6, N); P(9, 209, 6, 4, E('#b8c0d0')); P(10, 209, 2, 1, '#ffffff'); }                 // regulagem do encosto
+    if (tipo === 'escafandro' || tipo === 'mago') for (let y = 152; y < 220; y += 8) P(27 + Math.round(Math.max(0, y - 186) / 8), y, 2, 2, E('#e8c050'));   // tachas
+    if (tipo === 'mago') { disco(14, 124, 3, N); disco(14, 124, 2, E('#e8c050')); P(13, 123, 1, 1, '#fff8c0'); }          // a pinha no alto
+    if (tipo === 'otaku') {                                                                                                   // almofada de pescoço e o logo
+      P(24, 146, 9, 12, N); P(25, 147, 7, 10, E('#ff7fca')); P(26, 148, 2, 4, E('#ffb0e0'));
+      poli([[6, 182], [12, 176], [14, 184], [8, 188]], E('#3ab0c8')); P(9, 182, 2, 2, N);
+      disco(12, 134, 7, N); disco(12, 134, 6, '#f0e8d8'); poli([[6, 130], [7, 122], [11, 128]], '#f0e8d8'); poli([[18, 130], [17, 122], [13, 128]], '#f0e8d8');   // o gato de pelúcia
+      P(9, 133, 1, 1, N); P(15, 133, 1, 1, N); P(11, 136, 3, 1, '#ff7fca');
+    }
+    if (tipo === 'armadura') for (const y of [172, 204]) { P(-2, y, 32, 3, N); P(-2, y + 1, 31, 1, E('#2a2e40')); P(12, y, 4, 3, E('#d89a28')); }   // cintos de segurança
+    if (tipo === 'astronauta') { P(4, 142, 24, 8, N); P(5, 143, 22, 6, E('#f4f6fa')); P(6, 144, 6, 1, '#ffffff'); }        // apoio de cabeça
+    if (tipo === 'detetive') { poli([[29, 148], [38, 154], [38, 174], [32, 180]], N); poli([[30, 150], [37, 155], [37, 173], [32, 178]], E(c.luz)); }   // a orelha da poltrona
+  }
+
+  // ---------- O monitor, em 3/4: a tela virada para o Fox, mas larga o bastante para se ver o que passa nela ----------
+  // A imagem da tela é pintada numa telinha de 24x64 e depois esticada coluna a coluna no trapézio da perspectiva.
+  const TW = 24, TH = 64;
+  const [telinha, tg] = (() => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return [c, c.getContext('2d')]; })();
+  const MONITORES = {
+    couro: { moldura: '#d0c4ea', luz: '#f0e8ff', sombra: '#9a8ac0', lateral: '#b8a8d8', led: '#7af0a0', brilho: '90,200,255', fundo: '#141032',
+      tela: (q, n) => {
+        q(0, 0, TW, 4, '#3a2a6a'); for (const [x, c] of [[2, '#ff5a5a'], [5, '#f0d040'], [8, '#7af0a0']]) q(x, 1, 2, 2, c);
+        let ult = 0;
+        for (let y = 7; y < 60; y += 4) { const l = (y * 7 + (n >> 2)) % 12 + 4, x = 2 + ((y * 3) % 3) * 2; q(x, y, l, 1, ['#5ad0ff', '#ff7fca', '#7af0a0', '#c8c8f0'][(y >> 2) % 4]); ult = y + 4; }
+        if ((n >> 2) % 2) q(4, Math.min(ult, 60), 3, 2, '#f0f0ff');
+      },
+      extra: (E) => { P(167, 146, 10, 9, N); P(168, 147, 8, 7, '#4fae6a'); P(169, 149, 2, 2, N); P(173, 149, 2, 2, N); P(170, 152, 3, 1, N); } },
+    astronauta: { moldura: '#eef0f4', luz: '#ffffff', sombra: '#a8b0bc', lateral: '#d8dce4', led: '#e07a2a', brilho: '80,220,140', fundo: '#06140c',
+      tela: (q, n) => {
+        q(0, 0, TW, 4, '#0e3a22'); q(2, 1, 8, 2, '#4fd08a');
+        for (let x = 0; x < TW; x++) q(x, 16 + Math.round(Math.sin(x / 3 + n / 4) * 5), 1, 1, '#4fd08a');
+        q(0, 16, TW, 1, 'rgba(79,208,138,.25)');
+        for (let k = 0; k < 5; k++) { const h = 4 + ((k * 7 + (n >> 3)) % 12); q(2 + k * 4, 50 - h, 3, h, k === 2 ? '#f0d040' : '#2f9a5a'); }
+        q(0, 51, TW, 1, '#2f9a5a');
+        for (let y = 55; y < 62; y += 3) q(2, y, 6 + (y + (n >> 2)) % 10, 1, '#4fd08a');
+        if (n % 12 < 6) q(20, 1, 2, 2, '#ff5a5a');
+      },
+      extra: (E) => { disco(172, 144, 5, N); disco(172, 144, 4, '#e07a2a'); P(170, 143, 5, 2, '#eef0f4'); } },
+    escafandro: { moldura: '#e8c050', luz: '#fff0a0', sombra: '#8a6418', lateral: '#b8902c', led: '#4fd08a', brilho: '63,208,138', fundo: '#04140c',
+      tela: (q, n) => {
+        const cx = 12, cy = 22;
+        for (let a = 0; a < 64; a++) { const t = a / 64 * Math.PI * 2; q(Math.round(cx + Math.cos(t) * 10), Math.round(cy + Math.sin(t) * 10), 1, 1, '#1f6a4a'); if (a % 2) q(Math.round(cx + Math.cos(t) * 5), Math.round(cy + Math.sin(t) * 5), 1, 1, '#145a3a'); }
+        q(cx, cy - 10, 1, 21, '#145a3a'); q(cx - 10, cy, 21, 1, '#145a3a');
+        const t0 = n / 8;
+        for (let k = 0; k < 4; k++) for (let r = 1; r < 10; r++) { const t = t0 - k * 0.12; q(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), 1, 1, `rgba(79,240,160,${1 - k * 0.25})`); }
+        for (const [bx, by, f] of [[16, 17, 1.1], [7, 27, 3.4], [15, 28, 5.2]]) { const d = ((t0 - f) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); if (d < 2.5) q(bx, by, 2, 2, d < 0.6 ? '#d8ffe8' : '#3fd08a'); }
+        q(2, 38, 20, 1, '#1f6a4a');
+        for (let y = 42; y < 62; y += 4) q(2, y, 4 + (y * 5 + (n >> 3)) % 14, 2, '#3fd08a');
+      },
+      extra: (E) => { for (let y = 130; y < 192; y += 8) for (let x = 166; x < 184; x += 6) P(x, y, 1, 1, E('#ffe890')); for (const [x, y] of [[133, 124], [160, 128], [133, 196], [160, 193]]) P(x, y, 2, 2, E('#8a6418')); } },
+    botanico: { moldura: '#b08a50', luz: '#d8b070', sombra: '#6a4a2a', lateral: '#8a6a3a', led: '#6fd08a', brilho: '110,210,140', fundo: '#06140a',
+      tela: (q, n) => {
+        for (let y = 8; y < 56; y += 8) q(0, y, TW, 1, '#0e2a16');
+        for (let k = 0; k < 6; k++) { const h = 8 + k * 6 + Math.round(Math.sin(k + n / 20) * 2); q(1 + k * 4, 56 - h, 3, h, k === 5 ? '#ffd84a' : '#4fae6a'); q(1 + k * 4, 56 - h, 3, 1, '#a8f0b8'); }
+        q(0, 56, TW, 1, '#4fae6a');
+        q(3, 2, 4, 3, '#4fae6a'); q(6, 1, 2, 2, '#6fd08a'); q(4, 5, 1, 2, '#2f7a50');
+        for (let y = 59; y < 63; y += 2) q(9, y, 8 + (y + (n >> 3)) % 6, 1, '#6fd08a');
+      },
+      extra: (E) => { for (let y = 130; y < 192; y += 5) P(164, y, 20, 1, E('#7a5a2e')); P(138, 116, 6, 7, N); P(139, 117, 4, 6, '#c8683a'); P(140, 111, 1, 6, '#2f8f4a'); P(138, 112, 2, 2, '#4fae6a'); P(141, 110, 2, 2, '#6fd08a'); } },
+    mago: { moldura: '#c8a030', luz: '#f8e070', sombra: '#8a6418', lateral: '#4a2a18', led: '#c02f84', brilho: '160,110,255', fundo: '#120a28',
+      tela: (q, n) => {
+        for (let k = 0; k < 40; k++) { const a = n / 24 + k * 0.5, r = 1 + k * 0.6; q(Math.round(12 + Math.cos(a) * r * 0.9), Math.round(30 + Math.sin(a) * r * 1.6), 1, 1, k % 5 ? '#7a5ac8' : '#f0d040'); }
+        for (let k = 0; k < 8; k++) if ((n + k * 7) % 30 < 15) q((k * 7) % 22 + 1, (k * 13) % 60 + 2, 1, 1, '#ffffff');
+        q(11, 29, 2, 2, '#f8e8ff');
+      },
+      extra: (E) => { for (const y of [132, 160, 188]) { disco(132, y, 2, N); disco(132, y, 1, '#c02f84'); } poli([[140, 123], [147, 116], [154, 124]], N); poli([[142, 123], [147, 118], [152, 124]], E('#c8a030')); P(146, 119, 2, 2, '#4fe0d8'); } },
+    otaku: { moldura: '#2a2a36', luz: '#4a4a5a', sombra: '#14141c', lateral: '#1a1a22', led: '#ff7fca', brilho: '255,120,220', fundo: '#3a6ad0',
+      tela: (q, n) => {
+        q(0, 0, TW, 30, '#4a8ae0'); q(0, 30, TW, 20, '#6aa8f0');
+        const nu = (n >> 2) % 30; q(20 - nu, 8, 6, 2, '#f8f8ff'); q(21 - nu, 7, 4, 1, '#f8f8ff');
+        q(0, 52, TW, 2, '#4fae6a'); q(0, 54, TW, 10, '#8a5a2a'); for (let x = 1; x < TW; x += 4) q(x, 57, 2, 1, '#6a4a20');
+        q(13, 40, 8, 2, '#4fae6a'); q(13, 42, 8, 2, '#8a5a2a');
+        const pulo = Math.round(Math.abs(Math.sin(n / 5)) * 10);
+        q(5, 46 - pulo, 4, 6, '#ff5a5a'); q(5, 45 - pulo, 4, 2, '#f8d0a0'); q(7, 46 - pulo, 1, 1, N);
+        if ((n >> 2) % 2) q(16, 34, 2, 3, '#ffd84a'); else q(16, 34, 1, 3, '#ffd84a');
+        q(1, 1, 8, 2, '#ffffff'); q(18, 1, 2, 2, '#ff5a5a'); q(21, 1, 2, 2, '#ff5a5a');
+      },
+      extra: (E, n) => { for (let y = 124; y < 197; y += 2) P(131, y, 1, 2, arcoIris(y / 2, n)); for (const [x, y, c] of [[166, 134, '#ffd84a'], [174, 168, '#7af0a0']]) { P(x, y, 7, 7, c); P(x + 1, y + 2, 4, 1, 'rgba(0,0,0,.3)'); } disco(170, 154, 3, '#ff7fca'); P(169, 153, 2, 1, '#ffffff'); } },
+    detetive: { moldura: '#7a5030', luz: '#a8784a', sombra: '#4a2a18', lateral: '#5a3420', led: '#f2a040', brilho: '255,170,80', fundo: '#140a04',
+      tela: (q, n) => {
+        for (let y = 2; y < 40; y += 6) q(0, y, TW, 1, '#2a1608'); for (let x = 2; x < TW; x += 6) q(x, 0, 1, 40, '#2a1608');
+        const pts = [[4, 6], [16, 12], [6, 22], [18, 30], [10, 36]];
+        for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, d] = pts[i], m = Math.max(Math.abs(c - a), Math.abs(d - b)); for (let s = 0; s <= m; s++) q(Math.round(a + (c - a) * s / m), Math.round(b + (d - b) * s / m), 1, 1, '#8a5a1a'); }
+        pts.forEach(([x, y], i) => q(x - 1, y - 1, 3, 3, i === Math.floor(n / 24) % pts.length ? '#ff5ab8' : '#f2a040'));
+        q(0, 42, TW, 1, '#8a5a1a');
+        for (let y = 46; y < 62; y += 3) q(2, y, 6 + (y * 7) % 14, 1, '#c88a40');
+        if ((n >> 2) % 2) q(2 + (14 % 14), 61, 2, 2, '#f2a040');
+      },
+      extra: (E) => { for (let y = 128; y < 194; y += 6) P(164, y, 20, 1, E('#4a2a18')); P(142, 195, 12, 3, E('#e8c050')); } },
+    armadura: { moldura: '#7a50c4', luz: '#b28cf0', sombra: '#482a86', lateral: '#482a86', led: '#4fe0d8', brilho: '79,224,216', fundo: '#041418',
+      tela: (q, n) => {
+        q(9, 4, 6, 6, '#2fb0b8'); q(10, 6, 4, 2, '#041418'); q(8, 11, 8, 14, '#2fb0b8'); q(5, 12, 3, 11, '#2fb0b8'); q(16, 12, 3, 11, '#2fb0b8'); q(9, 25, 3, 12, '#2fb0b8'); q(13, 25, 3, 12, '#2fb0b8');
+        q(11, 16, 2, 2, n % 12 < 6 ? '#f8d860' : '#4fe0d8');
+        const sc = (n * 2) % 40; q(4, sc, 16, 1, 'rgba(160,255,250,.5)');
+        for (let k = 0; k < 4; k++) { const l = 4 + ((k * 3 + (n >> 4)) % 14); q(2, 44 + k * 5, l, 2, k === 3 ? '#f8d860' : '#4fe0d8'); }
+      },
+      extra: (E, n) => { const p = 0.6 + Math.sin(n / 6) * 0.4; g.globalAlpha = p; P(166, 130, 2, 60, '#4fe0d8'); g.globalAlpha = 1; } },
+  };
+  function jogoDeNave(q, n) {                       // o joguinho que aparece quando ele pega o videogame
+    q(0, 0, TW, TH, '#14102a');
+    for (let k = 0; k < 8; k++) q((k * 7) % TW, (k * 13 + n) % TH, 1, 1, '#c8c8f0');
+    const nx = 9 + Math.round(Math.sin(n / 5) * 6);
+    q(nx, 56, 6, 3, '#5ad0ff'); q(nx + 2, 53, 2, 3, '#5ad0ff');
+    for (let k = 0; k < 2; k++) q(4 + k * 10, 6 + ((n * 2 + k * 23) % 40), 4, 3, ['#ff7fca', '#f0d040'][k]);
+    if (n % 6 < 3) q(nx + 2, 48 - (n % 6) * 6, 1, 4, '#f0d040');
+  }
+  function monitor(op, tema) {
+    const { noite, n } = op, m = MONITORES[tema], k = noite ? 0.3 : 0, E = h => k ? escurecer(h, k) : h;
+    // a traseira, o pé e a base
+    poli([[160, 127], [184, 123], [184, 194], [160, 193]], N);
+    poli([[161, 128], [184, 124], [184, 193], [161, 192]], E(m.lateral));
+    for (let y = 134; y < 186; y += 4) P(176, y, 6, 1, E(m.sombra));                         // grade de ventilação
+    P(164, 192, 9, 12, N); P(165, 192, 7, 12, E(m.sombra)); P(165, 192, 2, 12, E(m.lateral));
+    P(144, 206, 42, 2, 'rgba(0,0,0,.35)');
+    poli([[146, 207], [184, 207], [184, 201], [152, 201]], N); poli([[147, 206], [184, 206], [184, 202], [152, 202]], E(m.moldura)); P(152, 202, 32, 1, E(m.luz));
+    // a moldura, com queixo embaixo
+    poli([[131, 122], [163, 126], [163, 196], [131, 200]], N);
+    poli([[132, 123], [162, 127], [162, 195], [132, 199]], E(m.moldura));
+    traco(132, 123, 162, 127, E(m.luz)); traco(132, 123, 132, 198, E(m.luz));
+    traco(133, 199, 162, 195, E(m.sombra));
+    P(156, 195, 2, 1, (n >> 3) % 8 ? m.led : E(m.sombra));                                   // o LED de ligado
+    // a imagem: pintada na telinha e esticada no trapézio
+    tg.clearRect(0, 0, TW, TH);
+    const q = (x, y, l, a, c) => { tg.fillStyle = c; tg.fillRect(Math.round(x), Math.round(y), l, a); };
+    q(0, 0, TW, TH, m.fundo);
+    if (op.videogame) jogoDeNave(q, n); else m.tela(q, n, op);
+    for (let i = 0; i < TW; i++) {
+      const t = Math.round(127 + i * 3 / TW), b = Math.round(193 - i * 3 / TW);
+      g.drawImage(telinha, i, 0, 1, TH, 135 + i, t, 1, b - t);
+    }
+    poli([[135, 127], [159, 130], [159, 131], [135, 128]], 'rgba(0,0,0,.35)');             // a sombra da moldura no alto da tela
+    g.globalAlpha = noite ? 0.12 : 0.08; for (let y = 128; y < 193; y += 2) P(135, y, 24, 1, '#000'); g.globalAlpha = 1;   // linhas de varredura
+    g.globalAlpha = 0.14; poli([[136, 146], [146, 131], [150, 131], [138, 150]], '#ffffff'); poli([[136, 156], [152, 132], [153, 132], [136, 158]], '#ffffff'); g.globalAlpha = 1;   // reflexo no vidro
+    m.extra(E, n);
+    if (noite) { g.globalCompositeOperation = 'lighter'; halo(147, 162, 40, `rgba(${m.brilho},.16)`); halo(140, 206, 22, `rgba(${m.brilho},.12)`); g.globalCompositeOperation = 'source-over'; }
+  }
+
   // A prateleira do alto, onde a fala aparece: coisas de cada visual (some atrás da caixa de fala)
   function prateleira(tema, noite, n) {
     const Y = 54;
@@ -829,10 +1021,7 @@ const Lofi = (() => {
     for (let y = -8; y <= 8; y++) { const l = Math.floor(Math.sqrt(64 - y * y)); P(166 - l, 68 + y, l * 2, 1, '#f0a0d8'); }
     P(154, 70, 28, 1, '#ffd6f2'); Sprites.texto(g, 'FOX', 157, 82, '#ffd6f2', 1);
     for (const [x, y, c] of [[154, 104, '#f0d040'], [166, 108, '#ff7fca'], [158, 116, '#8ad0ff']]) { P(x, y, 10, 9, c); P(x + 2, y + 3, 6, 1, 'rgba(0,0,0,.3)'); P(x + 2, y + 5, 4, 1, 'rgba(0,0,0,.3)'); }
-    // cadeira
-    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#4a3a6a' : '#6a5490');
-    P(10, 160, 3, 80, noite ? '#6a5490' : '#8a74b0');
+    cadeira('couro', noite, n);
     // mesa
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#4a3428' : '#7a5a44');
     P(58, 228, 126, 6, noite ? '#2a1a14' : '#4a3028'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#1a1210' : '#2e1e18');
@@ -849,22 +1038,7 @@ const Lofi = (() => {
     }
     P(118, 186, 12, 10, N); P(119, 187, 10, 9, '#e0369a');
     for (const [dx, h, c] of [[2, 14, '#f0d040'], [6, 20, '#5ad0ff'], [9, 12, '#ff7fca']]) { P(119 + dx, 187 - h, 1, h, '#4fae6a'); P(118 + dx, 185 - h, 4, 4, N); P(119 + dx, 186 - h, 2, 2, c); }
-    // monitor de tubo, de lado, casco de plástico lilás transparente
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#7a6aa8' : '#b8a8d8');
-    for (let y = 132; y < 196; y += 6) P(158, y, 18, 1, noite ? '#5a4a88' : '#9a8ac0');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#9a8ac8' : '#d0c4ea');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], noite ? '#bff4ff' : '#9ae4f4');
-    if (op.videogame) {                              // um joguinho de nave no lugar do código
-      poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#14102a');
-      for (let k = 0; k < 6; k++) P(139 + (k * 5) % 10, 134 + ((k * 13 + n) % 58), 1, 1, '#c8c8f0');
-      const nx = 141 + Math.round(Math.sin(n / 5) * 3);
-      P(nx, 184, 5, 3, '#5ad0ff'); P(nx + 2, 182, 1, 2, '#5ad0ff');
-      for (let k = 0; k < 2; k++) { const y = 140 + ((n * 2 + k * 23) % 40); P(140 + k * 5, y, 3, 2, ['#ff7fca', '#f0d040'][k]); }
-      if (n % 6 < 3) P(nx + 2, 172 - (n % 6) * 4, 1, 3, '#f0d040');
-    } else for (let y = 138; y < 192; y += 5) P(140, y, (y * 7 + (n >> 2)) % 6 + 2, 1, noite ? '#7ad0e8' : '#6ac0d8');   // as linhas de código mudam
-    P(164, 150, 9, 8, '#4fae6a'); P(165, 152, 2, 2, N); P(169, 152, 2, 2, N);
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#7a6aa8' : '#b8a8d8');
+    monitor(op, 'couro');
     // teclado holográfico na diagonal, embaixo das mãos: só as beiradas aparecem
     teclado(op);
     g.globalAlpha = 1;
@@ -1030,10 +1204,7 @@ const Lofi = (() => {
     Sprites.texto(g, 'FOX', 159, 66, '#e8ecf2', 1);
     P(157, 100, 20, 26, N); P(158, 101, 18, 24, '#8a6a4a'); P(160, 104, 14, 20, '#e8ecf2'); P(163, 99, 8, 4, '#9aa2ae');
     for (let k = 0; k < 4; k++) { P(162, 108 + k * 4, 2, 2, k < 3 ? '#4fd08a' : '#c8ccd6'); P(165, 109 + k * 4, 7, 1, '#9aa2ae'); }
-    // cadeira de comandante
-    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#5a6272' : '#d8dce4');
-    P(10, 160, 4, 80, noite ? '#7a8292' : '#eef0f4'); P(20, 158, 3, 84, '#e07a2a');
+    cadeira('astronauta', noite, n);
     // mesa de metal
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#3a4252' : '#7a8292');
     P(58, 228, 126, 6, noite ? '#22283a' : '#4a5262'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#141824' : '#2a3040');
@@ -1054,16 +1225,7 @@ const Lofi = (() => {
     g.globalAlpha = 0.35; poli([[119, 192], [119, 180], [122, 176], [126, 176], [129, 180], [129, 192]], '#bfe8f0'); g.globalAlpha = 1;
     traco(119, 180, 119, 191, '#e8f8ff'); traco(122, 176, 126, 176, '#e8f8ff');
     P(124, 182, 1, 10, '#4fae6a'); P(121, 184, 3, 2, '#6fd08a'); P(125, 181, 3, 2, '#6fd08a'); P(123, 179, 2, 2, '#f0d040');
-    // monitor de nave, branco, com telemetria verde
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#8a92a0' : '#d8dce4');
-    for (let y = 132; y < 196; y += 8) P(158, y, 18, 2, noite ? '#6f7684' : '#b8bec8');
-    P(170, 140, 8, 8, '#e07a2a'); P(172, 142, 4, 4, '#e8ecf2');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#a8b0bc' : '#eef0f4');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#06140c');
-    for (let y = 138; y < 192; y += 5) P(140, y, (y * 7 + (n >> 2)) % 6 + 2, 1, '#4fd08a');
-    P(140 + (n >> 1) % 8, 136 + ((n >> 3) % 10) * 5, 1, 1, '#d8ffe8');
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#8a92a0' : '#d8dce4');
+    monitor(op, 'astronauta');
     // o mesmo teclado de luz
     teclado(op);
     g.globalAlpha = 1;
@@ -1182,10 +1344,7 @@ const Lofi = (() => {
     P(156, 100, 22, 26, N); P(157, 101, 20, 24, '#d8c8a0');
     for (const [x, y] of [[159, 120], [162, 116], [165, 113], [168, 110], [171, 106]]) P(x, y, 2, 1, '#c0283a');
     traco(172, 103, 175, 106, '#c0283a'); traco(175, 103, 172, 106, '#c0283a'); P(159, 103, 6, 4, '#6a9a8a'); P(166, 118, 8, 4, '#6a9a8a');
-    // cadeira de couro com tachas de latão
-    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#4a2416' : '#7a4228');
-    P(10, 160, 3, 80, noite ? '#6a3420' : '#9a5a38'); for (let y = 156; y < 246; y += 8) P(36, y, 2, 2, '#e8c050');
+    cadeira('escafandro', noite, n);
     // mesa de mogno
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#3a1c12' : '#6a3420');
     P(58, 228, 126, 6, noite ? '#22100a' : '#4a2216'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#140a06' : '#2a140c');
@@ -1203,16 +1362,7 @@ const Lofi = (() => {
     }
     P(118, 190, 12, 6, N); P(119, 191, 10, 4, '#e8e4d8');
     for (const [x, h] of [[121, 10], [124, 14], [127, 9]]) { P(x, 190 - h, 2, h, '#ff7f9c'); P(x - 1, 190 - h + 3, 1, 2, '#ff7f9c'); P(x + 2, 190 - h + 5, 1, 2, '#ff7f9c'); }
-    // monitor de latão, com o sonar
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#7a5a20' : '#b8902c');
-    for (let y = 130; y < 200; y += 10) for (let x = 156; x < 182; x += 6) P(x, y, 1, 1, '#ffe890');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#a8842c' : '#e8c050');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#04140c');
-    const onda = (n * 2) % 60;
-    for (let k = 0; k < 3; k++) { const f = ((onda + k * 20) % 60), y = 192 - f; if (y > 134) P(139, y, 10, 1, `rgba(63,208,138,${1 - f / 60})`); }
-    if (n % 30 < 15) P(143, 150, 2, 2, '#d8ffe8');
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#7a5a20' : '#b8902c');
+    monitor(op, 'escafandro');
     // o mesmo teclado de luz
     teclado(op);
     g.globalAlpha = 1;
@@ -1325,10 +1475,7 @@ const Lofi = (() => {
     P(156, 104, 22, 22, N); P(157, 105, 20, 20, '#f0e6c8');
     poli([[160, 122], [166, 108], [172, 112], [168, 122]], '#6a9a4a'); traco(161, 122, 170, 110, '#3f6a3a');
     P(158, 106, 4, 2, '#c8b890'); P(172, 120, 4, 2, '#c8b890');
-    // cadeira de vime
-    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#6a5030' : '#c8a060');
-    for (let y = 156; y < 248; y += 3) for (let x = 7 + (y % 6 ? 0 : 2); x < 38; x += 4) P(x, y, 2, 1, noite ? '#4a3820' : '#9a7840');
+    cadeira('botanico', noite, n);
     // mesa de madeira clara
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#4a3420' : '#9a7448');
     P(58, 228, 126, 6, noite ? '#2a1c10' : '#6a4a2a'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#1a120a' : '#3a2814');
@@ -1346,15 +1493,7 @@ const Lofi = (() => {
     }
     P(118, 188, 12, 8, N); P(119, 189, 10, 7, '#c8683a'); P(119, 189, 10, 1, '#e08850');
     for (const [x, y, d] of [[116, 178, -1], [126, 174, 1], [121, 170, 0]]) { disco(x + 3, y + 3, 4, '#2f8f4a'); P(x + 3 + d, y + 1, 1, 4, '#1a5a30'); P(x + 3, y + 7, 1, 188 - y - 7, '#2f7a50'); }
-    // monitor de madeira com o gráfico de crescimento
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#5a4220' : '#8a6a3a');
-    for (let y = 128; y < 202; y += 5) P(153, y, 30, 1, noite ? '#4a3418' : '#7a5a2e');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#7a5a30' : '#b08a50');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#06140a');
-    for (let k = 0; k < 10; k++) { const y = 188 - k * 5 - Math.round(Math.sin(k + n / 20) * 1.5); P(139 + (k % 2) * 4, y, 4, 1, '#6fd08a'); }
-    P(141, 137, 5, 3, '#4fae6a'); P(143, 136, 1, 1, '#4fae6a');
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#5a4220' : '#8a6a3a');
+    monitor(op, 'botanico');
     teclado(op);
     g.globalAlpha = 1;
     g.restore();
@@ -1451,11 +1590,7 @@ const Lofi = (() => {
     poli([[ox - 4, oy + 12], [ox - 4, oy + 5], [ox + 4, oy + 5], [ox + 4, oy + 12]], '#c8a878');
     for (const s of [-1, 1]) { disco(ox + s * 3, oy + 1, 2, pisca ? '#8a6a4a' : '#f0d040'); if (!pisca) P(ox + s * 3, oy + 1, 1, 1, N); else P(ox + s * 3 - 2, oy + 1, 5, 1, N); P(ox + s * 5, oy - 5, 1, 2, '#6a4a2a'); }
     P(ox, oy + 3, 1, 2, '#e8a030'); P(ox - 3, oy + 14, 2, 1, '#e8a030'); P(ox + 2, oy + 14, 2, 1, '#e8a030');
-    // cadeira de espaldar alto com almofada roxa
-    poli([[4, 142], [32, 138], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 144], [31, 140], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#3a2014' : '#6a3a22');
-    poli([[10, 150], [30, 146], [34, 156], [36, 236], [12, 238]], noite ? '#3a1a5a' : '#5a2f8a');
-    for (const [x, y] of [[18, 170], [26, 168], [20, 196], [28, 194], [22, 220]]) P(x, y, 2, 2, '#e8c050');
+    cadeira('mago', noite, n);
     // mesa de madeira escura
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#2a1810' : '#5a3a22');
     P(58, 228, 126, 6, noite ? '#1a0e08' : '#3a2414'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#100806' : '#24160c');
@@ -1476,18 +1611,7 @@ const Lofi = (() => {
       P(x0, y0, 10, 1, '#5a48b0'); P(x0 + 4, y0 + 4, 2, 4, '#f0d040'); P(x0 + 3, y0 + 5, 4, 2, '#f0d040');
       for (let k = 0; k < 3; k++) { const f = (n / 40 + k / 3) % 1; P(x0 + 3 + k * 2 + Math.round(Math.sin(f * 6) * 2), y0 - 3 - f * 12, 1, 2, 'rgba(240,240,255,.5)'); }
     }
-    // o espelho mágico no lugar do monitor: moldura dourada, estrelas girando dentro
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#3a2414' : '#5a3a22');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], '#c8a030');
-    poli([[136, 131], [150, 127], [150, 201], [136, 202]], '#8a6418');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#120a28');
-    for (let k = 0; k < 9; k++) {
-      const a = n / 30 + k * 0.7, r = 2 + k * 3.2, x = 143.5 + Math.cos(a) * Math.min(r, 4.5), y = 163 + Math.sin(a) * r;
-      P(Math.round(x), Math.round(y), 1, 1, k % 3 ? '#b28cf0' : '#f0d040');
-    }
-    for (const y of [126, 165, 200]) { disco(135, y, 2, '#e8c050'); P(135, y, 1, 1, '#c02f84'); }
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, '#8a6418');
+    monitor(op, 'mago');
     teclado(op);
     g.globalAlpha = 1;
     g.restore();
@@ -1583,13 +1707,7 @@ const Lofi = (() => {
       else for (let i = 0; i < 9; i++) { const c = MANGAS[(i + k * 3) % MANGAS.length]; P(-2 + i * 4, y + 3, 3, 15, c); P(-2 + i * 4, y + 5, 3, 1, N); P(-1 + i * 4, y + 13, 1, 2, '#ffffff'); }
       P(-3, y + 18, 38, 3, '#6a4a5a');
     }
-    // cadeira gamer rosa e preta, com um bichinho de pelúcia
-    poli([[4, 138], [30, 134], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 140], [30, 136], [38, 152], [40, 248], [9, 250], [4, 238]], '#1a1a22');
-    poli([[10, 146], [28, 142], [32, 152], [34, 236], [14, 238]], '#3ab0c8');
-    P(18, 150, 6, 80, '#1a1a22');
-    disco(18, 134, 7, N); disco(18, 134, 6, '#f0e8d8'); poli([[12, 130], [13, 122], [17, 128]], '#f0e8d8'); poli([[24, 130], [23, 122], [19, 128]], '#f0e8d8');   // pelúcia de gato
-    P(15, 133, 1, 1, N); P(21, 133, 1, 1, N); P(17, 136, 3, 1, '#ff7fca');
+    cadeira('otaku', noite, n);
     // mesa
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#2a2a3a' : '#5a5a72');
     P(58, 228, 126, 6, noite ? '#1a1a26' : '#3a3a4a'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#121220' : '#2a2a3a');
@@ -1604,18 +1722,7 @@ const Lofi = (() => {
     P(120, 212, 18, 7, N); P(121, 213, 16, 5, '#e8e8f0'); P(123, 214, 2, 3, '#1a1a22'); P(122, 215, 4, 1, '#1a1a22'); P(132, 214, 2, 2, '#ff5a5a'); P(135, 215, 2, 2, '#5ad0ff');   // controle
     P(100, 214, 5, 3, '#ffd84a'); P(98, 215, 2, 1, '#ffd84a'); P(105, 215, 2, 1, '#ffd84a');   // papel de bala
     if (op.caneca) { const x0 = 66, y0 = 194; P(x0 - 1, y0 - 1, 10, 13, N); P(x0, y0, 8, 11, '#5ad0ff'); P(x0 + 8, y0 + 3, 3, 5, N); P(x0 + 8, y0 + 4, 2, 3, '#5ad0ff'); P(x0 + 2, y0 + 4, 4, 3, '#ffffff'); P(x0 + 3, y0 + 5, 1, 1, N); }
-    // monitor gamer com borda de LED e um joguinho de plataforma na tela
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], '#1a1a22');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], '#2a2a36');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#1a2a5a');
-    for (let y = 134; y < 196; y += 2) { const c = arcoIris(y / 2, n); P(136, y, 1, 2, c); }
-    const pulo = Math.abs(Math.sin(n / 5)) * 8;
-    P(139, 182, 10, 2, '#4fae6a'); P(139, 184, 10, 10, '#8a5a2a'); P(144, 168, 5, 2, '#4fae6a');
-    P(141, 176 - pulo, 3, 5, '#ff5a5a'); P(141, 175 - pulo, 3, 2, '#f8d0a0');
-    if ((n >> 2) % 2) P(146, 162, 2, 3, '#ffd84a');
-    for (const [x, y, c] of [[152, 130, '#ffd84a'], [160, 186, '#7af0a0']]) P(x, y, 7, 7, c);   // post-its na lateral
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, '#2a2a36');
+    monitor(op, 'otaku');
     teclado(op);
     g.globalAlpha = 1;
     g.restore();
@@ -1725,10 +1832,7 @@ const Lofi = (() => {
     const h = n / 600, mi = n / 50;
     traco(167, 108, Math.round(167 + Math.sin(h) * 4), Math.round(108 - Math.cos(h) * 4), N);
     traco(167, 108, Math.round(167 + Math.sin(mi) * 6), Math.round(108 - Math.cos(mi) * 6), '#c02f84');
-    // poltrona de couro com capitonê
-    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#3a1612' : '#6a2a20');
-    for (let y = 160; y < 246; y += 10) for (let x = 10 + (y % 20 ? 0 : 6); x < 36; x += 12) { P(x, y, 2, 2, noite ? '#220a08' : '#4a1a14'); P(x, y - 1, 1, 1, noite ? '#5a2a20' : '#8a4030'); }
+    cadeira('detetive', noite, n);
     // mesa de mogno
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#2a1610' : '#5a3020');
     P(58, 228, 126, 6, noite ? '#1a0c08' : '#3a1c12'); P(58, 234, 126, 1, N); P(58, 235, 126, 10, noite ? '#100604' : '#24100a');
@@ -1748,16 +1852,7 @@ const Lofi = (() => {
     disco(124, 199, 4, '#3a3440'); disco(124, 199, 2, '#f0e6c8');
     P(114 + t, 189 - Math.abs(t), 20, 4, N); P(115 + t, 190 - Math.abs(t), 18, 2, '#2a2430'); P(114 + t, 192 - Math.abs(t), 4, 3, N); P(130 + t, 192 - Math.abs(t), 4, 3, N);
     if (toca && n % 6 < 4) { traco(112, 186, 109, 183, '#f2c66a'); traco(136, 186, 139, 183, '#f2c66a'); traco(124, 184, 124, 180, '#f2c66a'); }
-    // monitor de madeira escura, com o mapa do caso em âmbar
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#3a2012' : '#5a3420');
-    for (let y = 128; y < 202; y += 6) P(153, y, 30, 1, noite ? '#2a160c' : '#4a2a18');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#5a3420' : '#7a5030');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#140a04');
-    const pts = [[141, 140], [146, 152], [140, 166], [147, 178], [142, 188]];
-    for (let i = 1; i < pts.length; i++) traco(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], '#8a5a1a');
-    pts.forEach(([x, y], i) => P(x - 1, y - 1, 2, 2, i === Math.floor(n / 24) % pts.length ? '#ff5ab8' : '#f2a040'));
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#3a2012' : '#5a3420');
+    monitor(op, 'detetive');
     teclado(op);
     g.globalAlpha = 1;
     g.restore();
@@ -1848,10 +1943,7 @@ const Lofi = (() => {
     P(157, 47, 20, 2, '#8a90a8');
     poli([[167, 104], [180, 108], [178, 120], [167, 128], [156, 120], [154, 108]], N); poli([[167, 106], [178, 109], [176, 119], [167, 126], [158, 119], [156, 109]], '#d89a28');
     poli([[167, 109], [175, 111], [174, 118], [167, 123], [160, 118], [159, 111]], '#7a50c4'); disco(167, 115, 2, '#4fe0d8');
-    // cadeira de piloto
-    poli([[4, 152], [30, 146], [40, 150], [42, 250], [8, 252], [2, 240]], N);
-    poli([[6, 154], [30, 148], [38, 152], [40, 248], [9, 250], [4, 238]], noite ? '#2a1a4a' : '#482a86');
-    P(18, 152, 4, 96, noite ? '#2fb0b8' : '#4fe0d8'); P(8, 170, 30, 2, N); P(8, 210, 30, 2, N);
+    cadeira('armadura', noite, n);
     // bancada de aço com borda de alerta
     poli([[66, 204], [184, 204], [184, 228], [58, 228]], noite ? '#2a2e40' : '#4a4e64');
     for (let x = 70; x < 180; x += 21) P(x, 211 + (x % 3) * 4, 12, 1, noite ? '#3a3e52' : '#6a6e84');
@@ -1873,15 +1965,7 @@ const Lofi = (() => {
     if (!pisca) { P(-4, -7, 3, 3, '#4fe0d8'); P(2, -7, 3, 3, '#4fe0d8'); } else { P(-4, -6, 3, 1, '#4fe0d8'); P(2, -6, 3, 1, '#4fe0d8'); }
     P(0, -15, 1, 4, '#8a90a8'); P(-1, -17, 3, 3, n % 24 < 12 ? '#e0369a' : '#ff8fd0');
     g.restore();
-    // monitor de metal com o diagnóstico da armadura
-    poli([[134, 128], [184, 120], [184, 206], [134, 204]], N);
-    poli([[151, 124], [184, 120], [184, 204], [151, 203]], noite ? '#2a1a4a' : '#482a86');
-    for (let y = 130; y < 202; y += 8) P(153, y, 30, 1, noite ? '#1a1030' : '#3a2070');
-    poli([[135, 129], [151, 125], [151, 203], [135, 203]], noite ? '#482a86' : '#7a50c4');
-    poli([[138, 134], [149, 131], [149, 194], [138, 196]], '#041418');
-    disco(143, 142, 3, '#2fb0b8'); P(141, 146, 5, 12, '#2fb0b8'); P(139, 147, 2, 8, '#2fb0b8'); P(146, 147, 2, 8, '#2fb0b8'); P(141, 158, 2, 9, '#2fb0b8'); P(144, 158, 2, 9, '#2fb0b8');
-    for (let k = 0; k < 4; k++) { const l = 3 + ((k * 3 + (n >> 4)) % 7); P(139, 172 + k * 5, l, 2, k === 3 ? '#f8d860' : '#4fe0d8'); }
-    P(136, 207, 48, 3, 'rgba(0,0,0,.35)'); P(140, 204, 44, 4, N); P(141, 204, 43, 3, noite ? '#2a1a4a' : '#482a86');
+    monitor(op, 'armadura');
     teclado(op);
     g.globalAlpha = 1;
     g.restore();
