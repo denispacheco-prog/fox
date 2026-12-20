@@ -19,6 +19,19 @@ const Lofi = (() => {
       if (d) ponto(m, x, y, c);
     }
   }
+  // um pedaço de braço: um retângulo girado entre dois pontos, com a junta arredondada
+  function membro(m, a, b, w, c) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+    poligono(m, [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], c);
+    elipse(m, b[0], b[1], w / 2, w / 2, c);
+  }
+  // a mão aberta, de palma para você: três dedos e o polegar
+  function palma(m, x, y, c, luz) {
+    elipse(m, x, y, 5, 5.5, c);
+    for (const [dx, h] of [[-4, 6], [-1, 8], [2, 7]]) linha(m, x + dx, y - 4, x + dx, y - 4 - h, c, 2);
+    linha(m, x + 5, y + 1, x + 8, y - 3, c, 2);
+    if (luz) { ponto(m, x - 1, y - 2, luz); ponto(m, x, y - 2, luz); }
+  }
   function P2(m, x, y, l, a, c) { for (let j = 0; j < a; j++) for (let i = 0; i < l; i++) ponto(m, x + i, y + j, c); }
   function linha(m, x0, y0, x1, y1, c, g = 1) {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
@@ -38,7 +51,9 @@ const Lofi = (() => {
   const CALCA = '#2a2f4a', CALCA_LUZ = '#3c4466';
 
   // ---------- O Fox de perfil (olhando para a direita) ----------
-  function corpo(roupa, segura, semBracos) {   // semBracos: virado para você com os braços de frente (os de perfil somem)
+  function corpo(roupa, segura, semBracos, gesto) {   // gesto: 'cima0'/'cima1' (braços para cima) ou 'joinha', desenhados de perfil
+    const cima = /^cima/.test(gesto || '');
+    if (gesto) semBracos = true;   // semBracos: virado para você com os braços de frente (os de perfil somem)
     const m = nova(150, 186);
     // pernas: a coxa vai para baixo da mesa
     const traje = /[aer]/.test(roupa), linho = roupa.includes('b'), noir = roupa.includes('d'), armor = roupa.includes('r');
@@ -75,7 +90,7 @@ const Lofi = (() => {
     }
     if (!traje && !linho && !noir) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
     // antebraço de trás: passa por trás do peito (só pinta onde não há corpo) e chega à mão de trás
-    if (!semBracos) {
+    if (!semBracos || gesto === 'joinha') {
       const b = m.map(l => l.map(() => null)), antes = m.map(l => l.slice());
       poligono(b, [[60, 126], [96, 128], [107, 130], [107, 139], [60, 138]], 'jaqueta');
       linha(b, 60, 137, 107, 138, 'jaquetaSombra', 1); linha(b, 60, 138, 107, 139, 'jaquetaSombra', 1);
@@ -127,6 +142,21 @@ const Lofi = (() => {
       poligono(m, [[42, 92], [62, 94], [68, 106], [40, 106]], 'cachecol');
       poligono(m, [[60, 104], [68, 104], [70, 126], [62, 126]], 'cachecol');
       for (let y = 92; y < 127; y++) for (let x = 38; x < 72; x++) if (m[y][x] === 'cachecol' && (y < 105 ? x % 8 < 3 : y % 8 < 3)) m[y][x] = 'cachecolSombra';
+    }
+    if (cima) {                                       // os dois braços para cima, presos aos ombros de perfil
+      const a = gesto === 'cima1' ? 1 : 0;
+      membro(m, [28, 110], [10, 106], 9, 'jaquetaSombra'); membro(m, [10, 106], [8, 80 - (1 - a) * 5], 8, 'jaquetaSombra');
+      palma(m, 8, 74 - (1 - a) * 5, 'peleSombra');
+      membro(m, [50, 108], [84, 114], 11, 'jaqueta'); membro(m, [84, 114], [102, 88 - a * 5], 9, 'jaqueta');
+      linha(m, 56, 106, 82, 110, 'jaquetaLuz', 2); linha(m, 86, 108, 99, 90 - a * 5, 'jaquetaLuz', 2);
+      palma(m, 104, 81 - a * 5, 'pele', 'peleLuz');
+    } else if (gesto === 'joinha') {                 // o braço da frente sobe com o polegar para cima
+      membro(m, [50, 108], [80, 124], 11, 'jaqueta'); membro(m, [80, 124], [99, 106], 9, 'jaqueta');
+      linha(m, 56, 106, 78, 118, 'jaquetaLuz', 2);
+      elipse(m, 101, 104, 6, 5.5, 'pele');                                   // o punho fechado, com os dedos dobrados
+      for (const y of [101, 104, 107]) linha(m, 103, y, 106, y, 'peleSombra');
+      poligono(m, [[96.5, 101], [97.5, 91], [101.5, 91], [101.5, 100]], 'pele'); elipse(m, 99.5, 91, 2, 2, 'pele');   // o polegar
+      ponto(m, 98, 90, 'peleLuz'); ponto(m, 98, 91, 'peleLuz'); ponto(m, 99, 89, 'peleLuz'); linha(m, 101, 93, 101, 99, 'peleSombra');
     }
     if (roupa.includes('h')) for (const l of m) for (let x = 0; x < l.length; x++) if (HAVAIANA[l[x]]) l[x] = HAVAIANA[l[x]];
     return m;
@@ -407,10 +437,10 @@ const Lofi = (() => {
     return c;
   }
   // Corpo com as mãos (k: qual dedo sobe; -1, paradas) e a cabeça de perfil, separados
-  const corpoCom = (paleta, chave, roupa, k, s, p) => {
+  const corpoCom = (paleta, chave, roupa, k, s, p, gesto) => {
     const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p, s.qual, Math.round((s.leva || 0) * 5), s.resto, s.capa, s.aperta].join() : '';
-    return camada('c' + chave + k + st, () => {
-      const m = corpo(roupa, s, k === -3); if (k !== -3) maos(m, s ? -2 : k); if (s) segurar(m, s, p);
+    return camada('c' + chave + k + st + (gesto || ''), () => {
+      const m = corpo(roupa, s, k === -3, gesto); if (gesto === 'joinha') maos(m, -2); else if (k !== -3 && !gesto) maos(m, s ? -2 : k); if (s) segurar(m, s, p);
       const troca = roupa.includes('a') ? LUVA : roupa.includes('e') ? ESMALTE : roupa.includes('b') ? BARRO : roupa.includes('d') ? XICARA : roupa.includes('r') ? LATA : null;
       if (troca) for (const l of m) for (let x = 66; x < l.length; x++) if (troca[l[x]]) l[x] = troca[l[x]];
       return contornar(m);
@@ -701,7 +731,7 @@ const Lofi = (() => {
     lg.globalCompositeOperation = 'source-over';
     const s = naMao(op.segura), n = op.n || 0;
     op.fone = !!op.segura && op.segura.tipo === 'fone';
-    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.semBracos ? -3 : op.k, s, s && n % 8 < 4), 0, 0);
+    lg.drawImage(corpoCom(op.paleta, op.chave, op.roupa, op.semBracos ? -3 : op.k, s, s && n % 8 < 4, op.gesto), 0, 0);
     if (op.olhar !== 'virado') lg.drawImage(cabecaCom(op.paleta, op.chave, op), 0, op.respiro);
     lg.globalCompositeOperation = 'source-atop';
     if (op.olhar !== 'virado') {

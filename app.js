@@ -332,8 +332,10 @@
   }
   let lofiOlhar = 'tela';
   const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
-  // virado para você com braços de frente (para cima, joinha, copo d'água, guitarra): os de perfil somem
-  const bracosDeFrente = () => lofiOlhar === 'virado' && !!(pose.bracos || (gesto && gesto.tipo === 'joinha') || acao() === 'agua' || (objeto && objeto.tipo === 'guitarra'));
+  // virado para você com braços de frente (copo d'água, guitarra): os de perfil somem
+  const bracosDeFrente = () => lofiOlhar === 'virado' && !!(acao() === 'agua' || (objeto && objeto.tipo === 'guitarra'));
+  // braços para cima e joinha: desenhados no corpo de perfil, só a cabeça vira
+  const gestoDoLofi = () => lofiOlhar !== 'virado' || bracosDeFrente() ? '' : pose.bracos ? 'cima' + (pose.bracos - 1) : gesto && gesto.tipo === 'joinha' ? 'joinha' : '';
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
@@ -1839,7 +1841,7 @@
   function desenharGesto() {                       // na cena, junto do Fox
     if (!gesto) return;
     const x0 = FOX.x + vista.x, y0 = FOX.y + vista.y, g = n - gesto.ini, N = '#07040c', P = (x, y, l, a, cor) => { tc.fillStyle = cor; tc.fillRect(Math.round(x), Math.round(y), l, a); };
-    if (gesto.tipo === 'joinha') {
+    if (gesto.tipo === 'joinha' && !comLofi()) {
       const x = x0 + 64, y = y0 + 82 + Math.max(0, 5 - g) * 8 - (g > 8 && g < 12 ? 2 : 0), mao = paleta.pele, s = paleta.peleSombra;
       P(x + 1, y + 20, 15, 30, N); P(x + 2, y + 21, 13, 29, paleta.jaquetaLuz); P(x + 2, y + 21, 13, 2, paleta.jaquetaSombra);   // manga
       P(x - 1, y + 7, 19, 14, N); P(x + 3, y - 2, 8, 11, N);
@@ -1998,7 +2000,6 @@
     lofiPos = [dx, dy, respiro];
     if (lofiOlhar !== 'virado') return;
     const X = FOX.x + dx + Lofi.CABECA_DE_FRENTE.x - Lofi.FOX.x, Y = FOX.y + dy + Lofi.CABECA_DE_FRENTE.y - Lofi.FOX.y, am = amasso();
-    if (pose.bracos) for (const [sx, l] of [[0, 23], [73, 23]]) tc.drawImage(img, sx, 76, l, 54, X + sx, Y + 76, l, 54);
     if (am) { tc.drawImage(img, 0, 0, W, 44, X, Y + respiro + am, W, 44 - am); tc.drawImage(img, 0, 44, W, CORTE - 44, X, Y + respiro + 44, W, CORTE - 44); }
     else tc.drawImage(img, 0, 0, W, CORTE, X, Y + respiro, W, CORTE);
   }
@@ -2251,7 +2252,8 @@
     }
     if (fantasma) tc.globalAlpha = 0.4;
     if (pose.roupa.includes('b') && !comNeon() && !comLofi()) desenharJardim();
-    pintarFox(fantasma ? fox(pose, '#a8d8e8') : fox(pose), FOX.x, FOX.y, respiro);
+    const pf = comLofi() && gestoDoLofi() ? { ...pose, bracos: 0 } : pose;   // na cena lofi os braços do gesto são os de perfil
+    pintarFox(fantasma ? fox(pf, '#a8d8e8') : fox(pf), FOX.x, FOX.y, respiro);
     if (fantasma) { tc.globalAlpha = 0.45; pintarFox(fox(pose), FOX.x, FOX.y, respiro); tc.globalAlpha = 1; }
     if (visita) desenharVisita();
     if (n < coracoesAte) for (let k = 0; k < 6; k++) {
@@ -2360,7 +2362,7 @@
     const ox = Lofi.FOX.x - FOX.x, oy = Lofi.FOX.y - FOX.y, [x, y, respiro] = lofiPos;
     if (fantasma) ctx.globalAlpha = 0.6;
     Lofi.fox(ctx, { paleta, chave: [corMoicano, pose.roupa, corRoupa, pose.estilo].join(), roupa: pose.roupa + ({ detetive: 'd', armadura: 'r' }[pose.estilo] || ''), olhar: lofiOlhar, abertura: pose.abertura,
-      boca: pose.boca, antena: pose.antena, k: maos.k, semBracos: bracosDeFrente(), tema: temaDoLofi(), noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
+      boca: pose.boca, antena: pose.antena, k: maos.k, semBracos: bracosDeFrente(), gesto: gestoDoLofi(), tema: temaDoLofi(), noite: c.noite, x, y, respiro, n, segura: seguraDeLado() ? objeto : null });
     ctx.globalAlpha = 1;
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
