@@ -90,7 +90,7 @@ const Lofi = (() => {
     }
     if (!traje && !linho && !noir) for (const [x, y] of [[33, 108], [39, 105], [45, 103], [24, 122], [23, 130], [23, 138]]) tachinha(m, x, y);
     // antebraço de trás: passa por trás do peito (só pinta onde não há corpo) e chega à mão de trás
-    if (!semBracos || gesto === 'joinha') {
+    if ((!semBracos || gesto === 'joinha') && !(segura && segura.tipo === 'guitarra')) {
       const b = m.map(l => l.map(() => null)), antes = m.map(l => l.slice());
       poligono(b, [[60, 126], [96, 128], [107, 130], [107, 139], [60, 138]], 'jaqueta');
       linha(b, 60, 137, 107, 138, 'jaquetaSombra', 1); linha(b, 60, 138, 107, 139, 'jaquetaSombra', 1);
@@ -181,7 +181,7 @@ const Lofi = (() => {
   }
 
   // ---------- O que ele segura com a mão da frente: café, celular, jornal ----------
-  const DE_LADO = ['cafe', 'celular', 'jornal', 'comida', 'livro', 'videogame', 'fone'];
+  const DE_LADO = ['cafe', 'celular', 'jornal', 'comida', 'livro', 'videogame', 'fone', 'guitarra'];
   const naMao = s => s && s.tipo !== 'fone' ? s : null;   // com o fone ele continua digitando
   const CANECA = '#23212e', CELULAR = '#2a2438', PAPEL = '#cfcabb';
   // o astronauta: luvas brancas e a caneca branca de faixa laranja
@@ -200,6 +200,27 @@ const Lofi = (() => {
   function punho(m, x, y) { elipse(m, x, y, 3.5, 4, 'pele'); for (const j of [-2, 0, 2]) ponto(m, x + 2, y + j, 'peleSombra'); }
   // s: o objeto do app (cafe: gole 0..1; celular: selfie; jornal: vira -1..7); p: o polegar mexendo
   function segurar(m, s, p) {
+    if (s.tipo === 'guitarra') {                     // no colo, o braço subindo para a frente; uma mão nas cordas, a outra nas casas
+      const VERM = '#d8203c', SOMB = '#8a1024', LUZG = '#ff6a7a';
+      membro(m, [92, 134], [107, 120], 7, 'jaquetaSombra');                    // o antebraço de trás, por trás do braço da guitarra
+      elipse(m, 80, 140, 13, 10, SOMB); elipse(m, 79, 139, 12, 9, VERM);       // o corpo, de bojo largo embaixo
+      elipse(m, 93, 131, 9, 7, SOMB); elipse(m, 92, 130, 8, 6, VERM);
+      linha(m, 70, 133, 84, 128, LUZG); linha(m, 86, 125, 96, 124, LUZG);
+      poligono(m, [[80, 134], [92, 129], [95, 135], [84, 141]], '#e8e4c8');   // escudo creme
+      P2(m, 82, 136, 6, 2, '#23212e'); P2(m, 88, 133, 6, 2, '#23212e');       // captadores
+      poligono(m, [[96, 127], [133, 98], [136, 102], [99, 131]], '#4a2c16');   // o braço, com trastes
+      linha(m, 97, 128, 134, 99, '#c89058');
+      for (let k = 1; k < 7; k++) { const x = 99 + k * 5, y = 128 - k * 4; linha(m, x, y, x + 2, y + 3, '#ffffff'); }
+      poligono(m, [[133, 98], [140, 92], [143, 96], [136, 102]], '#3a2a20');   // a cabeça, com as tarraxas
+      for (const [x, y] of [[137, 93], [140, 91], [142, 97]]) ponto(m, x, y, '#d8dcec');
+      linha(m, 76, 140, 135, 100, '#e8e4c8');                                    // as cordas
+      elipse(m, 108, 123, 4, 3.5, 'peleSombra');                                 // a mão de trás, os dedos dobrados por cima das casas
+      for (const dx of [-3, 0, 3]) { linha(m, 108 + dx, 115, 108 + dx, 120, 'peleSombra', 2); ponto(m, 109 + dx, 114, 'pele'); }
+      const H = [84, p ? 130 : 135];                                             // a mão da frente, batendo nas cordas
+      antebraco(m, [H[0] - 2, H[1] + 1]);
+      punho(m, ...H); ponto(m, H[0] + 4, H[1] - 1, '#f0d040');                  // a palheta
+      return;
+    }
     if (s.tipo === 'cafe') {
       const t = s.gole, H = [96 - 14 * t, 128 - 33 * t], R = girar(H, 0.65 * t);
       antebraco(m, [H[0] - 3, H[1] + 2]);
@@ -440,7 +461,7 @@ const Lofi = (() => {
   const corpoCom = (paleta, chave, roupa, k, s, p, gesto) => {
     const st = s ? [s.tipo, Math.round((s.gole || 0) * 7), s.selfie ? 1 : 0, s.vira, p, s.qual, Math.round((s.leva || 0) * 5), s.resto, s.capa, s.aperta].join() : '';
     return camada('c' + chave + k + st + (gesto || ''), () => {
-      const m = corpo(roupa, s, k === -3, gesto); if (gesto === 'joinha') maos(m, -2); else if (k !== -3 && !gesto) maos(m, s ? -2 : k); if (s) segurar(m, s, p);
+      const m = corpo(roupa, s, k === -3, gesto); if (gesto === 'joinha') maos(m, -2); else if (k !== -3 && !gesto && !(s && s.tipo === 'guitarra')) maos(m, s ? -2 : k); if (s) segurar(m, s, p);
       const troca = roupa.includes('a') ? LUVA : roupa.includes('e') ? ESMALTE : roupa.includes('b') ? BARRO : roupa.includes('d') ? XICARA : roupa.includes('r') ? LATA : null;
       if (troca) for (const l of m) for (let x = 66; x < l.length; x++) if (troca[l[x]]) l[x] = troca[l[x]];
       return contornar(m);
@@ -766,7 +787,7 @@ const Lofi = (() => {
       const f = ((n + k * 5) % 12) / 12;
       ctx.fillStyle = '#d8a850'; ctx.fillRect(X + 76 + k * 3, Math.round(Y + 92 + f * 34), 2, 2);
     }
-    if (op.fone) for (let k = 0; k < 3; k++) {         // notas no ar, sem som
+    if (op.fone || s && s.tipo === 'guitarra') for (let k = 0; k < 3; k++) {         // notas no ar, sem som
       const f = ((n - (op.segura.ini || 0)) / 30 + k / 3) % 1, nx = X + 30 + k * 7 + Math.sin(f * 9) * 3, ny = Y + 50 - f * 50, cor = ['#ff7fca', '#f0d040', '#5ad0ff'][k];
       ctx.globalAlpha = 1 - f; ctx.fillStyle = cor;
       ctx.fillRect(Math.round(nx), Math.round(ny), 4, 3); ctx.fillRect(Math.round(nx) + 3, Math.round(ny) - 7, 1, 8); ctx.fillRect(Math.round(nx) + 3, Math.round(ny) - 7, 4, 2);

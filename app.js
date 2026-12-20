@@ -328,12 +328,12 @@
     if (objeto && !alerta && !dormindo()) poseDoObjeto(objeto);
     // Na cena lofi ele trabalha de lado; olha de relance de vez em quando e vira a cabeça
     // quando fala com você, reage, está numa ação ou num aviso.
-    lofiOlhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie || objeto.tipo === 'livro' ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
+    lofiOlhar = viradoNoLofi() ? 'virado' : seguraDeLado() ? (objeto.tipo === 'celular' && !objeto.selfie || objeto.tipo === 'livro' || objeto.tipo === 'guitarra' ? 'baixo' : 'tela') : foco ? (pensando() ? 'voce' : 'tela') : pose.dx || pose.dy ? 'voce' : 'tela';
   }
   let lofiOlhar = 'tela';
   const seguraDeLado = () => !!objeto && Lofi.DE_LADO.includes(objeto.tipo);
-  // virado para você com braços de frente (copo d'água, guitarra): os de perfil somem
-  const bracosDeFrente = () => lofiOlhar === 'virado' && !!(acao() === 'agua' || (objeto && objeto.tipo === 'guitarra'));
+  // virado para você com braços de frente (copo d'água): os de perfil somem
+  const bracosDeFrente = () => lofiOlhar === 'virado' && acao() === 'agua';
   // braços para cima e joinha: desenhados no corpo de perfil, só a cabeça vira
   const gestoDoLofi = () => lofiOlhar !== 'virado' || bracosDeFrente() ? '' : pose.bracos ? 'cima' + (pose.bracos - 1) : gesto && gesto.tipo === 'joinha' ? 'joinha' : '';
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
