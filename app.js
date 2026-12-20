@@ -341,7 +341,13 @@
   // virado para você com braços de frente (copo d'água): os de perfil somem
   const bracosDeFrente = () => lofiOlhar === 'virado' && acao() === 'agua';
   // braços para cima e joinha: desenhados no corpo de perfil, só a cabeça vira
-  const gestoDoLofi = () => lofiOlhar !== 'virado' || bracosDeFrente() ? '' : pose.bracos ? 'cima' + (pose.bracos - 1) : gesto && gesto.tipo === 'joinha' ? 'joinha' : '';
+  // na cena lofi os braços nunca sobem de frente: um braço de perfil faz joinha (avisos, festa) ou paz (oi, bom dia, levantar)
+  const gestoDoLofi = () => {
+    if (lofiOlhar !== 'virado' || bracosDeFrente()) return '';
+    const bob = Math.floor(n / 6) % 2;
+    if (pose.bracos) return (n < acenoAte || acao() === 'levantar' ? 'paz' : 'joinha') + bob;
+    return gesto && gesto.tipo === 'joinha' ? 'joinha' + bob : '';
+  };
   const viradoNoLofi = () => !!(alerta || gesto || objeto && !seguraDeLado() || briga || visita || fantasma || pose.bracos || pose.susto || n < resumoAte || n < felizAte || n < acenoAte || (falando() && !dormindo()));
   // Só os visuais que já têm quarto aparecem de lado; os outros ficam na cena de sempre.
   const topoDoConsole = () => comLofi() ? VISOR.y : CONS.y;
