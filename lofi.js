@@ -1078,7 +1078,59 @@ const Lofi = (() => {
   const QUARTOS = { couro: () => [fundoCouro, frenteCouro], astronauta: () => [fundoAstro, frenteAstro], escafandro: () => [fundoMar, frenteMar], botanico: () => [fundoEstufa, frenteEstufa], detetive: () => [fundoNoir, frenteNoir], mago: () => [fundoBiblio, frenteBiblio], otaku: () => [fundoOtaku, frenteOtaku], armadura: () => [fundoForja, frenteForja] };
   const quarto = t => (QUARTOS[t] || QUARTOS.couro)();
   function fundo(ctx, op) { g = ctx; quarto(op.tema)[0](op); }
-  function frente(ctx, op) { g = ctx; quarto(op.tema)[1](op); }
+  // ---------- A luz da janela: feixes entrando no quarto, que mudam de cor e de ângulo com o sol ----------
+  // op.sol: 0 no nascer, 1 no pôr; op.tempo: o clima lá fora. De noite, só um brilho frio da cidade.
+  // Persiana (couro, detetive) corta o feixe em listras. Poeirinha flutua dentro da luz.
+  function corDoSol(sol) {
+    const P = [[0, [255, 170, 120]], [0.15, [255, 225, 180]], [0.5, [255, 248, 225]], [0.8, [255, 205, 140]], [1, [255, 130, 80]]];
+    for (let i = 1; i < P.length; i++) if (sol <= P[i][0]) { const [a, ca] = P[i - 1], [b, cb] = P[i], f = (sol - a) / (b - a); return ca.map((v, j) => Math.round(v + (cb[j] - v) * f)); }
+    return P[P.length - 1][1];
+  }
+  function luzDaJanela(op) {
+    const { noite, n, tema } = op, sol = op.sol == null ? 0.5 : op.sol;
+    const tempo = op.tempo || 'sol', chove = ['garoa', 'chuva', 'tempestade'].includes(tempo);
+    const forca = (noite ? 0.35 : 1) * (chove ? 0.25 : tempo === 'sol' ? 1 : 0.5);
+    const rgb = noite ? [150, 175, 255] : corDoSol(sol);
+    const baixo = noite ? 0.6 : 1 - Math.sin(sol * Math.PI);          // sol baixo: feixes compridos e inclinados
+    const inclina = noite ? -0.15 : (sol - 0.5) * -1.1;                // de manhã pende para um lado, de tarde para o outro
+    const fim = 278, alto = 90, comp = 70 + baixo * 118;                // até onde o feixe chega
+    const persiana = tema === 'couro' || tema === 'detetive';
+    const base = (noite ? 0.07 : 0.17 + baixo * 0.15) * forca;
+    if (base < 0.01) return;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    const cor = a => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(3)})`;
+    const FEIXES = [[50, 22, 1], [82, 12, 0.65], [104, 26, 1], [136, 10, 0.55]];
+    // o quarto todo pega a cor do sol baixo (nascer e pôr) e a janela brilha em volta
+    if (!noite) {
+      g.fillStyle = cor(0.1 * baixo * forca); g.fillRect(-4, -4, 188, 286);
+      g.globalAlpha = forca; halo(97, 150, 70, cor(0.16 + baixo * 0.1)); g.globalAlpha = 1;
+    }
+    for (const [x0, l, k] of FEIXES) {
+      for (let y = alto; y < Math.min(fim, alto + comp); y += 2) {      // em degraus de 2 px, sumindo devagar
+        const f = (y - alto) / comp, a = base * k * (1 - f) * (1 - f);
+        if (persiana && (y >> 1) % 3 === 0) continue;                    // as frestas da persiana
+        const x = Math.round(x0 + (y - alto) * inclina);
+        g.fillStyle = cor(a); g.fillRect(x, y, l + Math.round(f * 6), 2);
+      }
+    }
+    // a mancha de luz na mesa, onde os feixes batem
+    if (comp > 150) {
+      const y = 250, dx = Math.round((y - alto) * inclina);
+      g.fillStyle = cor(base * 0.9);
+      for (const [x0, l] of [[50, 22], [104, 26]]) for (let j = 0; j < 10; j += 2) if (!persiana || (j >> 1) % 2 === 0) g.fillRect(x0 + dx + 4 + j, y + j, l + 8, 2);
+    }
+    // poeirinha flutuando dentro da luz
+    if (!chove) for (let i = 0; i < 14; i++) {
+      const t = (n / (90 + i * 7) + i * 0.37) % 1, y = alto + 10 + t * Math.min(comp, 150), xb = [50, 82, 104, 136][i % 4];
+      const x = Math.round(xb + 8 + (y - alto) * inclina + Math.sin(n / 20 + i * 2) * 5);
+      const a = (noite ? 0.25 : 0.55) * forca * Math.sin(t * Math.PI) * (0.6 + 0.4 * Math.sin(n / 7 + i));
+      if (a > 0.03) { g.fillStyle = cor(a); g.fillRect(x, Math.round(y), 1, 1); }
+    }
+    g.restore();
+  }
+
+  function frente(ctx, op) { g = ctx; quarto(op.tema)[1](op); luzDaJanela(op); }
   function fundoCouro(op) {
     const { noite, n } = op;
     const parede = noite ? '#1c1838' : '#3a3258', paredeSombra = noite ? '#141029' : '#2c2648';

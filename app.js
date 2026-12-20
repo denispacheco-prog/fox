@@ -2384,7 +2384,7 @@
     const colar = (img, i, j) => { for (const [y, alt, d] of fatias) ctx.drawImage(img, 0, y, TV.l, alt, ox + d / 2 + i, oy + y + j, TV.l, alt); };
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) colar(silhueta, i, j);
     colar(tv, 0, 0);
-    Lofi.frente(ctx, { tema: temaDoLofi(), noite: c.noite, n, digita: maos.digita, k: maos.k });
+    Lofi.frente(ctx, { tema: temaDoLofi(), noite: c.noite, n, digita: maos.digita, k: maos.k, sol: c.sol, tempo: c.tipo });
   }
   // O topo da tela, no visor que o console ganha na cena lofi: humor ou o que falta, a placa e a temperatura
   function desenharVisor(c) {
