@@ -1,95 +1,115 @@
 'use strict';
-// Manchetes (do Reader, no mesmo endereço) e feriados (BrasilAPI).
+// As notícias que o Monitor SP mostra: as mesmas fontes, regras e dicionário de
+// lugares (monitor-sp/mapa.js e monitor-sp/dados/lugares.json, no mesmo endereço).
+// Se a seleção mudar lá (RX_*, padronizar, lugarDaNoticia, agruparOcorrencias), mude aqui.
 const Noticias = (() => {
   const MIN = 60000, HORA = 60 * MIN;
   const { ler, gravar } = Clima;
-  const PADRAO = ['Brasil', 'São Paulo'];
-  let itens = [], proxima = 0, buscando = false;
-  let temas = ler('temas');
-  if (!Array.isArray(temas)) temas = PADRAO;
+  let lista = [], ocorrencias = [], lugares = null, rxLugares = null, proxima = 0, buscando = false;
   let vistas = ler('vistas');
   if (!Array.isArray(vistas)) vistas = [];
-  const feriados = ler('feriados') || {};
 
-  // Troca sinais que a fonte do letreiro não tem.
-  const limpar = s => s.replace(/[‘’´`]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—−]/g, '-').replace(/…/g, '...').replace(/º/g, '°').replace(/ª/g, 'a').replace(/\s+/g, ' ').trim();
+  const limpar = s => String(s || '').replace(/\s+/g, ' ').trim();
   function encurtar(s, max) {
     if (s.length <= max) return s;
-    const c = s.slice(0, max - 3);
-    return c.slice(0, Math.max(c.lastIndexOf(' '), max / 2)) + '...';
+    const c = s.slice(0, max - 1);
+    return c.slice(0, Math.max(c.lastIndexOf(' '), max / 2)) + '…';
+  }
+  const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+  // ---------- Seleção do Monitor SP ----------
+  function prepararLugares(l) {
+    lugares = new Map(l.map(([nome, , , tipo]) => [nome, { nome, tipo }]));
+    l.forEach(([nome, , , , alvo]) => { if (lugares.has(alvo)) lugares.set(nome, lugares.get(alvo)); });
+    const nomes = l.map(x => x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    rxLugares = new RegExp(`(?<![\\p{L}\\p{N}])(?<!(?:Avenida|Av\\.|Rua|R\\.|Rodovia|Estrada|Marginal|marginal|Rio|rio|Córrego|Shopping|shopping|Viaduto|Ponte|Túnel|Colégio|Hospital) )(${nomes})(?![\\p{L}\\p{N}])`, 'gu');
+  }
+  const ESPECIFICIDADE = { ponto: 0, via: 1, estacao: 2, bairro: 3, distrito: 4, 'via-longa': 5 };
+  const RX_LINHA = /Linha\s+(\d{1,2})\s*[-–]\s*(Azul|Verde|Vermelha|Amarela|Lilás|Rubi|Diamante|Esmeralda|Turquesa|Coral|Safira|Jade|Prata|Ouro)/i;
+  const RX_CONTEXTO_SP = /São Paulo|SPTrans|Metrô|CPTM|capital paulista|paulistan/i;
+  const RX_NACIONAIS = /Cotidiano|^Agência Brasil$/;
+  const RX_NAO_CAPITAL = /(?:Universidade(?: Federal| Estadual)? de|governo(?: do estado)? de|governador(?:a)? de|estado de|interior(?: do estado)? de|litoral(?: norte| sul)? de|Grande) (?:São Paulo|SP)/giu;
+  const RX_CAPITAL = /São Paulo|capital paulista|paulistan|(?<![\p{L}])SP(?![\p{L}])/u;
+  const daCapital = txt => RX_CAPITAL.test(txt.replace(RX_NAO_CAPITAL, ''));
+  const padronizar = txt => (txt || '')
+    .replace(/(?<![\p{L}])(rua|avenida|av\.|[nd]a) (25 de m|23 de m)(arço|aio)(?!\p{L})/giu, (_, a, b, c) => `${a} ${b.slice(0, -1)}M${c}`)
+    .replace(/(?<![\p{L}])(?:av\.|avenida) (?=(?:d[aeo]s? )?[\p{Lu}\d])/giu, 'Avenida ')
+    .replace(/(?<![\p{L}])(?:rua|praça|largo|ladeira|marginal|estrada|viaduto|ponte|túnel|rodovia|parque) (?=(?:d[aeo]s? )?[\p{Lu}\d])/gu, m => m[0].toUpperCase() + m.slice(1));
+  function lugarDaNoticia(i) {
+    const achar = txt => [...padronizar(txt).matchAll(rxLugares)].map(m => lugares.get(m[1])).filter(Boolean);
+    let a = achar(i.title);
+    if (!a.length) a = achar(i.summary);
+    return a.sort((x, y) => ESPECIFICIDADE[x.tipo] - ESPECIFICIDADE[y.tipo])[0] || null;
+  }
+  const RX_OCORRENCIA = /inc[êe]ndi(?:o|a|ou|ado|ada)s?(?!\p{L})|(?:pega|pegam|pegou|pegaram|pegando) fogo|em chamas|fogo (?:atinge|atingiu|destr[óu]i|destruiu|consome)|desab(?:a|am|ou|aram|ar|amento|amentos)(?!\p{L})|soterra|explos(?:ão|ões) (?:em|no|na|de (?:gás|bueiro|botijão))|vazamento de gás|interdi(?:ta|tam|tou|tado|tada|tados|tadas|ção|ções)(?!\p{L})|queda de (?:avião|helicóptero|árvore|muro|marquise)/iu;
+  const RX_EXPLICA = /relembre|entenda|histórico|saiba|veja (?:como|o que)|por que|\?/i;
+  const palavras = txt => new Set(semAcento(txt).split(/[^a-z0-9]+/).filter(p => p.length > 3));
+  function agruparOcorrencias(itens) {
+    const grupos = [];
+    for (const i of itens.sort((a, b) => b.data - a.data)) {
+      const ps = palavras(i.titulo);
+      let g = grupos.find(x => i.lugar ? x.lugar === i.lugar
+        : !x.lugar && [...ps].filter(p => x.palavras.has(p)).length >= Math.min(ps.size, x.palavras.size) * 0.5);
+      if (!g) grupos.push(g = { lugar: i.lugar, palavras: ps, itens: [] });
+      g.itens.push(i);
+    }
+    return grupos.map(g => ({ ...(g.itens.find(i => !RX_EXPLICA.test(i.titulo)) || g.itens[0]), data: g.itens[0].data, titulos: g.itens.map(i => i.titulo),
+      grave: g.itens.length >= 5 && new Set(g.itens.map(i => i.fonte)).size >= 2 }));
+  }
+  function selecionar(itens) {
+    const ocs = [], outras = [], agora = Date.now();
+    for (const i of itens) {
+      if (!i || typeof i.title !== 'string') continue;
+      const ehSP = i.category === 'São Paulo' || i.source === 'Câmara Municipal de São Paulo', nacional = RX_NACIONAIS.test(i.source), data = Date.parse(i.date);
+      if (!(ehSP || nacional) || !(agora - data < 24 * HORA)) continue;
+      const texto = `${i.title} ${i.summary || ''}`;
+      if (nacional ? !daCapital(texto) : !/São Paulo|Mural/.test(i.source) && !RX_CONTEXTO_SP.test(texto)) continue;
+      const lugar = lugarDaNoticia(i), linha = RX_LINHA.exec(texto);
+      const item = { titulo: limpar(i.title), fonte: limpar(i.source), data, lugar: lugar ? lugar.nome : '' };
+      if (RX_OCORRENCIA.test(i.title) && i.source !== 'Câmara Municipal de São Paulo' && (lugar || daCapital(texto))) ocs.push(item);
+      else if (lugar || linha) outras.push({ ...item, lugar: item.lugar || `Linha ${+linha[1]}-${linha[2]}` });
+    }
+    ocorrencias = agruparOcorrencias(ocs); lista = outras.sort((a, b) => b.data - a.data);
   }
 
-  async function buscarManchetes() {
-    if (buscando || Date.now() < proxima) return;
+  async function buscar() {
+    if (buscando || document.hidden || Date.now() < proxima) return;
     buscando = true;
+    const pegar = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(30000), cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); };
     try {
-      const r = await fetch('../reader/manchetes.json', { signal: AbortSignal.timeout(15000), cache: 'no-cache' });
-      const j = r.ok && await r.json();
-      if (!j || !Array.isArray(j.items)) throw new Error('sem manchetes');
-      itens = j.items.filter(i => i && typeof i.title === 'string' && typeof i.category === 'string');
-      proxima = Date.now() + 30 * MIN;
+      if (!lugares) prepararLugares(await pegar('../monitor-sp/dados/lugares.json'));
+      selecionar((await pegar('../reader/reader.json')).items || []);
+      proxima = Date.now() + 15 * MIN;
     } catch { proxima = Date.now() + 5 * MIN; }
     buscando = false;
   }
 
-  // ---------- Feriados: nacionais da BrasilAPI, mais os de São Paulo ----------
-  const LOCAIS = { '01-25': 'Aniversário de São Paulo', '07-09': 'Revolução de 1932' };
-  const tentou = {};
-  async function buscarFeriados(ano) {
-    if (feriados[ano] || Date.now() - tentou[ano] < HORA) return;
-    tentou[ano] = Date.now();
-    try {
-      const r = await fetch('https://brasilapi.com.br/api/feriados/v1/' + ano, { signal: AbortSignal.timeout(15000) });
-      const j = r.ok && await r.json();
-      if (!Array.isArray(j) || !j.length) return;
-      feriados[ano] = Object.fromEntries(j.map(f => [f.date, f.name]));
-      gravar('feriados', feriados);
-    } catch { /* tenta de novo em uma hora */ }
+  // ---------- O que o Fox usa ----------
+  function marcar(titulos) { vistas = [...vistas, ...titulos].slice(-200); gravar('vistas', vistas); }
+  const pronta = (i, forte) => ({ titulo: i.lugar || 'São Paulo', texto: encurtar(i.titulo, 130), fonte: encurtar(i.fonte, 44), forte });
+  // Ocorrência nova (incêndio, desabamento, interdição): avisa assim que aparece.
+  function proximaOcorrencia() {
+    const o = ocorrencias.find(x => Date.now() - x.data < 6 * HORA && !x.titulos.some(t => vistas.includes(t)));
+    if (!o) return null;
+    marcar(o.titulos);
+    return pronta(o, true);
   }
-  const amanha = d => new Date(Date.parse(d + 'T12:00:00Z') + 24 * HORA).toISOString().slice(0, 10);
-  function feriado(dia) {
-    const f = (feriados[dia.slice(0, 4)] || {})[dia] || LOCAIS[dia.slice(5)];
-    return f && limpar(f.replace(/Confraternização mundial/i, 'Ano-Novo'));
-  }
-
-  function verificar() {
-    if (document.hidden) return;
-    buscarManchetes();
-    const hoje = Clima.dia();
-    buscarFeriados(hoje.slice(0, 4));
-    if (hoje.slice(5, 7) === '12') buscarFeriados(String(+hoje.slice(0, 4) + 1));
-  }
-
-  // Uma manchete por hora, de até 6 horas atrás, sem repetir
-  const serve = i => temas.includes(i.category) && Date.now() - Date.parse(i.date) < 6 * HORA && !vistas.includes(i.title);
-  function proximaManchete(forcar) {
-    const ultima = ler('noticia') || 0;
-    if (!forcar && Date.now() - ultima < HORA) return null;
-    const i = itens.find(serve);
+  // Das outras, uma por hora, de até 6 horas atrás, sem repetir.
+  function proximaNoticia(forcar) {
+    if (!forcar && Date.now() - (ler('noticia') || 0) < HORA) return null;
+    const i = lista.find(x => Date.now() - x.data < 6 * HORA && !vistas.includes(x.titulo)) || (forcar ? lista[0] : null);
     if (!i) return null;
-    if (!forcar) {
-      vistas = [...vistas, i.title].slice(-200);
-      gravar('vistas', vistas); gravar('noticia', Date.now());
-    }
-    const fonte = limpar(String(i.source || '').split(/ [—-] | \(/)[0]);
-    return { tema: i.category, texto: encurtar(limpar(i.title), 110) + (fonte ? ' Fonte: ' + encurtar(fonte, 24) : '') };
-  }
-  // Uma manchete qualquer do dia, para a capa do jornal (não conta como vista)
-  function umaManchete() {
-    const op = itens.filter(i => temas.includes(i.category) && Date.now() - Date.parse(i.date) < 24 * HORA);
-    const i = op[Math.random() * op.length | 0];
-    return i ? limpar(i.title) : null;
+    if (!forcar) { marcar([i.titulo]); gravar('noticia', Date.now()); }
+    return pronta(i, false);
   }
   return {
     iniciar() {
-      verificar();
-      setInterval(verificar, MIN);
-      document.addEventListener('visibilitychange', verificar);
-      window.addEventListener('online', () => { proxima = 0; verificar(); });
+      buscar(); setInterval(buscar, MIN);
+      document.addEventListener('visibilitychange', buscar);
+      window.addEventListener('online', () => { proxima = 0; buscar(); });
     },
-    proximaManchete, umaManchete, feriado, amanha,
-    temas: () => [...new Set([...itens.map(i => i.category), ...temas])],
-    escolhidos: () => temas,
-    escolher(l) { temas = l; gravar('temas', l); },
+    proximaOcorrencia, proximaNoticia,
+    graves: () => ocorrencias.filter(o => o.grave),
+    contagem: () => `${ocorrencias.length} ocorrências, ${lista.length} notícias`,
   };
 })();

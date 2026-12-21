@@ -4,54 +4,30 @@
 <meta charset="utf-8">
 <title>Fox</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0c0a12">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
+<link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="palco"><canvas id="tela" width="180" height="390" role="img" aria-label="Fox num console portátil, com São Paulo ao fundo"></canvas></div>
-<form id="painel" class="caixa" hidden>
+<div id="palco"><canvas id="tela" role="img" aria-label="Fox, um alienígena verde de cabelo rosa, ao computador diante de uma janela grande com vista para São Paulo"></canvas></div>
+<form id="painel" hidden>
   <h1>Fox</h1>
-  <label>Silêncio das <input type="time" name="ini" required></label>
-  <label>até <input type="time" name="fim" required></label>
-  <label><input type="checkbox" name="levantar"> Levantar (50 min)</label>
-  <label><input type="checkbox" name="agua"> Beber água (90 min)</label>
-  <label><input type="checkbox" name="olhos"> Descansar os olhos (20 min)</label>
-  <label><input type="checkbox" name="dormirOn"> Hora de dormir <input type="time" name="dormir" required></label>
-  <label><input type="checkbox" name="feriados"> Feriados</label>
-  <label><input type="checkbox" name="noticias"> Notícias (1 por hora)</label>
-  <label><input type="checkbox" name="metro"> Avisos do metrô</label>
-  <label><input type="checkbox" name="onibus"> Ônibus chegando</label>
-  <details><summary>Horários do ônibus</summary>
-    <label>Ida <input type="time" name="idaIni" required> às <input type="time" name="idaFim" required></label>
-    <label>Volta <input type="time" name="voltaIni" required> às <input type="time" name="voltaFim" required></label>
-    <label>Avisar <input type="number" name="onibusMin" min="2" max="30" required> min antes</label>
-    <p id="onibusSituacao"></p></details>
-  <details><summary>Assuntos das notícias</summary><section id="temas"></section></details>
-  <a class="link" href="../monitor-sp/" target="_blank" rel="noopener">Abrir o Monitor SP ↗</a>
+  <label class="linha">Notícias da cidade <input type="checkbox" name="noticias"></label>
+  <label class="linha">Metrô e trem <input type="checkbox" name="metro"></label>
+  <label class="linha">Só avisos do tempo das <input type="time" name="ini" required></label>
+  <label class="linha">até <input type="time" name="fim" required></label>
+  <a href="../monitor-sp/" target="_blank" rel="noopener">Abrir o Monitor SP</a>
   <div><button type="button" id="fechar">Cancelar</button><button type="submit">Salvar</button></div>
 </form>
-<form id="tarefas" class="caixa" hidden autocomplete="off">
-  <h1>Tarefas de hoje</h1>
-  <p>Até três. Marque quando terminar.</p>
-  <label class="tarefa"><input type="checkbox" name="f0" aria-label="Feita"><input type="text" name="t0" maxlength="40" placeholder="Tarefa 1" enterkeyhint="next"></label>
-  <label class="tarefa"><input type="checkbox" name="f1" aria-label="Feita"><input type="text" name="t1" maxlength="40" placeholder="Tarefa 2" enterkeyhint="next"></label>
-  <label class="tarefa"><input type="checkbox" name="f2" aria-label="Feita"><input type="text" name="t2" maxlength="40" placeholder="Tarefa 3" enterkeyhint="done"></label>
-  <div><button type="button" id="fecharTarefas">Cancelar</button><button type="submit">Salvar</button></div>
-</form>
 <pre id="debug" hidden></pre>
-<script src="sprites.js"></script>
-<script src="estilos.js"></script>
-<script src="lofi.js"></script>
+<script src="cena.js"></script>
+<script src="personagem.js"></script>
+<script src="fox.js"></script>
 <script src="weather.js"></script>
 <script src="news.js"></script>
 <script src="cidade.js"></script>
-<script src="onibus.js"></script>
-<script src="palavras.js"></script>
-<script src="xadrez.js"></script>
-<script src="jogo-xadrez.js"></script>
-<script src="jogos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
