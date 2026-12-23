@@ -22,3 +22,6 @@ html, body { background: #0c0a12; overflow: hidden; overscroll-behavior: none; t
 #painel div { display: flex; gap: 12px; margin-top: 12px; }
 #painel button { flex: 1; min-height: 48px; border-radius: 24px; }
 #painel button[type=submit] { background: #1d7af2; border-color: #1d7af2; color: #fff; }
+/* Janelinha do computador (janela.html): o recorte de y 450 a 1950 sempre inteiro; sobra céu em cima numa janela alta e faixa escura dos lados numa larga */
+.mesa #palco { display: block; }
+.mesa #tela { position: absolute; left: 50%; width: min(100vw, 72vh); aspect-ratio: 1080 / 2340; top: calc(50vh - min(100vw, 72vh) * 1.1111); transform: translateX(-50%); }

@@ -4,6 +4,8 @@
   const $ = i => document.getElementById(i), qs = new URLSearchParams(location.search), DEBUG = qs.has('debug');
   const teste = (k, lista) => DEBUG && lista.includes(qs.get(k)) ? qs.get(k) : null;
   const MIN = 60000;
+  // Na janelinha do computador (janela.html) só aparece um recorte da cena: de y 450 a 1950.
+  const MESA = document.body.classList.contains('mesa');
   const quadroEl = $('tela'), c = quadroEl.getContext('2d', { alpha: false });
   if (DEBUG) addEventListener('error', e => { $('debug').hidden = false; $('debug').textContent += `\nERRO ${e.message} ${e.lineno}`; });
 
@@ -84,8 +86,11 @@
   function mostrar(tipo, titulo, texto, op = {}) {
     saindo = null;
     aviso = { tipo, titulo, texto, fonte: op.fonte || '', pose: op.pose || (tipo === 'agora' ? 'pesquisar' : tipo), ini: Date.now(), ate: Date.now() + (op.dura || 45) * 1000 };
+    if (tipo !== 'agora') tituloDaJanela(aviso);
   }
-  function fechar() { saindo = aviso; saindo.foi = Date.now(); aviso = null; livreEm = Date.now() + 20000; }
+  // Na mesa, o aviso também aparece no título da janela.
+  function tituloDaJanela(v) { if (!MESA) return; const t = v ? `● ${v.titulo} · Fox` : 'Fox'; try { document.title = t; if (parent !== window) parent.document.title = t; } catch { /* outra origem */ } }
+  function fechar() { tituloDaJanela(null); saindo = aviso; saindo.foi = Date.now(); aviso = null; livreEm = Date.now() + 20000; }
   function procurarAvisos() {
     if (aviso) { if (Date.now() > aviso.ate) fechar(); return; }
     if (DEBUG && qs.has('noticia') && !testado) { const a = Noticias.proximaNoticia(true); if (a) { testado = true; mostrar('noticia', a.titulo, a.texto, a); } return; }
@@ -188,7 +193,7 @@
     if (saindo && Date.now() - saindo.foi > 450) saindo = null;
     const v = aviso || saindo; if (!v) return;
     const k = Math.min(1, (Date.now() - v.ini) / 600), e = (1 - (1 - k) ** 3) * (aviso ? 1 : 1 - sobe((Date.now() - v.foi) / 450)), cor = CORES[v.tipo];
-    c.save(); c.globalAlpha = e; c.translate(0, -30 * (1 - e)); c.font = '500 54px Outfit,sans-serif';
+    c.save(); c.globalAlpha = e; c.translate(0, (MESA ? 330 : 0) - 30 * (1 - e)); c.font = '500 54px Outfit,sans-serif';
     const L = v.texto.split('\n').flatMap(l => linhas(l, 780)), h = 128 + L.length * 66 + (v.fonte ? 52 : 0);
     caixa(c, 96, 136, 888, h, 36, 'rgba(18,14,30,.88)'); oval(c, 152, 192, 11, 11, cor);
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = cor; c.font = '500 36px Outfit,sans-serif'; c.fillText(v.titulo, 180, 194, 760);
@@ -200,6 +205,11 @@
     const s = c.createLinearGradient(0, 1800, 0, 1922); s.addColorStop(0, 'rgba(12,10,18,0)'); s.addColorStop(1, '#0c0a12');
     c.fillStyle = s; c.fillRect(0, 1800, 1080, 160); c.fillStyle = '#0c0a12'; c.fillRect(0, 1959, 1080, 381);
     const m = Clima.minutos(), lz = mix(P.luz, '#ffffff', .35), dois = v => String(v).padStart(2, '0');
+    if (MESA) {                                    // pequeno, no pé do recorte
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = css(lz); c.font = '200 120px Outfit,sans-serif'; c.fillText(`${dois(m / 60 | 0)}:${dois(m % 60)}`, 540, 1832);
+      c.font = '400 40px Outfit,sans-serif'; c.fillStyle = css(lz, .8); c.fillText(rodape(), 540, 1912, 960);
+      return;
+    }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = css(lz); c.font = '200 190px Outfit,sans-serif'; c.fillText(`${dois(m / 60 | 0)}:${dois(m % 60)}`, 540, 2068);
     c.font = '400 42px Outfit,sans-serif'; c.fillStyle = css(lz, .75); c.fillText(rodape(), 540, 2212, 960);
     if (bateria && !bateria.charging) { c.font = '400 34px Outfit,sans-serif'; c.fillStyle = bateria.level <= .2 ? '#ffb040' : css(lz, .5); c.fillText(`fora da tomada, ${Math.round(bateria.level * 100)}%`, 540, 2278, 960); }
@@ -243,7 +253,7 @@
   const DEGRAUS = [1, .75, .6];
   let degrau = 0, ant = 0, soma = 0, quantos = 0, ms = 0;
   function medir(dif) {
-    if (dif > 400) { soma = quantos = 0; return; }
+    if (MESA || dif > 400) { soma = quantos = 0; return; }
     soma += dif; if (++quantos < 120) return;
     ms = soma / quantos; soma = quantos = 0;
     if (ms > 52 && degrau < DEGRAUS.length - 1 && acaoAgora() !== 'dormir') preparar(DEGRAUS[++degrau]);
@@ -251,7 +261,7 @@
   const calmo = matchMedia('(prefers-reduced-motion: reduce)');
   function laco(agora) {
     requestAnimationFrame(laco);
-    const dif = agora - ant, passo = calmo.matches ? 1000 : mexendo() || saindo || aviso && Date.now() - aviso.ini < 700 ? 14 : acaoAgora() === 'dormir' ? 60 : 30;   // mais quadros só enquanto algo se move
+    const dif = agora - ant, passo = calmo.matches ? 1000 : mexendo() || saindo || aviso && Date.now() - aviso.ini < 700 ? 14 : acaoAgora() === 'dormir' ? 60 : MESA ? 50 : 30;   // mais quadros só enquanto algo se move
     if (dif < passo) return;
     ant = agora; const dt = Math.min(.12, dif / 1000); if (!calmo.matches) tempo += dt;
     if (passo === 30) medir(dif);
@@ -260,13 +270,14 @@
   }
 
   // Contra marcas na tela: tudo se desloca alguns pixels a cada 4 minutos.
-  function deslocar() { const i = Date.now() / (4 * MIN) | 0; quadroEl.style.transform = `translate(${[0, 3, 0, -3][i % 4]}px, ${[-3, 0, 3, 0][i % 4]}px) scale(1.016)`; }
+  function deslocar() {
+    if (MESA) return; const i = Date.now() / (4 * MIN) | 0; quadroEl.style.transform = `translate(${[0, 3, 0, -3][i % 4]}px, ${[-3, 0, 3, 0][i % 4]}px) scale(1.016)`; }
   function cadaSegundo() { if (document.hidden) return; const a = Date.now(); rotina(a); procurarAvisos(); conferirRoupa(a); deslocar(); }
 
   // ---------- Tela acesa, toques e painel ----------
   let trava = null;
   async function manterAcesa() {
-    if (!('wakeLock' in navigator) || document.hidden || trava && !trava.released) return;
+    if (MESA || !('wakeLock' in navigator) || document.hidden || trava && !trava.released) return;
     try { trava = await navigator.wakeLock.request('screen'); } catch { /* tenta de novo no próximo toque */ }
   }
   document.addEventListener('visibilitychange', manterAcesa);
@@ -287,7 +298,7 @@
     if (aviso) fechar(); else mostrarResumo();
     manterAcesa(); Clima.toque();
     // Às vezes o Android diz que está em tela cheia, mas ainda reserva o espaço das barras.
-    if (!document.fullscreenElement && (screen.height - innerHeight > 20 || !matchMedia('(display-mode: fullscreen)').matches))
+    if (!MESA && !document.fullscreenElement && (screen.height - innerHeight > 20 || !matchMedia('(display-mode: fullscreen)').matches))
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
@@ -303,7 +314,10 @@
   if (DEBUG) window.Prova = { ir: a => { pose = a; trocaEm = livreEm = Infinity; aviso = null; }, passo: n => { while (n--) desenhar(tempo += 1 / 60, 1 / 60); return quadroEl; } };
 
   // ---------- Início ----------
-  preparar(DEBUG && +qs.get('resolucao') || 1);
+  // Na mesa, a resolução acompanha o tamanho da janela (de 0,3 a 1).
+  const resMesa = () => Math.min(1, Math.max(.3, Math.ceil(devicePixelRatio * Math.max(innerWidth, innerHeight * 1080 / 1500) / 108) / 10));
+  preparar(MESA ? resMesa() : DEBUG && +qs.get('resolucao') || 1);
+  if (MESA) { let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (resMesa() !== Q) preparar(resMesa()); }, 300); }); }
   Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar();
   document.fonts.load('500 40px Outfit').then(() => { fonte = 1; }).catch(() => {});
   cadaSegundo(); setInterval(cadaSegundo, 1000); comecar(acaoAgora()); requestAnimationFrame(laco); manterAcesa();
