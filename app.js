@@ -91,10 +91,13 @@
   // Na mesa, o aviso também aparece no título da janela.
   function tituloDaJanela(v) { if (!MESA) return; const t = v ? `● ${v.titulo} · Fox` : 'Fox'; try { document.title = t; if (parent !== window) parent.document.title = t; } catch { /* outra origem */ } }
   function fechar() { tituloDaJanela(null); saindo = aviso; saindo.foi = Date.now(); aviso = null; livreEm = Date.now() + 20000; }
+  const foraDoNormal = () => [...Radar.problemas(), ...Cidade.problemas()];   // o risco com chuva forte vem primeiro
   function procurarAvisos() {
     if (aviso) { if (Date.now() > aviso.ate) fechar(); return; }
     if (DEBUG && qs.has('noticia') && !testado) { const a = Noticias.proximaNoticia(true); if (a) { testado = true; mostrar('noticia', a.titulo, a.texto, a); } return; }
     if (Date.now() < livreEm || madrugada() && !(DEBUG && qs.has('alerta'))) return;
+    const r = Radar.proximoAviso();                 // vale também no horário de só avisos do tempo
+    if (r) return mostrar('alerta', r.titulo, r.texto, { dura: 120 });
     const w = Clima.proximoAviso();
     if (w) return w.id === 'sol' ? mostrar('agora', 'Pôr do sol', w.texto, { pose: 'janela', dura: 60 }) : mostrar('alerta', 'Tempo', w.texto, { dura: 90 });
     if (silencio()) return;
@@ -106,7 +109,7 @@
   }
   const CEU = { sol: 'céu limpo', nublado: 'nublado', garoa: 'garoa', chuva: 'chuva', tempestade: 'tempestade' };
   function mostrarResumo() {
-    const w = Clima.agora(), p = [], fora = Cidade.problemas().map(x => x.curto);
+    const w = Clima.agora(), p = [], fora = foraDoNormal().map(x => x.curto);
     if (w.temp !== undefined) p.push(`${Math.round(w.temp)}°, sensação de ${Math.round(w.sens)}°, ${CEU[w.tipo]}`);
     if (Cidade.resumoMetro()) p.push(Cidade.resumoMetro());
     for (const f of fora.slice(0, 3)) p.push(f[0].toUpperCase() + f.slice(1));
@@ -114,7 +117,7 @@
     mostrar('agora', w.velho ? `Às ${w.hora}` : 'Agora', p.join('\n') || 'Ainda sem dados da cidade', { dura: 12, pose: madrugada() ? 'pesquisar' : pose });
   }
   function rodape() {
-    const w = Clima.agora(), fora = Cidade.problemas(), p = [];
+    const w = Clima.agora(), fora = foraDoNormal(), p = [];
     if (w.temp !== undefined) p.push(`${Math.round(w.temp)}°${w.velho ? ` às ${w.hora}` : ''}`);
     if (fora.length) p.push(fora.length > 1 ? `${fora.length} pontos de atenção` : fora[0].curto);
     else if (chovendo()) p.push(CEU[w.tipo]);
@@ -266,7 +269,7 @@
     ant = agora; const dt = Math.min(.12, dif / 1000); if (!calmo.matches) tempo += dt;
     if (passo === 30) medir(dif);
     desenhar(tempo, calmo.matches ? 9 : dt);
-    if (DEBUG) { $('debug').hidden = qs.has('limpo'); if (tempo % 1 < dt) $('debug').textContent = `intervalo ${ms.toFixed(0)} ms, resolução ${Q}\n${acaoAgora()}, ${vestido.join(', ')}\n${Clima.agora().tipo}, luz ${P.h.toFixed(2)}\n${Cidade.contagem()}\n${Noticias.contagem()}`; }
+    if (DEBUG) { $('debug').hidden = qs.has('limpo'); if (tempo % 1 < dt) $('debug').textContent = `intervalo ${ms.toFixed(0)} ms, resolução ${Q}\n${acaoAgora()}, ${vestido.join(', ')}\n${Clima.agora().tipo}, luz ${P.h.toFixed(2)}\n${Cidade.contagem()}\n${Radar.contagem()}\n${Noticias.contagem()}`; }
   }
 
   // Contra marcas na tela: tudo se desloca alguns pixels a cada 4 minutos.
@@ -318,7 +321,7 @@
   const resMesa = () => Math.min(1, Math.max(.3, Math.ceil(devicePixelRatio * Math.max(innerWidth, innerHeight * 1080 / 1500) / 108) / 10));
   preparar(MESA ? resMesa() : DEBUG && +qs.get('resolucao') || 1);
   if (MESA) { let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (resMesa() !== Q) preparar(resMesa()); }, 300); }); }
-  Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar();
+  Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar(); Radar.iniciar();
   document.fonts.load('500 40px Outfit').then(() => { fonte = 1; }).catch(() => {});
   cadaSegundo(); setInterval(cadaSegundo, 1000); comecar(acaoAgora()); requestAnimationFrame(laco); manterAcesa();
 
