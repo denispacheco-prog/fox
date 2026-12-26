@@ -6,6 +6,7 @@ const Cidade = (() => {
   const PROXY = 'https://script.google.com/macros/s/AKfycbyV2j9g8KfbdoUKz5O16n6G7EWsoluJ1H3oFwnngugt_MQ_03Wfa52wV-EnEpUzIzqp/exec';
   const URL_METRO = 'https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php';
   const URL_CPTM = 'https://api.cptm.sp.gov.br/AppCPTM/v1/Linhas/ObterStatus';
+  const URL_TRIVIA = 'https://www.triviatrens.com.br/helper/', CONCEDIDAS = ['6', '7', '8', '9', '11', '12', '13'];   // como no Monitor
   const URL_ENEL = 'https://www.enel.com.br/pt-saopaulo/Informativos/mapa-falta-de-luz.html';
   const URL_CGE = 'https://www.cgesp.org/v3/alagamentos.jsp';
   const MIN = 60000, SEM_LUZ_MIN = 3000;            // clientes sem luz num distrito para virar aviso
@@ -54,6 +55,17 @@ const Cidade = (() => {
   async function buscarTrem() {
     for (const l of JSON.parse(await viaProxy(URL_CPTM))) if (NOMES[l.linhaId]) linhas[l.linhaId] = { nivel: classificar(l.status), texto: limpar(l.status), descricao: limpar(l.descricao) };
   }
+  // ---------- Linhas concedidas, reunidas no site da Trivia Trens ----------
+  async function buscarConcessoes() {
+    const r = await Promise.allSettled(['owner-line-statuses', 'line-statuses'].map(async u => JSON.parse(await viaProxy(`${URL_TRIVIA}${u}?t=${janela()}`)))), vistas = new Set();
+    for (const { value } of r) for (const g of [value?.data ?? []].flat()) for (const l of g.listItem || []) {
+      if (!CONCEDIDAS.includes(l.code) || !l.status) continue;
+      const texto = limpar(l.status).replace(/([a-zà-ú])([A-Z])/g, '$1 $2'), desc = limpar(l.description);
+      vistas.add(l.code);   // manutenção programada é quase diária: não vira aviso
+      linhas[l.code] = { nivel: /programada/i.test(texto) ? 'programada' : classificar(texto), texto, descricao: desc.toLowerCase() === texto.toLowerCase() ? '' : desc, lido: Date.now() };
+    }
+    for (const n of CONCEDIDAS) if (!vistas.has(n) && Date.now() - (linhas[n]?.lido || 0) > VALE) delete linhas[n];
+  }
   // ---------- Falta de luz (Enel) e alagamentos (CGE) ----------
   async function buscarLuz() {
     const d = JSON.parse((await pagina(`${URL_ENEL}?t=${janela()}`)).getElementById('faltaEnergiaTableData').getAttribute('value'));
@@ -75,7 +87,7 @@ const Cidade = (() => {
   async function verificar() {
     if (document.hidden || Date.now() < proxima) return;
     proxima = Date.now() + (Clima.minutos() < 360 ? 30 : 10) * MIN;   // de madrugada, menos buscas
-    await Promise.allSettled([buscarMetro(), buscarTrem(), buscarLuz(), buscarAlagamentos()]);
+    await Promise.allSettled([buscarMetro(), buscarTrem(), buscarConcessoes(), buscarLuz(), buscarAlagamentos()]);
   }
 
   // ---------- O que o Fox usa ----------
@@ -90,7 +102,7 @@ const Cidade = (() => {
       p.push({ id: 'alagamento', marca: alagamentos.map(a => a.id + a.passa).sort().join('|'), titulo: n > 1 ? `${n} alagamentos ativos` : 'Alagamento', texto: `${pior.local}, ${pior.bairro}${pior.passa ? ': dá para passar' : ': intransitável'}`,
         curto: n > 1 ? `${n} alagamentos ativos` : `alagamento em ${pior.bairro}` });
     }
-    if (Date.now() - lidas.metro < VALE) for (const [num, s] of Object.entries(linhas)) if (s.nivel === 'grave' || s.nivel === 'atencao')
+    for (const [num, s] of Object.entries(linhas)) if (Date.now() - (s.lido || lidas.metro) < VALE && (s.nivel === 'grave' || s.nivel === 'atencao'))
       p.push({ id: 'linha' + num, marca: s.nivel + s.texto + s.descricao, titulo: nomeDa(num), texto: encurtar(s.descricao.length > 24 ? s.descricao : s.descricao ? `${s.texto}. ${s.descricao}` : s.texto, 150), curto: `${nomeDa(num)}: ${s.texto.toLowerCase()}` });
     if (Date.now() - lidas.luz < VALE) for (const r of luz.filter(x => x.n >= SEM_LUZ_MIN))
       p.push({ id: 'luz' + r.nome, marca: r.n >= 10000 ? 'muito' : 'sim', titulo: 'Falta de luz', texto: `${milhar(r.n)} clientes sem luz em ${r.nome}`, curto: `falta de luz em ${r.nome}` });
