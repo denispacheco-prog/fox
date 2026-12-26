@@ -20,6 +20,8 @@ na tomada. Feito em HTML, CSS e JavaScript puros, sem build.
   - alagamentos ativos (CGE), metrô e trem com problema, 3 mil clientes ou mais sem luz num distrito (Enel);
   - notícias da capital com lugar ou linha no mapa do Monitor: ocorrências na hora, outras uma por hora.
 - **Tocar:** fecha o aviso ou mostra o resumo de agora. **Segurar:** painel de ajustes.
+- **Botão de ônibus** (opcional): o ônibus pequeno no canto de baixo compara, na hora, ônibus e metrô: quando sair e quando
+  chega (~ é estimativa). De manhã mostra a ida; depois do meio-dia, a volta. Só aparece em quem abriu um link `#jornada=`.
 - **Roupa e cabelo** mudam sozinhos. A base é o suéter com o cabelo bagunçado; topete e coque
   aparecem em alguns dias. Chuva: capa. Sensação de 30 graus ou mais: roupa leve. 17 ou menos: suéter ou moletom.
 - **Trem:** a cada 6 minutos, um trem de superfície cruza a cidade, uma vez em cada sentido; das 0h às 4h, não circula.
@@ -30,6 +32,7 @@ na tomada. Feito em HTML, CSS e JavaScript puros, sem build.
 - `cena.js`: luz do dia, cidade e quarto. `personagem.js`: rosto, cabelos e roupas. `fox.js`: poses e movimento.
 - `weather.js`: clima. `cidade.js`: metrô, trem, luz e alagamentos. `news.js`: notícias.
 - `radar.js`: chuva forte (RainViewer) sobre as áreas de risco da Prefeitura.
+- `jornada.js`: o botão de ônibus. Linhas, pontos e tempos a pé ficam só no aparelho: nunca no código nem nos commits.
 - `app.js`: rotina, avisos, desenho de cada quadro e toques. `sw.js`: uso sem internet.
 
 ## Regras

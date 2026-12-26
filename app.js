@@ -40,7 +40,7 @@
     trocaEm = agora + (DEBUG && qs.has('rapido') ? 6000 : (4 + 4 * Math.random()) * MIN);
   }
   function acaoAgora() {
-    return teste('acao', Object.keys(ALVOS)) || (aviso ? aviso.pose : madrugada() && Date.now() > acordadoAte ? 'dormir' : pose);
+    return teste('acao', Object.keys(ALVOS)) || Jornada.pose() || (aviso ? aviso.pose : madrugada() && Date.now() > acordadoAte ? 'dormir' : pose);
   }
 
   // ---------- Clima, luz e época ----------
@@ -93,6 +93,7 @@
   function fechar() { tituloDaJanela(null); saindo = aviso; saindo.foi = Date.now(); aviso = null; livreEm = Date.now() + 20000; }
   const foraDoNormal = () => [...Radar.problemas(), ...Cidade.problemas()];   // o risco com chuva forte vem primeiro
   function procurarAvisos() {
+    if (Jornada.aberta()) return;                  // um cartão por vez
     if (aviso) { if (Date.now() > aviso.ate) fechar(); return; }
     if (DEBUG && qs.has('noticia') && !testado) { const a = Noticias.proximaNoticia(true); if (a) { testado = true; mostrar('noticia', a.titulo, a.texto, a); } return; }
     if (Date.now() < livreEm || madrugada() && !(DEBUG && qs.has('alerta'))) return;
@@ -258,7 +259,7 @@
       oval(c, x, y, 25, 25, css(mix(cor, '#2a2440', .45 * (1 - lig)))); oval(c, x + 7, y - 8, 7, 7, 'rgba(255,255,255,.8)');
     }
     c.restore();
-    relogio(); cartao();
+    relogio(); Jornada.icone(c, P, sobreIcone); cartao(); Jornada.cartao(c);
     const escuro = !madrugada() ? 0 : A === 'dormir' ? .55 : .25; veu = veu === null ? escuro : veu + (escuro - veu) * (1 - Math.exp(-dt * 1.8));
     if (veu > .004) { c.fillStyle = `rgba(0,0,0,${veu})`; c.fillRect(0, 0, 1080, 2340); }   // tela AMOLED no escuro
   }
@@ -300,14 +301,21 @@
   function abrirPainel() {
     foiLongo = true;
     for (const k in config) painel.elements[k][typeof config[k] === 'boolean' ? 'checked' : 'value'] = config[k];
+    $('copiar-jornada').hidden = !Jornada.link(); $('copiar-jornada').textContent = 'Copiar minha jornada para outro aparelho';
     painel.hidden = false;
   }
   palco.addEventListener('pointerdown', e => { foiLongo = false; inicio = [e.clientX, e.clientY]; clearTimeout(segurando); segurando = setTimeout(abrirPainel, 800); });
   palco.addEventListener('pointermove', e => { if (inicio && Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 15) clearTimeout(segurando); });
   for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => clearTimeout(segurando));
-  palco.addEventListener('click', () => {
+  let sobreIcone = false;
+  const noIcone = e => { const r = quadroEl.getBoundingClientRect(); return Jornada.dentro((e.clientX - r.left) / r.width * 1080, (e.clientY - r.top) / r.height * 2340); };
+  palco.addEventListener('pointermove', e => { sobreIcone = e.pointerType === 'mouse' && noIcone(e); palco.style.cursor = sobreIcone ? 'pointer' : ''; });
+  palco.addEventListener('pointerleave', () => { sobreIcone = false; });
+  palco.addEventListener('click', e => {
     if (foiLongo) { foiLongo = false; return; }
     if (!painel.hidden) return;
+    if (noIcone(e)) { if (aviso) fechar(); saindo = null; Jornada.pedir(); manterAcesa(); return; }
+    if (Jornada.aberta()) { Jornada.fechar(); return; }
     acordadoAte = Date.now() + 40000;
     if (aviso) fechar(); else mostrarResumo();
     manterAcesa(); Clima.toque();
@@ -316,6 +324,10 @@
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
+  $('copiar-jornada').addEventListener('click', async e => {
+    e.preventDefault();
+    try { await navigator.clipboard.writeText(Jornada.link()); e.target.textContent = 'Link copiado. Não publique: ele mostra seus pontos.'; } catch { e.target.textContent = 'O navegador não deixou copiar'; }
+  });
   $('fechar').addEventListener('click', () => { painel.hidden = true; });
   painel.addEventListener('submit', e => {
     e.preventDefault();

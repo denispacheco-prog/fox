@@ -29,8 +29,10 @@
 // O Fox numa janelinha que fica por cima das outras (Picture-in-Picture de documento, Chrome e Edge).
 const lugar = document.getElementById('lugar'), botao = document.getElementById('soltar');
 const W = 240, H = 333;
-let solto = null;
-function quadro() { const f = document.createElement('iframe'); f.src = 'janela.html'; f.title = 'Fox'; return f; }
+let solto = null, marca = /^#jornada=/.test(location.hash) ? location.hash : '';   // o link da jornada segue para o Fox e sai do endereço
+if (marca) history.replaceState(null, '', location.pathname);
+addEventListener('hashchange', () => location.reload());
+function quadro() { const f = document.createElement('iframe'); f.src = 'janela.html' + marca; marca = ''; f.title = 'Fox'; return f; }
 function aqui() { solto = null; lugar.replaceChildren(quadro()); botao.textContent = 'Soltar no canto da tela'; }
 async function soltar() {
   if (solto) { solto.focus(); return; }

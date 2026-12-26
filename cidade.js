@@ -132,6 +132,7 @@ const Cidade = (() => {
       window.addEventListener('online', () => { proxima = 0; verificar(); });
     },
     problemas, proximoAviso, resumoMetro,
+    linha: n => { const s = linhas[n]; return s && Date.now() - (s.lido || lidas.metro) < VALE ? s : null; },   // situação de uma linha, ou null
     temDados: recentes,
     contagem: () => `${Object.keys(linhas).length} linhas, ${luz.length} regiões da Enel, ${alagamentos.length} alagamentos`,
   };
