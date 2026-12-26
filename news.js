@@ -25,7 +25,7 @@ const Noticias = (() => {
     rxLugares = new RegExp(`(?<![\\p{L}\\p{N}])(?<!(?:Avenida|Av\\.|Rua|R\\.|Rodovia|Estrada|Marginal|marginal|Rio|rio|Córrego|Shopping|shopping|Viaduto|Ponte|Túnel|Colégio|Hospital) )(${nomes})(?![\\p{L}\\p{N}])`, 'gu');
   }
   const ESPECIFICIDADE = { ponto: 0, via: 1, estacao: 2, bairro: 3, distrito: 4, 'via-longa': 5 };
-  const RX_LINHA = /Linha\s+(\d{1,2})\s*[-–]\s*(Azul|Verde|Vermelha|Amarela|Lilás|Rubi|Diamante|Esmeralda|Turquesa|Coral|Safira|Jade|Prata|Ouro)/i;
+  const RX_LINHA = /Linha\s+(\d{1,2})\s*[-–]\s*(Azul|Verde|Vermelha|Amarela|Lilás|Laranja|Rubi|Diamante|Esmeralda|Turquesa|Coral|Safira|Jade|Prata|Ouro)/i;
   const RX_CONTEXTO_SP = /São Paulo|SPTrans|Metrô|CPTM|capital paulista|paulistan/i;
   const RX_NACIONAIS = /Cotidiano|^Agência Brasil$/;
   const RX_NAO_CAPITAL = /(?:Universidade(?: Federal| Estadual)? de|governo(?: do estado)? de|governador(?:a)? de|estado de|interior(?: do estado)? de|litoral(?: norte| sul)? de|Grande) (?:São Paulo|SP)/giu;

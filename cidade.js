@@ -11,7 +11,7 @@ const Cidade = (() => {
   const MIN = 60000, SEM_LUZ_MIN = 3000;            // clientes sem luz num distrito para virar aviso
   const { ler, gravar } = Clima;
   const q = new URLSearchParams(location.search), DEBUG = q.has('debug');
-  const NOMES = { 1: 'Azul', 2: 'Verde', 3: 'Vermelha', 4: 'Amarela', 5: 'Lilás', 7: 'Rubi', 8: 'Diamante', 9: 'Esmeralda',
+  const NOMES = { 1: 'Azul', 2: 'Verde', 3: 'Vermelha', 4: 'Amarela', 5: 'Lilás', 6: 'Laranja', 7: 'Rubi', 8: 'Diamante', 9: 'Esmeralda',
     10: 'Turquesa', 11: 'Coral', 12: 'Safira', 13: 'Jade', 15: 'Prata', 17: 'Ouro' };
   let linhas = {}, luz = [], alagamentos = [], proxima = 0;
   const lidas = { metro: 0, luz: 0, cge: 0 };
