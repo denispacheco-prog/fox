@@ -22,6 +22,7 @@ na tomada. Feito em HTML, CSS e JavaScript puros, sem build.
 - **Tocar:** fecha o aviso ou mostra o resumo de agora. **Segurar:** painel de ajustes.
 - **Roupa e cabelo** mudam sozinhos. A base é o suéter com o cabelo bagunçado; topete e coque
   aparecem em alguns dias. Chuva: capa. Sensação de 30 graus ou mais: roupa leve. 17 ou menos: suéter ou moletom.
+- **Trem:** a cada 6 minutos, um trem de superfície cruza a cidade, uma vez em cada sentido; das 0h às 4h, não circula.
 - **Época:** bandeirinhas e cachecol em junho, luzinhas em dezembro.
 
 ## Arquivos
@@ -44,7 +45,7 @@ na tomada. Feito em HTML, CSS e JavaScript puros, sem build.
 
 `?debug` mostra o estado na tela. Some, por exemplo: `&acao=livro`, `&roupa=capa`, `&cabelo=coque`,
 `&epoca=junho`, `&hora=19:20`, `&data=2027-06-10`, `&clima=tempestade&temp=15`, `&alerta=chuva`, `&metro=3`,
-`&alagamentos=09/12/2026`, `&noticia`, `&radar=52,-8` (radar de outro lugar do mundo), `&bateria=15`, `&rapido` (troca de pose a cada 6 s), `&limpo` (esconde o texto).
+`&alagamentos=09/12/2026`, `&noticia`, `&radar=52,-8` (radar de outro lugar do mundo), `&bateria=15`, `&trem` (um atrás do outro), `&rapido` (troca de pose a cada 6 s), `&limpo` (esconde o texto).
 
 Clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); a localização fica no aparelho e vai, arredondada
 (cerca de 1 km), só para lá. Notícias: [Reader](https://denispacheco-prog.github.io/reader/). Fonte: Outfit (OFL).

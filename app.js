@@ -218,6 +218,17 @@
     if (bateria && !bateria.charging) { c.font = '400 34px Outfit,sans-serif'; c.fillStyle = bateria.level <= .2 ? '#ffb040' : css(lz, .5); c.fillText(`fora da tomada, ${Math.round(bateria.level * 100)}%`, 540, 2278, 960); }
   }
 
+  // ---------- Trem: de vez em quando, e só no horário em que a CPTM circula ----------
+  const TREM_CADA = DEBUG && qs.has('trem') ? 18 : 360;   // em segundos de animação, de uma entrada à outra
+  let tremEm = TREM_CADA === 360 ? 60 : 1, tremIda = 1;
+  function tremAgora(t) {
+    if (t < tremEm) return null;
+    const s = t - tremEm, m = Clima.minutos();
+    if (s < TREM_DURA && (s > 1 || m >= 240)) return { s, ida: tremIda };
+    tremIda = 1 - tremIda; tremEm += TREM_CADA;
+    return null;
+  }
+
   // ---------- Quadro ----------
   let tempo = 0, fonte = 0, fala = 0, veu = null;
   function desenhar(t, dt) {
@@ -225,7 +236,7 @@
     mover(A, dt); cenario(A);
     const lig = Math.min(1, Math.max(0, Est.liga)), al = Math.min(1, Math.max(0, Est.al));
     estampar(cidade);
-    c.save(); c.beginPath(); c.rect(JAN.x, JAN.y, JAN.w, JAN.h); c.clip(); vidaDaCidade(c, P, t); c.restore();
+    c.save(); c.beginPath(); c.rect(JAN.x, JAN.y, JAN.w, JAN.h); c.clip(); vidaDaCidade(c, P, t, tremAgora(t)); c.restore();
     estampar(quarto); enfeites(t, ep); telaDoMonitor(c, t, lig, al);
     brilho(c, 760, 1450, 420, mix('#58e0d8', '#ffa030', al), (.05 + .16 * P.noite) * lig);
     const falando = aviso && aviso.tipo !== 'agora' && Cena.desde > 1 && agora - aviso.ini < 9000 || DEBUG && qs.has('fala');

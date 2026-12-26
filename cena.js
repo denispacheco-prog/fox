@@ -134,6 +134,7 @@ function pintarCidade(c, P) {
   c.fillStyle = vm; c.fillRect(636, 1290, 18, 190); c.fillRect(834, 1290, 18, 190);
   c.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 1; i < 8; i++) c.fillRect(648 + i * 24, 1316, 3, 74);
   c.fillStyle = css(mix(mix('#59616c', '#0a0d18', P.noite * .75), P.luz, .05)); c.fillRect(x, 1476, w, base - 1476);
+  c.fillStyle = css(mix(mix('#8a8078', '#0c0e1a', P.noite * .75), P.luz, .05)); c.fillRect(x, 1472, w, 7);   // leito do trem
   g = c.createLinearGradient(0, 860, 0, 1300);
   g.addColorStop(0, css(P.horiz, 0)); g.addColorStop(.5, css(P.horiz, P.clima === 'chuva' ? .36 : .2)); g.addColorStop(1, css(P.horiz, 0));
   c.fillStyle = g; c.fillRect(x, 860, w, 440);
@@ -144,7 +145,31 @@ function nuvem(c, x, y, s, cor) {
   for (const [a, b, r] of [[-120, 0, 44], [-60, -30, 62], [20, -48, 78], [100, -14, 56], [150, 6, 36]]) { c.moveTo(x + (a + r) * s, y + b * s); c.arc(x + a * s, y + b * s, r * s, 0, TAU); }
   c.roundRect(x - 164 * s, y - 6 * s, 350 * s, 50 * s, 25 * s); c.fill();
 }
-function vidaDaCidade(c, P, t) {
+// Trem de superfície: passa entre as árvores e a avenida, por trás das colunas do MASP. s: segundos desde que entrou; ida: 1 para a direita.
+const TREM = { carros: 6, l: 176, v: 135 }, TREM_DURA = (JAN.w + TREM.carros * TREM.l) / TREM.v;
+function trem(c, P, s, ida) {
+  const { carros, l, v } = TREM, tom = (cor, k = .72) => css(mix(mix(cor, '#0a0e20', P.noite * k), P.horiz, .08));
+  const lata = tom('#dfe3e6'), teto = tom('#8f99a3'), faixa = tom('#cf3a34', .5), saia = tom('#4a515c'), porta = tom('#b9c1c8');
+  const vidro = css(mix('#3d5268', '#ffdca0', Math.min(1, P.noite * 1.1 + P.chuva * .35)));
+  c.save(); c.beginPath(); c.rect(JAN.x, 1380, JAN.w, 110); c.rect(636, 1380, 18, 100); c.rect(834, 1380, 18, 100); c.clip('evenodd');
+  // desenhado sempre com a frente para a direita; na volta, espelhado
+  if (!ida) { c.translate(2 * JAN.x + JAN.w, 0); c.scale(-1, 1); }
+  c.translate(JAN.x + s * v, 0);
+  for (let i = 0; i < carros; i++) {
+    const x = -(i + 1) * l, w = l - 5, frente = i === 0, fim = i === carros - 1;
+    c.fillStyle = saia; c.fillRect(x + 14, 1462, w - 28, 8); for (const k of [22, 40, w - 40, w - 22]) oval(c, x + k, 1468, 5, 5, saia);
+    if (!fim) { c.fillStyle = saia; c.fillRect(x - 6, 1430, 8, 30); }
+    c.fillStyle = teto; c.fillRect(x + 26, 1417, w - 52, 6);
+    c.fillStyle = lata; c.beginPath(); c.roundRect(x, 1421, w, 42, [fim ? 14 : 3, frente ? 14 : 3, frente ? 6 : 2, fim ? 6 : 2]); c.fill();
+    c.fillStyle = faixa; c.fillRect(x + (fim ? 2 : 0), 1451, w - (fim ? 2 : 0) - (frente ? 2 : 0), 6);
+    for (let k = 0; k < 3; k++) { const p = x + 26 + k * 52; c.fillStyle = porta; c.fillRect(p, 1427, 18, 34); c.fillStyle = vidro; c.fillRect(p + 2, 1430, 6, 14); c.fillRect(p + 10, 1430, 6, 14); if (k < 2) c.fillRect(p + 23, 1430, 24, 14); }
+    if (frente) { c.fillStyle = tom('#26303e'); c.beginPath(); c.roundRect(x + w - 13, 1428, 12, 18, [2, 9, 2, 2]); c.fill(); }
+    if (i % 3 === 1) { c.strokeStyle = saia; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 78, 1417); c.lineTo(x + 90, 1408); c.lineTo(x + 80, 1400); c.moveTo(x + 70, 1400); c.lineTo(x + 92, 1400); c.stroke(); }
+  }
+  if (P.noite > .3) { brilho(c, -4, 1454, 34, '#fff0c8', .8 * P.noite); brilho(c, -carros * l, 1454, 18, '#ff3a3a', .8 * P.noite); }
+  c.restore();
+}
+function vidaDaCidade(c, P, t, tr) {
   const claro = .6 * (1 - P.noite), cor = mix(mix(P.meio, '#ffffff', claro + (.12 - claro) * P.chuva), P.horiz, P.noite * .35);
   for (let i = 0; i < (P.encoberto > .01 ? 8 : 3); i++) { const s = .7 + (i * 37 % 10) / 12, x = (i * 397 + t * (5 + i % 3 * 2)) % 1500 - 200; nuvem(c, x, 230 + (i * 173 % 300), s, css(cor, i < 3 ? .5 + .12 * P.encoberto : .62 * P.encoberto)); }
   if (P.noite > .3) for (const [i, [x, y]] of LUZES.entries()) { const a = sobe(.5 + .9 * Math.sin(t * 2.6 + i * 2)); brilho(c, x, y, 34, '#ff4848', .8 * a); oval(c, x, y, 5, 5, css('#ff9a8a', a)); }
@@ -156,6 +181,7 @@ function vidaDaCidade(c, P, t) {
     if (t % 1.2 < .3) brilho(c, v + 20, y, 22, '#ffffff', .9);
     c.restore();
   }
+  if (tr) trem(c, P, tr.s, tr.ida);
   for (let i = 0; i < 9; i++) {
     const ida = i % 2, x = JAN.x + ((i * 151 + t * (46 + i * 5)) % 1160), xx = ida ? x - 80 : 1110 - x, y = ida ? 1530 : 1500;
     caixa(c, xx, y - 14, 52, 16, 6, css(mix(['#e8e4dc', '#c03c3c', '#333a48', '#8ea0b4'][i % 4], '#080a14', P.noite * .7)));
