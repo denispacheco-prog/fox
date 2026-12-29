@@ -22,6 +22,6 @@ html, body { background: #0c0a12; overflow: hidden; overscroll-behavior: none; t
 #painel div { display: flex; gap: 12px; margin-top: 12px; }
 #painel button { flex: 1; min-height: 48px; border-radius: 24px; }
 #painel button[type=submit] { background: #1d7af2; border-color: #1d7af2; color: #fff; }
-/* Janelinha do computador (janela.html): a largura e o topo vêm de enquadrar(), em app.js */
+/* Janelinha do computador (janela.html): o tamanho e a posição vêm de enquadrar(), em app.js */
 .mesa #palco { display: block; }
-.mesa #tela { position: absolute; left: 50%; aspect-ratio: 1080 / 2340; transform: translateX(-50%); }
+.mesa #tela { position: absolute; aspect-ratio: auto; }

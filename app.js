@@ -148,7 +148,7 @@
   function estampar(m) { const k = quanto(m); if (k < 1) c.drawImage(m.a, 0, 0, 1080, 2340); c.globalAlpha = k; c.drawImage(m.b, 0, 0, 1080, 2340); c.globalAlpha = 1; }
   function preparar(q) {
     Q = q; chaveLuz = chaveQuarto = '';
-    quadroEl.width = 1080 * Q; quadroEl.height = 2340 * Q; c.scale(Q, Q);
+    quadroEl.width = Math.round(1080 * Q); quadroEl.height = Math.round(2340 * Q); c.scale(Q, Q);
     cidade = camada(); quarto = camada(); [aux, aux2] = [0, 0].map(() => tela(1080, 2340)); [fx, rim, antiga] = [0, 0, 0].map(() => tela(1080, H0));
   }
   // Escurece o que está dentro do quarto e acende a borda virada para a janela.
@@ -343,16 +343,17 @@
   if (DEBUG) window.Prova = { ir: a => { pose = a; trocaEm = livreEm = Infinity; aviso = null; }, passo: n => { while (n--) desenhar(tempo += 1 / 60, 1 / 60); return quadroEl; } };
 
   // ---------- Início ----------
-  // Na mesa, a resolução acompanha o tamanho da janela (de 0,3 a 1).
-  const resMesa = () => Math.min(1, Math.max(.3, Math.ceil(devicePixelRatio * enq.larg / 108) / 10));
+  // Na mesa, o desenho tem o dobro exato dos pixels da janela (até o tamanho do celular): reduzido, sai nítido e sem serrilhado.
+  const NITIDEZ = 2, resMesa = () => Math.min(1, NITIDEZ * devicePixelRatio * enq.larg / 1080);
   // A cena ocupa a largura toda. Janela baixa corta só céu (as antenas chegam a y 650); janela alta mostra mais céu e, depois,
   // o pé da cena, como no celular. Fora disso (mais larga que alta, ou mais comprida que o celular) sobra faixa escura.
   function enquadrar() {
     const v = Math.min(2340, Math.max(1330, 1080 * innerHeight / innerWidth)), fim = Math.max(1950, v), topo = fim - v;
     const e = Math.min(innerWidth / 1080, innerHeight / v);
-    enq.larg = 1080 * e; enq.desce = Math.max(0, topo - 120); enq.pe = (fim - 1950) / 390;
+    enq.larg = Math.round(1080 * e); enq.desce = Math.max(0, topo - 120); enq.pe = (fim - 1950) / 390;
     Jornada.enquadrar(enq.desce, enq.pe);
-    quadroEl.style.width = `${enq.larg}px`; quadroEl.style.top = `${(innerHeight - v * e) / 2 - topo * e}px`;
+    // em pixels inteiros: meio pixel de deslocamento já embaça
+    Object.assign(quadroEl.style, { width: `${enq.larg}px`, height: `${Math.round(2340 * enq.larg / 1080)}px`, left: `${Math.round((innerWidth - enq.larg) / 2)}px`, top: `${Math.round((innerHeight - v * e) / 2 - topo * e)}px` });
   }
   if (MESA) enquadrar();
   preparar(MESA ? resMesa() : DEBUG && +qs.get('resolucao') || 1);
