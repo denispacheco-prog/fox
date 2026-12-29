@@ -4,8 +4,10 @@
   const $ = i => document.getElementById(i), qs = new URLSearchParams(location.search), DEBUG = qs.has('debug');
   const teste = (k, lista) => DEBUG && lista.includes(qs.get(k)) ? qs.get(k) : null;
   const MIN = 60000;
-  // Na janelinha do computador (janela.html) só aparece um recorte da cena: de y 450 a 1950.
+  // Na janelinha do computador (janela.html) aparece um recorte da cena, que acompanha o formato da janela (enquadrar).
   const MESA = document.body.classList.contains('mesa');
+  // desce: quanto os cartões descem para ficar no alto do recorte; pe: 0 com o relógio pequeno sobre a mesa, 1 com o do celular
+  const enq = { desce: 0, pe: 1, larg: 0 };
   const quadroEl = $('tela'), c = quadroEl.getContext('2d', { alpha: false });
   if (DEBUG) addEventListener('error', e => { $('debug').hidden = false; $('debug').textContent += `\nERRO ${e.message} ${e.lineno}`; });
 
@@ -197,7 +199,7 @@
     if (saindo && Date.now() - saindo.foi > 450) saindo = null;
     const v = aviso || saindo; if (!v) return;
     const k = Math.min(1, (Date.now() - v.ini) / 600), e = (1 - (1 - k) ** 3) * (aviso ? 1 : 1 - sobe((Date.now() - v.foi) / 450)), cor = CORES[v.tipo];
-    c.save(); c.globalAlpha = e; c.translate(0, (MESA ? 330 : 0) - 30 * (1 - e)); c.font = '500 54px Outfit,sans-serif';
+    c.save(); c.globalAlpha = e; c.translate(0, enq.desce - 30 * (1 - e)); c.font = '500 54px Outfit,sans-serif';
     const L = v.texto.split('\n').flatMap(l => linhas(l, 780)), h = 128 + L.length * 66 + (v.fonte ? 52 : 0);
     caixa(c, 96, 136, 888, h, 36, 'rgba(18,14,30,.88)'); oval(c, 152, 192, 11, 11, cor);
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = cor; c.font = '500 36px Outfit,sans-serif'; c.fillText(v.titulo, 180, 194, 760);
@@ -209,9 +211,10 @@
     const s = c.createLinearGradient(0, 1800, 0, 1922); s.addColorStop(0, 'rgba(12,10,18,0)'); s.addColorStop(1, '#0c0a12');
     c.fillStyle = s; c.fillRect(0, 1800, 1080, 160); c.fillStyle = '#0c0a12'; c.fillRect(0, 1959, 1080, 381);
     const m = Clima.minutos(), lz = mix(P.luz, '#ffffff', .35), dois = v => String(v).padStart(2, '0');
-    if (MESA) {                                    // pequeno, no pé do recorte
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = css(lz); c.font = '200 120px Outfit,sans-serif'; c.fillText(`${dois(m / 60 | 0)}:${dois(m % 60)}`, 540, 1832);
-      c.font = '400 40px Outfit,sans-serif'; c.fillStyle = css(lz, .8); c.fillText(rodape(), 540, 1912, 960);
+    if (MESA) {                                    // no pé do recorte: pequeno, crescendo até o do celular nas janelas altas
+      const k = enq.pe;
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = css(lz); c.font = `200 ${120 + 70 * k}px Outfit,sans-serif`; c.fillText(`${dois(m / 60 | 0)}:${dois(m % 60)}`, 540, 1832 + 236 * k);
+      c.font = `400 ${40 + 2 * k}px Outfit,sans-serif`; c.fillStyle = css(lz, .8); c.fillText(rodape(), 540, 1912 + 300 * k, 960);
       return;
     }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = css(lz); c.font = '200 190px Outfit,sans-serif'; c.fillText(`${dois(m / 60 | 0)}:${dois(m % 60)}`, 540, 2068);
@@ -341,9 +344,19 @@
 
   // ---------- Início ----------
   // Na mesa, a resolução acompanha o tamanho da janela (de 0,3 a 1).
-  const resMesa = () => Math.min(1, Math.max(.3, Math.ceil(devicePixelRatio * Math.max(innerWidth, innerHeight * 1080 / 1500) / 108) / 10));
+  const resMesa = () => Math.min(1, Math.max(.3, Math.ceil(devicePixelRatio * enq.larg / 108) / 10));
+  // A cena ocupa a largura toda. Janela baixa corta só céu (as antenas chegam a y 650); janela alta mostra mais céu e, depois,
+  // o pé da cena, como no celular. Fora disso (mais larga que alta, ou mais comprida que o celular) sobra faixa escura.
+  function enquadrar() {
+    const v = Math.min(2340, Math.max(1330, 1080 * innerHeight / innerWidth)), fim = Math.max(1950, v), topo = fim - v;
+    const e = Math.min(innerWidth / 1080, innerHeight / v);
+    enq.larg = 1080 * e; enq.desce = Math.max(0, topo - 120); enq.pe = (fim - 1950) / 390;
+    Jornada.enquadrar(enq.desce, enq.pe);
+    quadroEl.style.width = `${enq.larg}px`; quadroEl.style.top = `${(innerHeight - v * e) / 2 - topo * e}px`;
+  }
+  if (MESA) enquadrar();
   preparar(MESA ? resMesa() : DEBUG && +qs.get('resolucao') || 1);
-  if (MESA) { let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (resMesa() !== Q) preparar(resMesa()); }, 300); }); }
+  if (MESA) { let rt = 0; addEventListener('resize', () => { enquadrar(); clearTimeout(rt); rt = setTimeout(() => { if (resMesa() !== Q) preparar(resMesa()); }, 300); }); }
   Clima.iniciar(); Noticias.iniciar(); Cidade.iniciar(); Radar.iniciar();
   document.fonts.load('500 40px Outfit').then(() => { fonte = 1; }).catch(() => {});
   cadaSegundo(); setInterval(cadaSegundo, 1000); comecar(acaoAgora()); requestAnimationFrame(laco); manterAcesa();

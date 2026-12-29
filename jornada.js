@@ -154,7 +154,8 @@ const Jornada = (() => {
   const aberta = () => { if (estado?.fase === 'pronto' && Date.now() - estado.ini > DURA) estado = null; return !!estado; };
 
   // ---------- Desenho ----------
-  const MESA = document.body.classList.contains('mesa'), IX = 984, IY = MESA ? 1838 : 2072, SOBE = MESA ? 0 : -330;
+  const IX = 984; let IY = 2072, SOBE = -330;      // no celular; na mesa, app.js ajusta ao recorte
+  function enquadrar(desce, pe) { IY = 1838 + 234 * pe; SOBE = desce - 330; }
   const hora = m => `${Math.floor(m / 60) % 24}:${String(Math.round(m) % 60).padStart(2, '0')}`;
   function letra(c, txt, x, y, tam, cor, peso = 500, lado = 'left', larg) { c.font = `${peso} ${tam}px Outfit,sans-serif`; c.fillStyle = cor; c.textAlign = lado; c.textBaseline = 'middle'; c.fillText(txt, x, y, larg); }
   function selo(c, x, y, txt, cor) {
@@ -196,6 +197,6 @@ const Jornada = (() => {
     c.restore();
   }
   receberLink(); addEventListener('hashchange', receberLink);
-  return { pedir, fechar, aberta, icone, cartao, link, dentro: (x, y) => !!cfg && Math.hypot(x - IX, y - IY) < 76,
+  return { pedir, fechar, enquadrar, aberta, icone, cartao, link, dentro: (x, y) => !!cfg && Math.hypot(x - IX, y - IY) < 76,
     pose: () => !aberta() ? '' : estado.fase === 'lendo' ? 'pesquisar' : 'relaxar', resultado: () => estado };
 })();
