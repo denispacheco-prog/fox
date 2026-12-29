@@ -5,7 +5,7 @@
 const Noticias = (() => {
   const MIN = 60000, HORA = 60 * MIN;
   const { ler, gravar } = Clima;
-  let lista = [], ocorrencias = [], lugares = null, rxLugares = null, proxima = 0, buscando = false;
+  let lista = [], ocorrencias = [], lugares = null, rxLugares = null, proxima = 0, buscando = false, lidaEm = 0;
   let vistas = ler('vistas');
   if (!Array.isArray(vistas)) vistas = [];
 
@@ -79,7 +79,7 @@ const Noticias = (() => {
     try {
       if (!lugares) prepararLugares(await pegar('../monitor-sp/dados/lugares.json'));
       selecionar((await pegar('../reader/reader.json')).items || []);
-      proxima = Date.now() + 15 * MIN;
+      proxima = Date.now() + 15 * MIN; lidaEm = Date.now();
     } catch { proxima = Date.now() + 5 * MIN; }
     buscando = false;
   }
@@ -109,6 +109,7 @@ const Noticias = (() => {
       window.addEventListener('online', () => { proxima = 0; buscar(); });
     },
     proximaOcorrencia, proximaNoticia,
+    lidas: () => Date.now() - lidaEm < 60 * MIN,
     graves: () => ocorrencias.filter(o => o.grave),
     contagem: () => `${ocorrencias.length} ocorrências, ${lista.length} notícias`,
   };

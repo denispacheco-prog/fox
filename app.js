@@ -42,7 +42,7 @@
     trocaEm = agora + (DEBUG && qs.has('rapido') ? 6000 : (4 + 4 * Math.random()) * MIN);
   }
   function acaoAgora() {
-    return teste('acao', Object.keys(ALVOS)) || Jornada.pose() || (aviso ? aviso.pose : madrugada() && Date.now() > acordadoAte ? 'dormir' : pose);
+    return teste('acao', Object.keys(ALVOS)) || Jornada.pose() || (Diagnostico.aberta() ? 'pesquisar' : '') || (aviso ? aviso.pose : madrugada() && Date.now() > acordadoAte ? 'dormir' : pose);
   }
 
   // ---------- Clima, luz e época ----------
@@ -67,10 +67,13 @@
   function visual() {
     const w = Clima.agora(), dia = Clima.dia(), id = dia + periodo(), t = w.sens;
     const cabelo = sortear(['baguncado', 'baguncado', 'baguncado', 'topete', 'coque'], dia + 'cabelo');
+    const m = Clima.minutos(), mes = dia.slice(5, 7), festa = mes === '12' ? ['natalino', 'natalino'] : mes === '06' ? ['junina', 'junina'] : [];
     const roupa = chovendo() ? 'capa'
-      : t >= 30 ? sortear(['uniforme', 'explorador'], id)
-      : t <= 17 ? sortear(['sueter', 'sueter', 'moletom'], id)
-      : sortear(['sueter', 'sueter', 'sueter', 'cardiga', 'moletom', 'uniforme', 'explorador'], id);
+      : m >= 1320 || m < 360 ? 'pijama'
+      : /-12-2[45]$/.test(dia) ? 'natalino' : /-06-24$/.test(dia) ? 'junina'
+      : t >= 30 ? sortear(['uniforme', 'explorador', 'florida', 'florida', ...festa], id)
+      : t <= 17 ? sortear(['sueter', 'moletom', 'casaco', 'casaco', ...festa], id)
+      : sortear(['sueter', 'sueter', 'cardiga', 'moletom', 'uniforme', 'explorador', 'jeans', 'marinheiro', 'jardineira', 'bomber', ...festa], id);
     return [teste('roupa', Object.keys(ROUPAS)) || roupa, teste('cabelo', Object.keys(CABELOS)) || cabelo];
   }
   let vestido = visual(), anterior = vestido, vestidoEm = 0, trocaDeRoupa = 0;
@@ -95,7 +98,7 @@
   function fechar() { tituloDaJanela(null); saindo = aviso; saindo.foi = Date.now(); aviso = null; livreEm = Date.now() + 20000; }
   const foraDoNormal = () => [...Radar.problemas(), ...Cidade.problemas()];   // o risco com chuva forte vem primeiro
   function procurarAvisos() {
-    if (Jornada.aberta()) return;                  // um cartão por vez
+    if (Jornada.aberta() || Diagnostico.aberta()) return;   // um cartão por vez
     if (aviso) { if (Date.now() > aviso.ate) fechar(); return; }
     if (DEBUG && qs.has('noticia') && !testado) { const a = Noticias.proximaNoticia(true); if (a) { testado = true; mostrar('noticia', a.titulo, a.texto, a); } return; }
     if (Date.now() < livreEm || madrugada() && !(DEBUG && qs.has('alerta'))) return;
@@ -262,7 +265,7 @@
       oval(c, x, y, 25, 25, css(mix(cor, '#2a2440', .45 * (1 - lig)))); oval(c, x + 7, y - 8, 7, 7, 'rgba(255,255,255,.8)');
     }
     c.restore();
-    relogio(); Jornada.icone(c, P, sobreIcone); cartao(); Jornada.cartao(c);
+    relogio(); Jornada.icone(c, P, sobreIcone === 'onibus'); Diagnostico.icone(c, P, sobreIcone === 'diagnostico'); cartao(); Jornada.cartao(c); Diagnostico.cartao(c);
     const escuro = !madrugada() ? 0 : A === 'dormir' ? .55 : .25; veu = veu === null ? escuro : veu + (escuro - veu) * (1 - Math.exp(-dt * 1.8));
     if (veu > .004) { c.fillStyle = `rgba(0,0,0,${veu})`; c.fillRect(0, 0, 1080, 2340); }   // tela AMOLED no escuro
   }
@@ -310,15 +313,22 @@
   palco.addEventListener('pointerdown', e => { foiLongo = false; inicio = [e.clientX, e.clientY]; clearTimeout(segurando); segurando = setTimeout(abrirPainel, 800); });
   palco.addEventListener('pointermove', e => { if (inicio && Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 15) clearTimeout(segurando); });
   for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => clearTimeout(segurando));
-  let sobreIcone = false;
-  const noIcone = e => { const r = quadroEl.getBoundingClientRect(); return Jornada.dentro((e.clientX - r.left) / r.width * 1080, (e.clientY - r.top) / r.height * 2340); };
-  palco.addEventListener('pointermove', e => { sobreIcone = e.pointerType === 'mouse' && noIcone(e); palco.style.cursor = sobreIcone ? 'pointer' : ''; });
-  palco.addEventListener('pointerleave', () => { sobreIcone = false; });
+  let sobreIcone = '';
+  const noIcone = e => { const r = quadroEl.getBoundingClientRect(); const p = [(e.clientX - r.left) / r.width * 1080, (e.clientY - r.top) / r.height * 2340]; return Jornada.dentro(...p) ? 'onibus' : Diagnostico.dentro(...p) ? 'diagnostico' : ''; };
+  palco.addEventListener('pointermove', e => { sobreIcone = e.pointerType === 'mouse' ? noIcone(e) : ''; palco.style.cursor = sobreIcone ? 'pointer' : ''; });
+  palco.addEventListener('pointerleave', () => { sobreIcone = ''; });
   palco.addEventListener('click', e => {
     if (foiLongo) { foiLongo = false; return; }
     if (!painel.hidden) return;
-    if (noIcone(e)) { if (aviso) fechar(); saindo = null; Jornada.pedir(); manterAcesa(); return; }
-    if (Jornada.aberta()) { Jornada.fechar(); return; }
+    const icone = noIcone(e);
+    if (icone) {
+      if (aviso) fechar(); saindo = null;
+      if (icone === 'onibus') { Diagnostico.fechar(); Jornada.pedir(); }
+      else if (Diagnostico.aberta()) Diagnostico.fechar();
+      else { Jornada.fechar(); Diagnostico.pedir(); }
+      manterAcesa(); return;
+    }
+    if (Jornada.aberta() || Diagnostico.aberta()) { Jornada.fechar(); Diagnostico.fechar(); return; }
     acordadoAte = Date.now() + 40000;
     if (aviso) fechar(); else mostrarResumo();
     manterAcesa(); Clima.toque();
@@ -351,7 +361,7 @@
     const v = Math.min(2340, Math.max(1330, 1080 * innerHeight / innerWidth)), fim = Math.max(1950, v), topo = fim - v;
     const e = Math.min(innerWidth / 1080, innerHeight / v);
     enq.larg = Math.round(1080 * e); enq.desce = Math.max(0, topo - 120); enq.pe = (fim - 1950) / 390;
-    Jornada.enquadrar(enq.desce, enq.pe);
+    Jornada.enquadrar(enq.desce, enq.pe); Diagnostico.enquadrar(enq.desce, enq.pe);
     // em pixels inteiros: meio pixel de deslocamento já embaça
     Object.assign(quadroEl.style, { width: `${enq.larg}px`, height: `${Math.round(2340 * enq.larg / 1080)}px`, left: `${Math.round((innerWidth - enq.larg) / 2)}px`, top: `${Math.round((innerHeight - v * e) / 2 - topo * e)}px` });
   }

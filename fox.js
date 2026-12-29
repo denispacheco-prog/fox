@@ -229,7 +229,7 @@ function fox(c, t, o) {
   const corpo = forma(c, CORPO, K.la);
   c.save(); c.clip(corpo); forma(c, 'M470 1380 C540 1480 540 1760 520 1930 H600 V1380Z', css(K.la2, .8)); K.estampa(c); c.restore();
   K.gola(c);
-  if (o.epoca === 'junho') {
+  if (o.epoca === 'junho' && !K.semLenco) {
     forma(c, 'M286 1330 C340 1390 430 1396 482 1348 C496 1376 488 1412 462 1426 C400 1450 316 1428 276 1384Z', '#d8433c'); forma(c, 'M424 1416 L484 1408 L498 1590 L440 1600Z', '#b8302f');
     c.fillStyle = '#ffe2b0'; for (let i = 0; i < 3; i++) c.fillRect(434 + i * 3, 1470 + i * 38, 54, 9);
   }

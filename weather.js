@@ -170,5 +170,7 @@ const Clima = (() => {
     document.addEventListener('visibilitychange', verificar);
     window.addEventListener('online', () => { proxima = 0; verificar(); });
   }
-  return { iniciar, agora, toque, minutos, dia, ler, gravar, proximoAviso };
+  // para o diagnóstico: o que está fora do comum no tempo agora (o pôr do sol não conta)
+  const alertas = () => dados && Date.now() - dados.t < 60 * MIN ? ativos().filter(id => id !== 'sol' && AVISOS[id]).map(id => AVISOS[id][0]) : [];
+  return { iniciar, alertas, agora, toque, minutos, dia, ler, gravar, proximoAviso };
 })();

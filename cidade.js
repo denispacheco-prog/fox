@@ -84,10 +84,12 @@ const Cidade = (() => {
     }
     alagamentos = nova; lidas.cge = Date.now();
   }
+  let ultima = 0, emCurso = Promise.resolve();
   async function verificar() {
     if (document.hidden || Date.now() < proxima) return;
     proxima = Date.now() + (Clima.minutos() < 360 ? 30 : 10) * MIN;   // de madrugada, menos buscas
-    await Promise.allSettled([buscarMetro(), buscarTrem(), buscarConcessoes(), buscarLuz(), buscarAlagamentos()]);
+    ultima = Date.now();
+    await (emCurso = Promise.allSettled([buscarMetro(), buscarTrem(), buscarConcessoes(), buscarLuz(), buscarAlagamentos()]));
   }
 
   // ---------- O que o Fox usa ----------
@@ -132,6 +134,11 @@ const Cidade = (() => {
       window.addEventListener('online', () => { proxima = 0; verificar(); });
     },
     problemas, proximoAviso, resumoMetro,
+    // para o diagnóstico: cada fonte com o que foi lido há pouco, ou false se não respondeu
+    dados: () => { const v = k => Date.now() - lidas[k] < VALE;
+      const l = Object.fromEntries(Object.entries(linhas).filter(([, s]) => Date.now() - (s.lido || lidas.metro) < VALE));
+      return { linhas: Object.keys(l).length > 0 && l, luz: v('luz') && luz, alagamentos: v('cge') && alagamentos }; },
+    atualizar() { if (Date.now() - ultima < MIN) return emCurso; proxima = 0; return verificar(); },   // a pedido, no máximo uma vez por minuto
     linha: n => { const s = linhas[n]; return s && Date.now() - (s.lido || lidas.metro) < VALE ? s : null; },   // situação de uma linha, ou null
     temDados: recentes,
     contagem: () => `${Object.keys(linhas).length} linhas, ${luz.length} regiões da Enel, ${alagamentos.length} alagamentos`,
