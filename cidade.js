@@ -3,7 +3,7 @@
 // falta de luz (Enel) e alagamentos (CGE). Passa pelo mesmo proxy (Apps Script),
 // porque esses sites não aceitam chamada direta do navegador.
 const Cidade = (() => {
-  const PROXY = 'https://script.google.com/macros/s/AKfycbyV2j9g8KfbdoUKz5O16n6G7EWsoluJ1H3oFwnngugt_MQ_03Wfa52wV-EnEpUzIzqp/exec';
+  const PROXY = 'https://script.google.com/macros/s/AKfycbxlQ5Y7PRiJplscDwgXM4KpHpiiDoiTKY9Tf_GmoxtcyAxH6HsSjA64_aYeXXaDmVnLVw/exec';
   const URL_METRO = 'https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php';
   const URL_CPTM = 'https://api.cptm.sp.gov.br/AppCPTM/v1/Linhas/ObterStatus';
   const URL_TRIVIA = 'https://www.triviatrens.com.br/helper/', CONCEDIDAS = ['6', '7', '8', '9', '11', '12', '13'];   // como no Monitor
