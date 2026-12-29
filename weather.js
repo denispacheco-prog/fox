@@ -16,6 +16,10 @@ const Clima = (() => {
   if (!local || !isFinite(local.lat) || !isFinite(local.lon)) local = null;
   let dados = ler('clima');
   if (!dados || !isFinite(dados.temp)) dados = null;
+  let visto = null;                               // o que o radar vê neste lugar: { t, dbz, tipo }
+  const FORCA = ['garoa', 'chuva', 'tempestade'];
+  // Vale o mais forte entre a previsão e o radar recente
+  function tipoAgora() { const r = visto && Date.now() - visto.t < 30 * MIN ? visto.tipo : null; return FORCA.indexOf(r) > FORCA.indexOf(dados.tipo) ? r : dados.tipo; }
   let ar = null;                                  // qualidade do ar: { t, aqi }
   let proxima = 0, buscando = false, falhou = false, pedindo = false;
 
@@ -32,19 +36,20 @@ const Clima = (() => {
   const minDoIso = s => { const m = /T(\d\d):(\d\d)/.exec(s || ''); return m ? m[1] * 60 + +m[2] : null; };
 
   // ---------- Localização ----------
+  let aoLocalizar = () => {};
   function pedirLocal() {
-    if (!navigator.geolocation || pedindo || simulado) return;
+    if (!navigator.geolocation || simulado || pedindo) return;
     pedindo = true;
     navigator.geolocation.getCurrentPosition(p => {
       pedindo = false;
       const antes = local || SP;
       // 2 casas decimais (cerca de 1 km) bastam para o clima.
       local = { lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), t: Date.now() };
-      gravar('local', local);
+      gravar('local', local); aoLocalizar(true);
       if (local.lat !== antes.lat || local.lon !== antes.lon) proxima = 0;
       verificar();
     }, e => {
-      pedindo = false;
+      pedindo = false; aoLocalizar(false);
       if (e.code === 1 && local) {                 // permissão negada
         local = null; try { localStorage.removeItem('fox:local'); } catch { /* ok */ }
         proxima = 0;
@@ -122,7 +127,7 @@ const Clima = (() => {
   function ativos() {
     const m = minutos(), l = [];
     if (dados && Date.now() - dados.t < 30 * MIN) {
-      const chovendo = ['garoa', 'chuva', 'tempestade'].includes(dados.tipo);
+      const chovendo = ['garoa', 'chuva', 'tempestade'].includes(tipoAgora());
       if (!chovendo && (dados.chuva || []).some(([h, mm]) => { const f = (h - m + 1440) % 1440; return f > 0 && f <= 30 && mm >= 0.1; })) l.push('chuva');
       if ((dados.horas || []).length && dados.temp - Math.min(...dados.horas) >= 6) l.push('queda');
       if (dados.sens >= 32) l.push('calor');
@@ -161,7 +166,7 @@ const Clima = (() => {
     const nasce = dados && dados.nasce != null ? dados.nasce : 360, poe = dados && dados.poe != null ? dados.poe : 1080;
     const noite = m < nasce || m >= poe;
     if (!dados) return { tipo: null, noite, nasce, poe, falhou };
-    return { tipo: dados.tipo, temp: dados.temp, sens: dados.sens, umid: dados.umid, noite, nasce, poe,
+    return { tipo: tipoAgora(), temp: dados.temp, sens: dados.sens, umid: dados.umid, noite, nasce, poe,
       velho: Date.now() - dados.t > 60 * MIN, hora: hora(dados.t), falhou };
   }
   function iniciar() {
@@ -172,5 +177,6 @@ const Clima = (() => {
   }
   // para o diagnóstico: o que está fora do comum no tempo agora (o pôr do sol não conta)
   const alertas = () => dados && Date.now() - dados.t < 60 * MIN ? ativos().filter(id => id !== 'sol' && AVISOS[id]).map(id => AVISOS[id][0]) : [];
-  return { iniciar, alertas, agora, toque, minutos, dia, ler, gravar, proximoAviso };
+  return { iniciar, alertas, radar(v) { visto = v; }, lugar: () => ({ ...(local || SP), meu: !!local }),
+    localizar() { return new Promise(ok => { aoLocalizar = ok; pedirLocal(); if (!pedindo) ok(false); }); }, agora, toque, minutos, dia, ler, gravar, proximoAviso };
 })();

@@ -46,6 +46,18 @@ const Radar = (() => {
     if (!r.ok) throw new Error('radar ' + r.status);
     return r;
   }
+  // ---------- Chuva onde a pessoa está ----------
+  // A previsão do tempo costuma perder temporais isolados; o radar vê. Olha um quadrado de uns 3 km em volta.
+  const AQUI = [];
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) AQUI.push([dx, dy]);
+  const TIPOS = [[50, 'tempestade'], [30, 'chuva'], [20, 'garoa']];
+  let aqui = null;                                  // o pixel do lugar
+  function acharLugar() { const l = Clima.lugar(), p = pixel(l.lon, l.lat), mudou = !aqui || p.join() !== aqui.join(); aqui = p; return mudou; }
+  function olharAqui() {
+    const u = quadros[quadros.length - 1], v = AQUI.map(([dx, dy]) => u.dbz.get(`${aqui[0] + dx},${aqui[1] + dy}`) || 0).sort((a, b) => b - a);
+    const dbz = v[2] * DBZ_MAX / 255;               // o terceiro maior: um ou dois pixels soltos não são chuva
+    Clima.radar({ t: teste ? Date.now() : u.tempo, dbz, tipo: (TIPOS.find(f => dbz >= f[0]) || [])[1] || null });
+  }
   async function prepararAreas() {
     const d = await (await pegar('../monitor-sp/dados/risco-chuva.json')).json();
     areas = d.areas.map(([i, tipo, grau, ...n]) => ({ distrito: d.distritos[i], tipo, grau,
@@ -53,7 +65,7 @@ const Radar = (() => {
   }
   // Baixa um quadro e guarda só a intensidade em volta dos pontos: "x,y" -> 0 a 255
   async function baixar(base) {
-    const pontos = areas.flatMap(a => a.pontos.flatMap(([x, y]) => VIZINHOS.map(([dx, dy]) => [x + dx, y + dy])));
+    const pontos = areas.flatMap(a => a.pontos.flatMap(([x, y]) => VIZINHOS.map(([dx, dy]) => [x + dx, y + dy]))).concat(AQUI.map(([dx, dy]) => [aqui[0] + dx, aqui[1] + dy]));
     const blocos = new Map(), dbz = new Map();
     await Promise.all([...new Set(pontos.map(p => chave(...p)))].map(async k => {
       const [bx, by] = k.split('/').map(Number);
@@ -87,14 +99,16 @@ const Radar = (() => {
     lista = [...por.values()].sort((a, b) => b.dbz - a.dbz || b.maximas - a.maximas || b.n - a.n);
   }
   async function verificar() {
-    if (buscando || document.hidden || Date.now() < proxima) return;
+    if (buscando || document.hidden) return;
+    if (acharLugar()) { quadros = []; proxima = 0; }   // mudou de lugar: os quadros guardados não têm o ponto novo
+    if (Date.now() < proxima) return;
     buscando = true;
     try {
       if (!areas) await prepararAreas();
       const d = await (await pegar(URL_API)).json(), nova = [];
       for (const f of (d.radar?.past || []).slice(-3))
         nova.push(quadros.find(x => x.chave === f.path) || { chave: f.path, tempo: f.time * 1000, dbz: await baixar(d.host + f.path) });
-      if (nova.length) { quadros = nova; cruzar(); }
+      if (nova.length) { quadros = nova; cruzar(); olharAqui(); }
       proxima = Date.now() + 5 * MIN;               // o radar sai a cada 10 min; os quadros já lidos não são baixados de novo
     } catch { proxima = Date.now() + 2 * MIN; }
     buscando = false;

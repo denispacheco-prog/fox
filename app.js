@@ -79,8 +79,8 @@
   let vestido = visual(), anterior = vestido, vestidoEm = 0, trocaDeRoupa = 0;
   vestir(...vestido);
   function conferirRoupa(agora) {                  // no máximo uma troca a cada 20 min, com passagem suave
-    if (agora - vestidoEm < 20 * MIN && vestidoEm) return;
     const v = visual();
+    if (agora - vestidoEm < 20 * MIN && vestidoEm && v[0] !== 'capa') return;   // começou a chover: não espera
     if (v.join() === vestido.join()) return;
     anterior = vestido; vestido = v; vestidoEm = agora; trocaDeRoupa = agora; vestir(...v);
   }
@@ -308,8 +308,9 @@
     foiLongo = true;
     for (const k in config) painel.elements[k][typeof config[k] === 'boolean' ? 'checked' : 'value'] = config[k];
     $('copiar-jornada').hidden = !Jornada.link(); $('copiar-jornada').textContent = 'Copiar minha jornada para outro aparelho';
-    painel.hidden = false;
+    dizerLugar(); painel.hidden = false;
   }
+  function dizerLugar(t) { $('localizar').textContent = t || (Clima.lugar().meu ? 'Tempo: perto de você. Atualizar o lugar' : 'Tempo: centro de São Paulo. Usar o meu lugar'); }
   palco.addEventListener('pointerdown', e => { foiLongo = false; inicio = [e.clientX, e.clientY]; clearTimeout(segurando); segurando = setTimeout(abrirPainel, 800); });
   palco.addEventListener('pointermove', e => { if (inicio && Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 15) clearTimeout(segurando); });
   for (const ev of ['pointerup', 'pointercancel']) palco.addEventListener(ev, () => clearTimeout(segurando));
@@ -340,6 +341,10 @@
   $('copiar-jornada').addEventListener('click', async e => {
     e.preventDefault();
     try { await navigator.clipboard.writeText(Jornada.link()); e.target.textContent = 'Link copiado. Não publique: ele mostra seus pontos.'; } catch { e.target.textContent = 'O navegador não deixou copiar'; }
+  });
+  $('localizar').addEventListener('click', async e => {
+    e.preventDefault(); dizerLugar('Procurando…');
+    dizerLugar(await Clima.localizar() ? '' : 'O navegador não informou o lugar. Veja a permissão do site.');
   });
   $('fechar').addEventListener('click', () => { painel.hidden = true; });
   painel.addEventListener('submit', e => {

@@ -9,7 +9,7 @@ const Diagnostico = (() => {
     const sem = lendo ? ESPERA : SEM;
     const L = [], w = Clima.agora(), d = Cidade.dados();
     const chuva = Radar.problemas()[0], fora = Clima.alertas(), temp = w.temp === undefined ? null : `${Math.round(w.temp)}°, ${CEU[w.tipo]}`;
-    L.push(['Tempo', chuva ? 'grave' : !temp ? 'sem' : fora.length || ['chuva', 'tempestade'].includes(w.tipo) ? 'atencao' : 'ok', temp || sem, chuva ? `${chuva.titulo}. ${chuva.texto}` : fora.length ? fora.join('. ') : temp ? `sensação de ${Math.round(w.sens)}°` : '']);
+    L.push(['Tempo', chuva ? 'grave' : !temp ? 'sem' : fora.length || ['chuva', 'tempestade'].includes(w.tipo) ? 'atencao' : 'ok', temp || sem, chuva ? `${chuva.titulo}. ${chuva.texto}` : fora.length ? fora.join('. ') : temp ? `sensação de ${Math.round(w.sens)}°${Clima.lugar().meu ? '' : ', no centro de São Paulo'}` : '']);
     if (!d.linhas) L.push(['Metrô e trem', 'sem', sem, '']);
     else {
       const t = Object.entries(d.linhas), ruins = t.filter(([, s]) => s.nivel === 'grave' || s.nivel === 'atencao').sort(([, x], [, y]) => (y.nivel === 'grave') - (x.nivel === 'grave')), ok = t.filter(([, s]) => s.nivel === 'normal').length;

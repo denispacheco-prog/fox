@@ -23,6 +23,7 @@ na tomada. Feito em HTML, CSS e JavaScript puros, sem build.
 - **Diagnóstico**: o pulso no canto de baixo, à esquerda, junta tempo, metrô e trem, luz, alagamentos e ocorrências de agora.
 - **Botão de ônibus** (opcional): o ônibus pequeno no canto de baixo compara, na hora, ônibus e metrô: quando sair e quando
   chega (~ é estimativa). De manhã mostra a ida; depois do meio-dia, a volta. Só aparece em quem abriu um link `#jornada=`.
+- **Chuva:** vale a mais forte entre a previsão (Open-Meteo) e o radar no lugar da pessoa (no painel de ajustes dá para informar o lugar).
 - **Roupa e cabelo** mudam sozinhos. A base é o suéter com o cabelo bagunçado; topete e coque
   aparecem em alguns dias. Chuva: capa. Sensação de 30 graus ou mais: roupa leve. 17 ou menos: agasalho.
   Das 22h às 6h: pijama. Em dezembro e em junho entram o suéter de Natal e a roupa de festa junina.
