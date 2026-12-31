@@ -50,7 +50,9 @@ const Radar = (() => {
   // A previsão do tempo costuma perder temporais isolados; o radar vê. Olha um quadrado de uns 3 km em volta.
   const AQUI = [];
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) AQUI.push([dx, dy]);
-  const TIPOS = [[50, 'tempestade'], [30, 'chuva'], [20, 'garoa']];
+  // Abaixo de 33 dBZ não conta: em dia de céu limpo o radar mostra ecos falsos de 20 a 30 (visto em
+  // 31/12/2026). A garoa fica por conta da previsão.
+  const TIPOS = [[50, 'tempestade'], [33, 'chuva']];
   let aqui = null;                                  // o pixel do lugar
   function acharLugar() { const l = Clima.lugar(), p = pixel(l.lon, l.lat), mudou = !aqui || p.join() !== aqui.join(); aqui = p; return mudou; }
   function olharAqui() {

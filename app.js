@@ -60,13 +60,22 @@
   }
 
   // ---------- Roupa e cabelo ----------
-  // A base é o cabelo bagunçado com o suéter. O resto varia pelo dia e pelo período,
+  // A roupa varia pelo dia e pelo período,
   // sempre igual para a mesma data; o tempo lá fora manda mais que o sorteio.
   const sorte = s => { let h = 2166136261; for (const x of s) h = Math.imul(h ^ x.charCodeAt(0), 16777619); return rng(h)(); };
   const sortear = (lista, s) => lista[sorte(s) * lista.length | 0];
+  // Cabelo: um por dia, os três com a mesma chance e nunca o mesmo da véspera. Cada dia parte do anterior.
+  const PENTEADOS = ['baguncado', 'topete', 'coque'], cabeloDe = { dia: '', nome: '' };
+  function cabeloDoDia(dia) {
+    if (cabeloDe.dia === dia) return cabeloDe.nome;
+    let i = 0;
+    for (let d = Date.UTC(2026, 0, 1), fim = Date.parse(dia); d <= fim; d += 1440 * MIN)
+      i = (i + (sorte(new Date(d).toISOString().slice(0, 10) + 'cabelo') < .5 ? 1 : 2)) % 3;
+    cabeloDe.dia = dia; return cabeloDe.nome = PENTEADOS[i];
+  }
   function visual() {
     const w = Clima.agora(), dia = Clima.dia(), id = dia + periodo(), t = w.sens;
-    const cabelo = sortear(['baguncado', 'baguncado', 'baguncado', 'topete', 'coque'], dia + 'cabelo');
+    const cabelo = cabeloDoDia(dia);
     const m = Clima.minutos(), mes = dia.slice(5, 7), festa = mes === '12' ? ['natalino', 'natalino'] : mes === '06' ? ['junina', 'junina'] : [];
     const roupa = chovendo() ? 'capa'
       : m >= 1320 || m < 360 ? 'pijama'
